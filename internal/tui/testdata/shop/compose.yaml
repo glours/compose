@@ -1,0 +1,73 @@
+# "shop-lite": the eight services of the UX proposals' evaluation fixture, on
+# busybox so that it starts anywhere. api is unhealthy on purpose; worker has
+# two chatty replicas; web has a watch rule.
+name: shop-lite
+
+x-ok: &ok
+  image: busybox:1.37
+  command: sleep infinity
+  healthcheck:
+    test: ["CMD", "true"]
+    interval: 2s
+    retries: 2
+
+services:
+  api:
+    image: busybox:1.37
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          echo "ERROR pool: timeout acquiring connection"
+          echo "INFO http: GET /health 503"
+          sleep 2
+        done
+    ports: ["18080:8080"]
+    healthcheck:
+      test: ["CMD", "false"]
+      interval: 2s
+      retries: 2
+  cache:
+    <<: *ok
+  db:
+    <<: *ok
+    command:
+      - sh
+      - -c
+      - |
+        while true; do
+          echo "LOG: duration: 2.0 ms statement: SELECT 1"
+          sleep 3
+        done
+  mail:
+    image: busybox:1.37
+    command: sleep infinity
+    ports: ["18025:8025"]
+  proxy:
+    <<: *ok
+    ports: ["18081:80"]
+  queue:
+    <<: *ok
+  web:
+    <<: *ok
+    ports: ["13000:3000"]
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app
+  worker:
+    image: busybox:1.37
+    command:
+      - sh
+      - -c
+      - |
+        i=0
+        while true; do
+          i=$$((i+1))
+          echo "job=$$i picked from queue=emails"
+          sleep 1
+        done
+    deploy:
+      replicas: 2

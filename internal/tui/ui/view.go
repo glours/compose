@@ -73,12 +73,13 @@ func (m Model) header() []string {
 	}
 	line1 += " · " + engine
 
-	line2 := " "
+	var line2 strings.Builder
+	line2.WriteString(" ")
 	switch {
 	case m.hasProject && m.project.LabelOnly:
-		line2 += "label-only"
+		line2.WriteString("label-only")
 	case m.hasProject && len(m.project.ConfigFiles) > 0:
-		line2 += filepath.Base(m.project.ConfigFiles[0])
+		line2.WriteString(filepath.Base(m.project.ConfigFiles[0]))
 	}
 	for _, b := range []struct {
 		on  bool
@@ -86,14 +87,14 @@ func (m Model) header() []string {
 		tok theme.Token
 	}{{m.opts.ReadOnly, "READ-ONLY", theme.Warn}, {m.opts.DryRun, "DRY-RUN", theme.Warn}, {m.stale, "STALE", theme.Error}} {
 		if b.on {
-			line2 += " " + m.th.Style(b.tok).Bold(true).Render(b.txt)
+			line2.WriteString(" " + m.th.Style(b.tok).Bold(true).Render(b.txt))
 		}
 	}
 
 	leg1, leg2 := splitLegend(legend(m.view(), m.opts.ReadOnly), m.w-headerLeft-1)
 	return []string{
 		padTo(line1, headerLeft) + leg1,
-		padTo(line2, headerLeft) + leg2,
+		padTo(line2.String(), headerLeft) + leg2,
 	}
 }
 
@@ -107,7 +108,7 @@ func splitLegend(items []string, width int) (string, string) {
 	var l1, l2 string
 	for _, it := range items {
 		switch {
-		case l2 == "" && ansi.StringWidth(l1)+ansi.StringWidth(it)+1 <= width:
+		case l2 == "" && ansi.StringWidth(l1)+ansi.StringWidth(it) < width:
 			l1 += it + " "
 		default:
 			l2 += it + " "

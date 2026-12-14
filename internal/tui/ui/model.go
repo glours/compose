@@ -129,17 +129,16 @@ type Model struct {
 	svcCur  cursor
 	logs    logsState
 
-	flash        flash
-	eventsGen    int
-	logsGen      int
-	opSeq        int
-	opLabel      string
-	running      int
-	psPending    bool
-	retrying     bool
-	lastEventAt  time.Time
-	quitting     bool
-	logsStopping bool
+	flash       flash
+	eventsGen   int
+	logsGen     int
+	opSeq       int
+	opLabel     string
+	running     int
+	psPending   bool
+	retrying    bool
+	lastEventAt time.Time
+	quitting    bool
 }
 
 type logEntry struct {

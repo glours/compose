@@ -31,7 +31,10 @@ import (
 	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
 
-func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
+func TestMain(m *testing.M) {
+	// teatest parks a goroutine waiting for SIGINT that it never releases.
+	goleak.VerifyTestMain(m, goleak.IgnoreAnyFunction("github.com/charmbracelet/x/exp/teatest/v2.NewTestModel.func2"))
+}
 
 // harness drives the model like the Bubble Tea runtime does, headlessly: Cmds
 // run in goroutines and their messages are fed back to Update.
@@ -145,5 +148,5 @@ func (h *harness) screen() string { return ansi.Strip(h.m.View().Content) }
 
 // loaded waits for the fixture to be on screen.
 func (h *harness) loaded() {
-	h.until("services loaded", func(m Model) bool { return m.loaded && m.hasProject })
+	h.until("services loaded", func(m Model) bool { return m.loaded && m.hasProject && m.engine.checked })
 }

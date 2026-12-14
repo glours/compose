@@ -1,0 +1,387 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+// Package sdk implements composeclient.ComposeClient on top of the public
+// Compose SDK (pkg/api) and the Engine client the existing commands use. It
+// never reaches into the Compose internals.
+package sdk
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/compose-spec/compose-go/v2/errdefs"
+	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/moby/moby/client"
+
+	cc "github.com/docker/compose/v5/internal/tui/composeclient"
+	"github.com/docker/compose/v5/pkg/api"
+	"github.com/docker/compose/v5/pkg/compose"
+)
+
+// Config is what the adapter (cmd/compose/tui.go) injects: internal/tui cannot
+// import the CLI package, which owns project resolution.
+type Config struct {
+	// NewService builds an api.Compose with the CLI's backend options plus
+	// extra, applied last so that they win.
+	NewService func(extra ...compose.Option) (api.Compose, error)
+	// Engine is the Engine API client.
+	Engine client.APIClient
+	// ResolveProject resolves the project of the working directory exactly as
+	// the other commands do. The model may be nil (label-only fallback).
+	ResolveProject func(ctx context.Context) (*types.Project, string, error)
+	// ContextName and Host describe the Docker context in use.
+	ContextName string
+	Host        string
+}
+
+// Client is the SDK-backed ComposeClient.
+type Client struct {
+	cfg  Config
+	read api.Compose
+
+	mu     sync.Mutex
+	models map[string]*types.Project
+}
+
+var _ cc.ComposeClient = (*Client)(nil)
+
+// New returns a client with one long-lived api.Compose for the reads.
+func New(cfg Config) (*Client, error) {
+	read, err := cfg.NewService(quiet()...)
+	if err != nil {
+		return nil, err
+	}
+	return &Client{cfg: cfg, read: read, models: map[string]*types.Project{}}, nil
+}
+
+// quiet keeps an api.Compose from writing to the terminal: the default prompt
+// and several operations print to stdout, and the CLI's progress display
+// renders on stderr, which would corrupt the screen (gaps G4, G7).
+func quiet(extra ...compose.Option) []compose.Option {
+	return append([]compose.Option{
+		compose.WithEventProcessor(noopProcessor{}),
+		compose.WithStreams(io.Discard, io.Discard, strings.NewReader("")),
+		compose.WithPrompt(func(context.Context, string, bool) (bool, error) { return false, nil }),
+	}, extra...)
+}
+
+type noopProcessor struct{}
+
+func (noopProcessor) Start(context.Context, string) {}
+func (noopProcessor) On(...api.Resource)            {}
+func (noopProcessor) Done(string, bool)             {}
+
+// Ping implements cc.ComposeClient.
+func (c *Client) Ping(ctx context.Context) (cc.EngineInfo, error) {
+	if _, err := c.cfg.Engine.Ping(ctx, client.PingOptions{NegotiateAPIVersion: true}); err != nil {
+		return cc.EngineInfo{}, err
+	}
+	info := cc.EngineInfo{Context: c.cfg.ContextName, Host: c.cfg.Host}
+	if res, err := c.cfg.Engine.Info(ctx, client.InfoOptions{}); err == nil {
+		info.Version = res.Info.ServerVersion
+		info.Desktop = res.Info.OperatingSystem == "Docker Desktop"
+	}
+	return info, nil
+}
+
+// CurrentProject implements cc.ComposeClient.
+func (c *Client) CurrentProject(ctx context.Context) (cc.Project, error) {
+	model, name, err := c.cfg.ResolveProject(ctx)
+	if err != nil {
+		if errdefs.IsNotFoundError(err) {
+			return cc.Project{}, cc.ErrNoProject
+		}
+		return cc.Project{}, err
+	}
+	return c.remember(name, model), nil
+}
+
+func (c *Client) remember(name string, model *types.Project) cc.Project {
+	if model == nil {
+		return cc.Project{Name: name, LabelOnly: true}
+	}
+	c.mu.Lock()
+	c.models[model.Name] = model
+	c.mu.Unlock()
+	return convertProject(model)
+}
+
+func (c *Client) model(name string) *types.Project {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.models[name]
+}
+
+func convertProject(p *types.Project) cc.Project {
+	out := cc.Project{Name: p.Name, ConfigFiles: p.ComposeFiles, WorkingDir: p.WorkingDir}
+	for _, name := range p.ServiceNames() {
+		s := p.Services[name]
+		spec := cc.ServiceSpec{
+			Name:           s.Name,
+			Replicas:       s.GetScale(),
+			HasHealthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
+			HasWatch:       s.Develop != nil && len(s.Develop.Watch) > 0,
+		}
+		for _, port := range s.Ports {
+			spec.Ports = append(spec.Ports, formatPort(port.Published, int(port.Target)))
+		}
+		for dep := range s.DependsOn {
+			spec.DependsOn = append(spec.DependsOn, dep)
+		}
+		slices.Sort(spec.DependsOn)
+		out.Services = append(out.Services, spec)
+	}
+	return out
+}
+
+func formatPort(published string, target int) string {
+	if published == "" || published == "0" {
+		return strconv.Itoa(target)
+	}
+	return fmt.Sprintf("%s→%d", published, target)
+}
+
+// Projects implements cc.ComposeClient.
+func (c *Client) Projects(ctx context.Context) ([]cc.Stack, error) {
+	stacks, err := c.read.List(ctx, api.ListOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]cc.Stack, 0, len(stacks))
+	for _, s := range stacks {
+		st := cc.Stack{Name: s.Name, Status: s.Status}
+		if s.ConfigFiles != "" {
+			st.ConfigFiles = strings.Split(s.ConfigFiles, ",")
+		}
+		out = append(out, st)
+	}
+	slices.SortFunc(out, func(a, b cc.Stack) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+// OpenProject implements cc.ComposeClient. The files recorded on the containers
+// are all the SDK offers (gap G14): the project directory is assumed to be the
+// directory of the first one.
+func (c *Client) OpenProject(ctx context.Context, s cc.Stack) (cc.Project, error) {
+	if len(s.ConfigFiles) == 0 {
+		return cc.Project{Name: s.Name, LabelOnly: true, FileMissing: true}, nil
+	}
+	model, err := c.read.LoadProject(ctx, api.ProjectLoadOptions{
+		ProjectName: s.Name,
+		ConfigPaths: s.ConfigFiles,
+		WorkingDir:  filepath.Dir(s.ConfigFiles[0]),
+	})
+	if err != nil {
+		return cc.Project{Name: s.Name, ConfigFiles: s.ConfigFiles, LabelOnly: true, FileMissing: true}, nil //nolint:nilerr // falling back to label-only mode is the documented behaviour
+	}
+	return c.remember(s.Name, model), nil
+}
+
+// Containers implements cc.ComposeClient.
+func (c *Client) Containers(ctx context.Context, project string) ([]cc.Container, error) {
+	if project == cc.AllProjects {
+		return nil, errors.New("listing all projects is not supported yet")
+	}
+	list, err := c.read.Ps(ctx, project, api.PsOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]cc.Container, 0, len(list))
+	for _, s := range list {
+		out = append(out, cc.Container{
+			ID:       s.ID,
+			Name:     s.Name,
+			Project:  s.Project,
+			Service:  s.Service,
+			OneOff:   s.Labels[api.OneoffLabel] == "True",
+			State:    string(s.State),
+			Health:   string(s.Health),
+			ExitCode: s.ExitCode,
+			Image:    s.Image,
+			Ports:    formatPublishers(s.Publishers),
+			Created:  time.Unix(s.Created, 0),
+		})
+	}
+	return out, nil
+}
+
+func formatPublishers(ps api.PortPublishers) []string {
+	var out []string
+	for _, p := range ps {
+		s := formatPort(strconv.Itoa(p.PublishedPort), p.TargetPort)
+		if !slices.Contains(out, s) {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// Events implements cc.ComposeClient.
+func (c *Client) Events(ctx context.Context, project string, since time.Time) (<-chan cc.Event, <-chan error) {
+	ch := make(chan cc.Event, 256)
+	errc := make(chan error, 1)
+	opts := api.EventsOptions{
+		Consumer: func(e api.Event) error {
+			select {
+			case ch <- convertEvent(e):
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		},
+	}
+	if !since.IsZero() {
+		opts.Since = since.Format(time.RFC3339Nano)
+	}
+	go func() {
+		err := c.read.Events(ctx, project, opts)
+		if err != nil && ctx.Err() == nil {
+			errc <- err
+		}
+		close(errc)
+		close(ch)
+	}()
+	return ch, errc
+}
+
+func convertEvent(e api.Event) cc.Event {
+	code, _ := strconv.Atoi(e.Attributes["exitCode"])
+	return cc.Event{
+		Time:        e.Timestamp,
+		Service:     e.Service,
+		ContainerID: e.Container,
+		Name:        e.Attributes["name"],
+		Action:      e.Status,
+		ExitCode:    code,
+	}
+}
+
+// Logs implements cc.ComposeClient.
+func (c *Client) Logs(ctx context.Context, project string, req cc.LogRequest) (<-chan cc.LogLine, <-chan error) {
+	ch := make(chan cc.LogLine, 512)
+	errc := make(chan error, 1)
+	consumer := &logConsumer{ctx: ctx, project: project, out: ch}
+	tail := req.Tail
+	if tail == 0 {
+		tail = 200
+	}
+	go func() {
+		err := c.read.Logs(ctx, project, consumer, api.LogOptions{
+			Services: req.Services,
+			Tail:     strconv.Itoa(tail),
+			Follow:   req.Follow,
+		})
+		if err != nil && ctx.Err() == nil {
+			errc <- err
+		}
+		close(errc)
+		close(ch)
+	}()
+	return ch, errc
+}
+
+// logConsumer adapts the SDK callbacks, which run concurrently from one
+// goroutine per container, to a channel. Sending stops when ctx is done.
+type logConsumer struct {
+	ctx     context.Context
+	project string
+	out     chan<- cc.LogLine
+}
+
+func (l *logConsumer) send(container, text string) {
+	line := cc.LogLine{Time: time.Now(), Container: container, Service: serviceOf(l.project, container), Text: strings.TrimRight(text, "\r\n")}
+	select {
+	case l.out <- line:
+	case <-l.ctx.Done():
+	}
+}
+
+func (l *logConsumer) Log(container, message string) { l.send(container, message) }
+func (l *logConsumer) Err(container, message string) { l.send(container, message) }
+func (l *logConsumer) Status(container, message string) {
+	l.send(container, "── "+message+" ──")
+}
+
+// serviceOf extracts the service from "project-service-N" (or "project_service_N").
+func serviceOf(project, container string) string {
+	name := strings.TrimPrefix(strings.TrimPrefix(container, project+"-"), project+"_")
+	if i := strings.LastIndexAny(name, "-_"); i > 0 {
+		if _, err := strconv.Atoi(name[i+1:]); err == nil {
+			return name[:i]
+		}
+	}
+	return name
+}
+
+// Run implements cc.ComposeClient.
+func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
+	out := make(chan cc.OpEvent, 64)
+	go func() {
+		defer close(out)
+		err := c.run(ctx, a, &opProcessor{out: out})
+		out <- cc.OpEvent{Done: true, Err: err}
+	}()
+	return out
+}
+
+func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error {
+	// One api.Compose per operation: EventProcessor.On has no operation
+	// identity (gap G4).
+	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc))...)
+	if err != nil {
+		return err
+	}
+	switch a.Verb {
+	case cc.VerbRestart:
+		model := c.model(a.Project)
+		if model != nil && len(a.Services) > 0 {
+			if model, err = model.WithServicesEnabled(a.Services...); err != nil {
+				return err
+			}
+		}
+		return svc.Restart(ctx, a.Project, api.RestartOptions{Project: model, Services: a.Services})
+	default:
+		return fmt.Errorf("unsupported action %q", a.Verb)
+	}
+}
+
+// opProcessor turns the SDK's progress events into OpEvents. It never blocks the
+// operation: when the consumer is slow, progress is dropped, and room is kept
+// for the final event.
+type opProcessor struct {
+	out chan<- cc.OpEvent
+}
+
+func (p *opProcessor) Start(context.Context, string) {}
+func (p *opProcessor) Done(string, bool)             {}
+
+func (p *opProcessor) On(events ...api.Resource) {
+	for _, e := range events {
+		if len(p.out) >= cap(p.out)-1 {
+			return
+		}
+		p.out <- cc.OpEvent{Resource: e.ID, Text: strings.TrimSpace(e.Text + " " + e.Details), Failed: e.Status == api.Error}
+	}
+}

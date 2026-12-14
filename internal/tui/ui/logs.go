@@ -17,11 +17,12 @@
 package ui
 
 import (
-	"github.com/docker/compose/v5/internal/tui/ui/theme"
 	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
 
 // sanitize makes a log line safe to put on the screen: no escape sequences, no
