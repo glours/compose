@@ -43,7 +43,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
-		m.proj.fp.SetHeight(m.pickerRows())
+		if m.screen == screenBrowser && m.proj.fp.CurrentDirectory != "" {
+			// the picker cannot grow back or keep its cursor in view: start over
+			m.proj.fp = m.newPicker(m.proj.fp.CurrentDirectory)
+			cmd = m.proj.fp.Init()
+		}
 		if layoutFor(m.w, m.h) == layoutTooSmall { // nothing may stay open behind the warning
 			m.dialog, m.showHelp = nil, false
 		}

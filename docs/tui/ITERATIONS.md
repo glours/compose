@@ -168,8 +168,19 @@ highlighted path with `Compose file` when it is one. `Hub` gained `Home()` and
 * It cannot filter by name: every file is listed, only `.yaml`/`.yml` can be
   selected (any name works for `-f`; others are greyed and refused with a
   message). Lost from the home-made one: listing *only* Compose files, sizes and
-  permissions are hidden, the `..` row, the cursor on the directory left when
-  going up, and the cursor on a typed file path (it is opened instead).
+  permissions are hidden, the `..` row, a listing read twice per move (the hub pre-check), the cursor on the directory left when
+  going up, and the cursor on a typed file path (it is opened instead if it is a YAML file).
+* It does file I/O in `View` (one `Info()` per visible row, at most 30, plus a
+  symlink resolution) and in `Update` (a stat when a directory is opened): the one
+  exception to "pure Update/View". A hung network file system can stall a frame.
+* Its output is not safe: names are sanitised before display (`onlySGR` keeps its
+  colour sequences and drops every other control character; a name holding a
+  newline still shows as two rows, cosmetic only).
+* It cannot grow back or keep the cursor in view after a resize: the picker is
+  rebuilt (cursor back on top) on every resize of the browser.
+* Two quick moves read two directories concurrently under one picker id; the
+  pre-check and the sequence of `browseFailedMsg` cover the failures, the order of
+  two successful reads is the component's.
 * In ASCII mode its symlink arrow `→` is not ASCII (symlinks only).
 * `esc` is taken away from its `Back` key (it leaves the browser).
 

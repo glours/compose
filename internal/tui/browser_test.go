@@ -18,8 +18,10 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -270,8 +272,8 @@ func TestTheBrowserTogglesHiddenFilesAndRefusesOtherFiles(t *testing.T) {
 }
 
 func TestAnUnreadableDirectoryIsReportedAndLeftAlone(t *testing.T) {
-	if os.Getuid() == 0 {
-		t.Skip("root reads everything")
+	if os.Getuid() == 0 || runtime.GOOS == "windows" {
+		t.Skip("permissions do not stop root, and are not enforced like this on Windows")
 	}
 	tr := makeTree(t)
 	locked := filepath.Join(tr.src, "locked")
@@ -331,4 +333,52 @@ func TestBrowserFramesAreAlwaysTheSizeOfTheTerminal(t *testing.T) {
 			assertFrameFits(t, m, sz, false, strings.Join(keys, " "))
 		}
 	}
+}
+
+func TestNamesFromTheDiskCannotInjectEscapeSequences(t *testing.T) {
+	tr := makeTree(t)
+	for _, name := range []string{"\x1b[2Jclear.yaml", "x\x1b]0;PWNED\x07y.yaml", "cr\rx.yaml", "tab\tx.yaml"} {
+		assert.NilError(t, os.WriteFile(filepath.Join(tr.src, name), nil, 0o644))
+	}
+	assert.NilError(t, os.Mkdir(tr.src+string(filepath.Separator)+"d\x1b[31mir", 0o755))
+	m, _ := browserModel(t, tr, 100, 30)
+	drive(m, press(m, "o"))
+	for _, k := range []string{"g", "j", "j", "j", "j", "j", "j"} {
+		drive(m, press(m, k))
+		content := m.View().Content
+		for _, mm := range sgrSeq.ReplaceAllString(content, "") {
+			assert.Assert(t, mm == '\n' || mm >= 0x20 && mm != 0x7f, "control character %q in the frame after %s", mm, k)
+		}
+	}
+	assertFrameFits(t, m, [2]int{100, 30}, false, "hostile names")
+}
+
+func TestTheBrowserSurvivesAResizeWithTheCursorDeepInAListing(t *testing.T) {
+	tr := makeTree(t)
+	for i := range 40 {
+		assert.NilError(t, os.WriteFile(filepath.Join(tr.web, fmt.Sprintf("f%02d.yaml", i)), nil, 0o644))
+	}
+	m, _ := browserModel(t, tr, 100, 40)
+	drive(m, press(m, "o"))
+	nav(m, "/")
+	press(m, "ctrl+u")
+	typeText(m, tr.web)
+	nav(m, "enter")
+	highlight(t, m, "f30.yaml")
+	for _, h := range []int{15, 40, 24, 50} {
+		for _, cmd := range []tea.Cmd{send2(m, tea.WindowSizeMsg{Width: 100, Height: h})} {
+			drive(m, cmd)
+		}
+		assertFrameFits(t, m, [2]int{100, h}, false, "resize")
+		if h >= 24 {
+			assert.Assert(t, strings.Contains(frame(m), "Open a Compose file") && strings.Contains(frame(m), "f00.yaml"), frame(m))
+		}
+	}
+	assert.Equal(t, m.proj.fp.CurrentDirectory, tr.web)
+}
+
+// send2 sends a message and returns the command it leads to.
+func send2(m *Model, msg tea.Msg) tea.Cmd {
+	_, cmd := m.Update(msg)
+	return cmd
 }

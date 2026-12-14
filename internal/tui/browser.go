@@ -19,6 +19,7 @@ package tui
 import (
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"charm.land/bubbles/v2/filepicker"
@@ -307,6 +308,12 @@ func (m *Model) onPlacesKey(msg tea.KeyPressMsg) tea.Cmd {
 // onBrowserMsg handles the answers of the browser's commands and the messages
 // of the picker itself.
 func (m *Model) onBrowserMsg(msg tea.Msg) tea.Cmd {
+	switch msg.(type) {
+	case listingMsg, placesMsg, browseFailedMsg, dirDiscoveredMsg:
+		if m.screen != screenBrowser {
+			return nil // the answer of a browser the user has left
+		}
+	}
 	switch msg := msg.(type) {
 	case listingMsg: // a typed path, home or a place was resolved by the hub
 		if msg.err != nil {
@@ -314,12 +321,19 @@ func (m *Model) onBrowserMsg(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		if f := msg.listing.Focus; f != "" { // a file: open it
+			if ext := strings.ToLower(filepath.Ext(f)); ext != ".yaml" && ext != ".yml" {
+				m.proj.berr = oneLine(f) + " is not a YAML file"
+				return nil
+			}
 			return m.openFile(filepath.Join(msg.listing.Dir, f))
 		}
 		return m.showDir(msg.listing.Dir, "")
 	case placesMsg:
 		m.proj.places, m.proj.pcursor, m.proj.inPlaces, m.proj.berr = msg.entries, 0, true, ""
 	case browseFailedMsg:
+		if msg.dir != m.proj.fp.CurrentDirectory {
+			return nil // superseded by a later move
+		}
 		m.proj.berr = oneLine(fmt.Sprintf("cannot open %s: %v", msg.dir, msg.err))
 		if msg.prev != "" && msg.prev != msg.dir {
 			m.proj.fp = m.newPicker(msg.prev)
@@ -348,13 +362,16 @@ func (m *Model) browserBody(h int) string {
 func (m *Model) browserPanel(w, h int) string {
 	pen := m.th.Plain()
 	inner := w - 4
-	where := m.proj.fp.CurrentDirectory
+	where := oneLine(m.proj.fp.CurrentDirectory)
 	var lines []string
 	if m.proj.inPlaces {
 		where = "places"
 		lines = m.placesLines(pen, inner)
 	} else {
 		lines = strings.Split(strings.TrimRight(m.proj.fp.View(), "\n"), "\n")
+		for i := range lines {
+			lines[i] = onlySGR(lines[i])
+		}
 	}
 	rows := min(len(lines), m.pickerRows())
 	lines = lines[:rows]
@@ -375,6 +392,23 @@ func (m *Model) browserPanel(w, h int) string {
 	panelH := min(h, len(lines)+2)
 	title := m.title(true, "Open a Compose file") + pen.Text(theme.Muted, " "+m.dot()+" ") + pen.Text(theme.Sub, m.trunc(where, max(w-30, 10)))
 	return m.panel(panelSpec{title: title, lines: lines, w: w, h: panelH, pad: 1, focus: true})
+}
+
+var sgrOnly = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
+
+// onlySGR keeps the colour sequences of the picker's own styles and drops every
+// other control character of s: file names come from the disk, and a name can
+// hold an escape sequence that would clear the screen or retitle the window.
+func onlySGR(s string) string {
+	var out strings.Builder
+	last := 0
+	for _, loc := range sgrOnly.FindAllStringIndex(s, -1) {
+		out.WriteString(strings.Map(printable, s[last:loc[0]]))
+		out.WriteString(s[loc[0]:loc[1]])
+		last = loc[1]
+	}
+	out.WriteString(strings.Map(printable, s[last:]))
+	return out.String()
 }
 
 func (m *Model) placesLines(pen theme.Pen, inner int) []string {

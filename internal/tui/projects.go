@@ -409,6 +409,9 @@ func (m *Model) screenFooterKeys() []key.Binding {
 		if m.proj.typing {
 			return []key.Binding{k.PathGo, k.Cancel}
 		}
+		if m.proj.inPlaces {
+			return []key.Binding{k.Up, k.Select, k.GoTo, k.Places, k.Back, k.Help, k.Quit, k.HomeDir}
+		}
 		return []key.Binding{k.Up, k.Select, k.ParentDir, k.GoTo, k.Places, k.Back, k.Help, k.Quit, k.OpenDir, k.HomeDir, k.Hidden}
 	}
 	hints := []key.Binding{k.Up, k.Select, k.Browse, k.Refresh, k.Help, k.Quit}
