@@ -168,7 +168,7 @@ func (m Model) dispatch(id actionID) (_ Model, _ tea.Cmd, handled bool) {
 	return m, nil, false
 }
 
-func (m Model) tableHeight() int { return max(1, m.layout().bodyRows-3) } // frame borders and the header row
+func (m Model) tableHeight() int { return m.layout().tableRows(m.view()) }
 
 // selectedService is the service under the cursor.
 func (m Model) selectedService() (serviceRow, bool) {

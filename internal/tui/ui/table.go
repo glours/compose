@@ -78,6 +78,7 @@ func (c cursor) moved(delta, n, height int) cursor {
 }
 
 const (
+	flexFloor   = 16
 	gutterWidth = 2 // cursor marker and a space
 	columnGap   = 2
 )
@@ -96,10 +97,17 @@ func layoutColumns(cols []column, rows []row, width int) (keep []int, widths []i
 	for i := range cols {
 		keep[i] = i
 	}
+	// floor is the width a column can be squeezed to before it is dropped.
+	floor := func(i int) int {
+		if cols[i].Flex {
+			return min(full[i], flexFloor)
+		}
+		return full[i]
+	}
 	total := func() int {
 		t := columnGap * (len(keep) - 1)
 		for _, i := range keep {
-			t += full[i]
+			t += floor(i)
 		}
 		return t
 	}
@@ -119,17 +127,21 @@ func layoutColumns(cols []column, rows []row, width int) (keep []int, widths []i
 		keep = append(keep[:worst], keep[worst+1:]...)
 	}
 	widths = make([]int, len(keep))
+	spare := width - columnGap*(len(keep)-1)
 	for k, i := range keep {
-		widths[k] = full[i]
+		widths[k] = floor(i)
+		spare -= widths[k]
 	}
-	if over := total() - width; over > 0 {
-		target := 0
-		for k, i := range keep {
-			if cols[i].Flex {
-				target = k
-			}
+	// the flex column (or the first one, when none) takes what is left, up to its natural width
+	target := 0
+	for k, i := range keep {
+		if cols[i].Flex {
+			target = k
 		}
-		widths[target] = max(4, widths[target]-over)
+	}
+	widths[target] = max(4, min(full[keep[target]], widths[target]+spare))
+	if !cols[keep[target]].Flex && spare < 0 {
+		widths[target] = max(4, full[keep[target]]+spare)
 	}
 	return keep, widths
 }

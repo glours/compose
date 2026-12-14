@@ -22,6 +22,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"os"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/colorprofile"
@@ -68,7 +69,9 @@ func Run(ctx context.Context, opts Options) error {
 
 	th := theme.Default()
 	th.NoColor = th.NoColor || opts.NoColor
-	model := ui.New(ui.Options{Context: ctx, Client: opts.Client, Theme: th, ReadOnly: opts.ReadOnly, DryRun: opts.DryRun})
+	home, _ := os.UserHomeDir()
+	wd, _ := os.Getwd()
+	model := ui.New(ui.Options{Context: ctx, Client: opts.Client, Theme: th, ReadOnly: opts.ReadOnly, DryRun: opts.DryRun, Home: home, StartDir: wd})
 
 	progOpts := []tea.ProgramOption{tea.WithContext(ctx)}
 	if opts.In != nil {

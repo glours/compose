@@ -102,7 +102,7 @@ func (m Model) body(h int) []string {
 	inner := h - 2
 	switch m.view() {
 	case viewProjects:
-		return m.frame(fmt.Sprintf("projects[%d]", len(m.projectRows())), "", m.projectsTable(m.w-2, inner), h)
+		return m.projectsBody(h)
 	case viewLogs:
 		right := "follow " + m.th.Glyph(theme.Running)
 		if !m.logs.follow {
@@ -135,6 +135,15 @@ func (m Model) body(h int) []string {
 
 // frame draws a bordered box of exactly m.w × h cells around lines.
 func (m Model) frame(title, right string, lines []string, h int) []string {
+	return m.framed(title, right, m.crumbs(), lines, h)
+}
+
+// frameOnly is a frame without breadcrumbs, for a secondary box.
+func (m Model) frameOnly(title string, lines []string, h int) []string {
+	return m.framed(title, "", "", lines, h)
+}
+
+func (m Model) framed(title, right, crumbs string, lines []string, h int) []string {
 	b := [...]string{"┌", "─", "┐", "│", "└", "┘"}
 	if m.th.ASCII {
 		b = [...]string{"+", "-", "+", "|", "+", "+"}
@@ -157,7 +166,10 @@ func (m Model) frame(title, right string, lines []string, h int) []string {
 		l = ansi.Truncate(l, inner, "")
 		out = append(out, b[3]+l+strings.Repeat(" ", max(0, inner-ansi.StringWidth(l)))+b[3])
 	}
-	bottom := b[1] + " " + m.th.Style(theme.Muted).Render(m.crumbs()) + " "
+	bottom := b[1]
+	if crumbs != "" {
+		bottom += " " + m.th.Style(theme.Muted).Render(crumbs) + " "
+	}
 	bottom += strings.Repeat(b[1], max(0, inner-ansi.StringWidth(bottom)))
 	out = append(out, b[4]+ansi.Truncate(bottom, inner, "")+b[5])
 	return out
@@ -194,4 +206,29 @@ func (m Model) flashLine() string {
 		out += "  " + m.th.Style(theme.Muted).Render(f.CLI)
 	}
 	return out
+}
+
+// projectsBody is the list and, under it, the details of the selected project.
+func (m Model) projectsBody(h int) []string {
+	title := fmt.Sprintf("projects[%d]", len(m.projectRows()))
+	lay := m.layout()
+	listH := h - lay.detailRows
+	table := m.projectsTable(m.w-2, listH-2)
+	if lay.detailRows == 0 {
+		// compact: the first detail line sits under the table
+		table = append(table[:min(len(table), listH-3)], make([]string, max(0, listH-3-len(table)))...)
+		if d := m.compactDetail(m.w - 4); d != "" {
+			table = append(table, "  "+d)
+		}
+		return m.frame(title, "", table, h)
+	}
+	out := m.frame(title, "", table, listH)
+	box := m.projectDetails()
+	for i := range box {
+		box[i] = " " + box[i]
+	}
+	if len(m.projectRows()) == 0 {
+		box = nil
+	}
+	return append(out, m.frameOnly("details", box, lay.detailRows)...)
 }

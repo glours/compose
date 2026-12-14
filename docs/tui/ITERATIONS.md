@@ -80,3 +80,23 @@ criterion 7 (visual hierarchy) **4** (not 5). Σ 31 → **28**.
   goldens `services-*`, `projects-*`, `help-{projects,services}-{80x24,200x50}`.
 * **Grid before → after**: 2 discoverability 2 → 4; 7 hierarchy 4 → 5. Σ 28 → 31.
 * **Decision**: keep.
+
+#### IC — a readable projects table, details, empty state
+
+* **Gap**: item 4. One crammed row, full-width white, comma-glued absolute paths, 90 % of
+  the box empty, `no project` while loading.
+* **Hypothesis**: shortened paths, real column gutters, a status glyph and a details
+  box tell the human what a row is without reading raw paths.
+* **Change**: columns PROJECT (tags `(cwd)`/`(opened)`), STATUS (glyph and counts parsed
+  from the SDK string, pinned by tests, G20), DIRECTORY (flex: middle-ellipsized, `~`),
+  FILES (`compose.yaml +1`); 2-cell gutter and gap; the flex column shrinks before it is
+  dropped; a details box under the list (≥ 26 body rows) or one detail line (below);
+  empty state with next actions generated from the bindings; `Loading projects…` until
+  both answers are in; dead keys are not advertised on an empty list.
+* **Verification**: `paths_test.go` (`homeRel`, `splitFiles`, `filesSummary`,
+  `ellipsizePath`, `stackState`), `TestProjectsLongPathsGoldens` (the reviewer's
+  `avatars` screenshot at 200×50, 80×24, 79×24), `TestProjectsEmptyState`,
+  `TestProjectsLoadingIsNotTheEmptyState`, `TestProjectsReadOnlyGolden`,
+  `TestProjectDetailsFollowTheSelection`.
+* **Grid before → after**: 4 density 3 → 4. Σ 31 → 32.
+* **Decision**: keep.

@@ -39,6 +39,8 @@ type Options struct {
 	ReadOnly bool
 	// DryRun is shown as a badge: operations are simulated by Compose.
 	DryRun bool
+	// Home shortens paths with ~; StartDir is where the working directory is.
+	Home, StartDir string
 	// Clock defaults to time.Now.
 	Clock func() time.Time
 	// LogCap is the size of the log buffer in lines; default 20 000.

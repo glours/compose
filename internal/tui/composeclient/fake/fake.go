@@ -356,3 +356,20 @@ func (c *Client) SetStacks(s []cc.Stack) {
 	defer c.mu.Unlock()
 	c.stacks = slices.Clone(s)
 }
+
+// SetLongPaths replaces the projects with ones that have long paths under /Users/glours.
+func (c *Client) SetLongPaths() {
+	c.SetStacks([]cc.Stack{
+		{Name: "avatars", Status: "exited(3)", ConfigFiles: []string{"/Users/glours/sources/avatars/compose.yaml", "/Users/glours/sources/avatars/compose.override.yaml"}},
+		{Name: "payments", Status: "running(2), exited(1)", ConfigFiles: []string{"/Users/glours/sources/very/deeply/nested/monorepo/services/payments/deploy/compose.yaml"}},
+		{Name: "split", Status: "running(4)", ConfigFiles: []string{
+			"/Users/glours/work/a/compose.yaml", "/Users/glours/work/b/override.yaml", "/Users/glours/work/c/extra.yaml", "/Users/glours/work/d/more.yaml",
+		}},
+	})
+}
+
+// SetEmpty makes the engine know no project and the working directory hold none.
+func (c *Client) SetEmpty() {
+	c.SetStacks(nil)
+	c.SetProjectErr(cc.ErrNoProject)
+}
