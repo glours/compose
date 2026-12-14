@@ -1,24 +1,24 @@
   ◆ compose  projects › lab › services    context desktop-linux │ engine 29.0 ● 
+▌ ✗ nightly failed (2) · 1 of 12 services need attention        l  logs  t  run 
 ╭─ services · lab ────────────────────────────────────────────── compose.yaml ─╮
-│   SERVICE       STATE          HEALTH  REPL  PORTS     IMAGE                 │
-│ ▸ api           ◔ …            -       1/1   -         busybox:1.37          │
-│   built         ◔ …            -       0/1   -         -                     │
-│   migrate       ◔ …            -       0/1   -         busybox:1.37          │
-│   old (orphan)  ◔ …            -       1/1   -         busybox:1.37          │
-│   pulled        ◔ Pulling 50%  -       1/1   -         busybox:1.36          │
-│   web           ◔ …            -       1/1   -         busybox:1.37          │
-│   crashy        ◔ …            -       0/0   -         -                     │
-│   debug         ◔ …            -       0/0   -         -                     │
-│   portclash     ◔ …            -       0/0   18080→80  -                     │
-│                                                                              │
-│                                                                              │
-│                                                                              │
+│   SERVICE       STATE          HEALTH  REPL    PORTS                         │
+│ ▸ api           ◔ …            -       1/1     -                             │
+│   built         ◔ …            -       0/1     -                             │
+│   migrate       ◔ …            -       0/1     -                             │
+│   old (orphan)  ◔ …            -       1/1     -                             │
+│   pulled        ◔ Pulling 50%  -       1/1     -                             │
+│   web           ◔ …            -       1/1     -                             │
+│   frozen        ◔ …            -       0 runs  cron */5 * * * * (only)       │
+│   nightly       ◔ …            -       1 run   cron 0 3 * * *                │
+│   seed          ◔ …            -       1 run   manual                        │
+│   crashy        ◔ …            -       0/0     -                             │
+│   debug         ◔ …            -       0/0     -                             │
+│   portclash     ◔ …            -       0/0     18080→80                      │
 │ ──────────────────────────────────────────────────────────────────────────── │
 │ api  ● running                                                               │
 │ Image       busybox:1.37                                                     │
 │ Ports       -                                                                │
-│ Depends on  migrate                                                          │
 ╰──────────────────────────────────────────────────────────────────────────────╯
- ↻ up… aaa Download complete              9 services · 6 containers  │   OPS 1  
+ ↻ up… aaa Download complete                                                    
   o  browse   r  restart   u  up   s  stop   space  mark   l  logs              
   j/k  move  │   esc  back   ?  help   q  quit                                  

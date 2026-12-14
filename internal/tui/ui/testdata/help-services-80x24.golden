@@ -13,12 +13,12 @@
 │  │  ctrl+d     Bring the project down, after a confirmation (down)        │  │
 │  │  ctrl+r     Load the compose files of the project again                │  │
 │  │  b          Up with options: build, pull always, no build              │  │
-│  │  1-9        Mark the Nth row of the screen (1-9)                       │  │
-│ ─│  *          Mark every service, or none                                │─ │
-│ a│                                                                        │  │
-│ I│ Move                                                                   │  │
-│ P│  j   ↓      Move down (logs: towards newer lines)                      │  │
-╰──│  G   end    Jump to the last row (logs: and follow)                    │──╯
+│  │  t          Run the job now, or run a one-shot service again           │  │
+│ ─│  1-9        Mark the Nth row of the screen (1-9)                       │─ │
+│ a│  *          Mark every service, or none                                │  │
+│ I│                                                                        │  │
+│ P│ Move                                                                   │  │
+╰──│  j   ↓      Move down (logs: towards newer lines)                      │──╯
    ╰────────────────────────────────────────────────────────────────────────╯on 
   o  browse   r  restart   u  up   s  stop   space  mark   l  logs              
   j/k  move  │   esc  back   ?  help   q  quit                                  

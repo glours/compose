@@ -35,6 +35,11 @@ func LabProject() cc.Project {
 			{Name: "pulled", Replicas: 1, Image: "busybox:1.36"},
 			{Name: "web", Replicas: 1, DependsOn: []string{"api"}, Image: "busybox:1.37"},
 		},
+		Jobs: []cc.JobSpec{
+			{Name: "frozen", ManualDisabled: true, Schedules: []string{"*/5 * * * *"}, Image: "busybox:1.37"},
+			{Name: "nightly", Schedules: []string{"0 3 * * *"}, Image: "busybox:1.37"},
+			{Name: "seed", Image: "busybox:1.37"},
+		},
 		Inactive: []cc.ServiceSpec{
 			{Name: "crashy", Profiles: []string{"crash"}, Restart: "always", Image: "busybox:1.37"},
 			{Name: "debug", Profiles: []string{"debug"}, Image: "busybox:1.37"},
@@ -54,9 +59,16 @@ func LabContainers() []cc.Container {
 	}
 	run := mk("migrate", 2, cc.StateExited, 3)
 	run.Name, run.OneOff = "lab-migrate-run-4f2a", true
+	jobRun := func(job string, code int, created time.Time) cc.Container {
+		c := mk(job, 1, cc.StateExited, code)
+		c.ID, c.Name, c.OneOff, c.Created = "id-"+job+"-run", "lab-"+job+"-run-aa11", true, created
+		return c
+	}
+	base := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
 	return []cc.Container{
 		mk("api", 1, cc.StateRunning, 0), mk("web", 1, cc.StateRunning, 0), mk("pulled", 1, cc.StateRunning, 0),
 		mk("migrate", 1, cc.StateExited, 0), run, mk("old", 1, cc.StateRunning, 0),
+		jobRun("seed", 0, base), jobRun("nightly", 2, base.Add(time.Hour)),
 	}
 }
 
@@ -67,6 +79,7 @@ func (c *Client) SetLab() {
 	c.SetStacks([]cc.Stack{{Name: "lab", Status: "running(3), exited(2)", ConfigFiles: []string{"/src/lab/compose.yaml"}}})
 	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
 	c.SetDetail("id-migrate-1", cc.ContainerDetail{StartedAt: base, FinishedAt: base.Add(2100 * time.Millisecond)})
+	c.SetDetail("id-seed-run", cc.ContainerDetail{StartedAt: base, FinishedAt: base.Add(12 * time.Second)})
 }
 
 // SetDetail sets what Inspect answers for a container.

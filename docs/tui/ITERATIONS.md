@@ -501,3 +501,30 @@ human with the planner's recommendations.
   the e2e guard above; on the real lab: edited `web` → `up will recreate web`, nothing else created.
 * **Grid before → after**: 2 discoverability 4 → 4; 8 resilience 5 → 5. Σ 34.
 * **Decision**: keep.
+
+#### IT7 — jobs: declared jobs and one-shot services, their runs, `t` to run again
+
+* **Gap**: run-to-completion work had no place in the TUI: a `jobs:` entry was invisible, a one-shot
+  service that ended read as stopped, and a `compose run` left containers nobody could see or re-run.
+* **Hypothesis**: a job is a row whose state is the state of its last run (never run / running /
+  completed with its duration / failed with its exit code), with a key to run it again and the logs of that
+  run one key away; exit 0 must read as success, never as an alert.
+* **Change**: `Project.Jobs` (name, manual-only-off, cron schedules, image) from the model; the services
+  table lists the jobs after the services (`1 run`, trigger `manual` / `cron 0 3 * * *` / `… (only)`), with
+  `✓ completed (0) · 1.1s`, `✗ failed (2)`, `○ scheduled only`, `· never run`; a job card (trigger, image,
+  the last five runs with their codes and durations); one-off `run` containers of a service sit under it
+  (IT3). **`t`** runs the job (`docker compose -p lab run -T seed`: the adapter hands the sdk the CLI's own
+  `materializeManualJob` — G25 —; the engine's jobs API first, the one-off fallback when the engine has none,
+  as the CLI does; the run's output becomes operation events; a non-zero exit code is the operation's
+  failure, with a banner `✗ run seed failed — seed exited with code 2 · l logs  t run`), or runs a one-shot
+  service again by recreating it (`up -d --force-recreate migrate`); `t` on a service that keeps running
+  says so, on `manual: false` says the job only runs on its schedule, and read-only refuses it. **`l` on a
+  job** streams the last run's container straight from the engine (G27: the services' logs do not include
+  one-off runs). Schedules are shown, never registered or edited by the TUI (decision H1).
+* **Verification**: `jobs_test.go` (states from the last run, triggers and ordering, run adds a run and exit 0
+  is no failure, a failing run with its code and banner, one-shot re-run command, what is refused, logs of the
+  last run only, J9 = `enter G k k k t` = 6 on the lab); on the real engine (no jobs API, so the fallback):
+  `t` on `seed` → `1 run`, `✓ completed (0) · 1.1s`, logs `seeding`/`seeded`.
+* **Grid before → after**: 2 discoverability 4 → 4; 8 resilience 5 → 5 (jobs are explicit states, a failed run
+  is an alert with its exit code). Σ 34.
+* **Decision**: keep.

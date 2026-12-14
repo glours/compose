@@ -55,6 +55,8 @@ type Client struct {
 	details      map[string]cc.ContainerDetail
 	inspectCalls int
 	stampGen     int
+	runExit      map[string]int
+	runs         int
 	plan         []cc.PlanItem
 	planErr      error
 	previewCalls int
@@ -299,6 +301,9 @@ func (c *Client) Events(ctx context.Context, _ string, _ time.Time) (<-chan cc.E
 
 // Logs implements ComposeClient.
 func (c *Client) Logs(ctx context.Context, _ string, req cc.LogRequest) (<-chan cc.LogLine, <-chan error) {
+	for _, ct := range req.Containers { // the runs of a job: its lines are tagged with the job's name
+		req.Services = append(req.Services, ct.Service)
+	}
 	s := &logSub{services: req.Services}
 	s.ch = make(chan cc.LogLine, 4096)
 	s.errc = make(chan error, 1)

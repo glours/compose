@@ -70,6 +70,7 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 		ResolveProject: func(ctx context.Context) (*types.Project, string, error) {
 			return opts.projectOrName(ctx, dockerCli)
 		},
+		PrepareJob:  materializeManualJob,
 		ConfigFiles: opts.ConfigPaths,
 		ContextName: dockerCli.CurrentContext(),
 		Host:        dockerCli.DockerEndpoint().Host,

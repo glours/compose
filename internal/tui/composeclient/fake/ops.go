@@ -58,6 +58,10 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 	out := make(chan cc.OpEvent, 64)
 	go func() {
 		defer close(out)
+		if a.Verb == cc.VerbRun {
+			c.runOnce(ctx, a, out)
+			return
+		}
 		targets := c.targets(a)
 		if !scripted {
 			for _, t := range targets {
@@ -169,6 +173,11 @@ func (c *Client) apply(a cc.Action, targets []target) []cc.OpEvent {
 			}
 			evs = append(evs, cc.OpEvent{Resource: res, Text: "Removed", Status: cc.OpDone})
 		case cc.VerbUp:
+			if i >= 0 && a.ForceRecreate {
+				c.containers[i].State, c.containers[i].ExitCode = cc.StateRunning, 0
+				evs = append(evs, cc.OpEvent{Resource: res, Text: "Recreated", Status: cc.OpDone})
+				continue
+			}
 			if i < 0 {
 				c.containers = append(c.containers, cc.Container{
 					ID: "id-" + t.name, Name: t.name, Project: c.project.Name, Service: t.service, State: cc.StateRunning, Image: c.project.Name + "-" + t.service,
@@ -190,4 +199,50 @@ func (c *Client) apply(a cc.Action, targets []target) []cc.OpEvent {
 		}
 	}
 	return evs
+}
+
+// SetRunExit sets the exit code of the next runs of a job or service.
+func (c *Client) SetRunExit(service string, code int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.runExit == nil {
+		c.runExit = map[string]int{}
+	}
+	c.runExit[service] = code
+}
+
+// runOnce is `docker compose run <service>`: a one-off container that prints, ends and stays.
+func (c *Client) runOnce(ctx context.Context, a cc.Action, out chan<- cc.OpEvent) {
+	svc := ""
+	if len(a.Services) > 0 {
+		svc = a.Services[0]
+	}
+	c.mu.Lock()
+	code := c.runExit[svc]
+	c.runs++
+	name := fmt.Sprintf("%s-%s-run-%04d", c.project.Name, svc, c.runs)
+	c.mu.Unlock()
+	out <- cc.OpEvent{Resource: "Container " + name, Text: "Creating", Status: cc.OpWorking}
+	select {
+	case <-time.After(c.OpDelay):
+	case <-ctx.Done():
+		out <- cc.OpEvent{Done: true, Err: ctx.Err()}
+		return
+	}
+	out <- cc.OpEvent{Resource: "output", Text: "running " + svc}
+	c.mu.Lock()
+	c.containers = append(c.containers, cc.Container{
+		ID: "id-" + name, Name: name, Project: c.project.Name, Service: svc, OneOff: true, State: cc.StateExited, ExitCode: code,
+		Image: "busybox:1.37", Created: time.Now(),
+	})
+	opErr := c.opErr
+	c.mu.Unlock()
+	var err error
+	if code != 0 {
+		err = fmt.Errorf("%s exited with code %d", svc, code)
+	}
+	if opErr != nil {
+		err = opErr
+	}
+	out <- cc.OpEvent{Done: true, Err: err}
 }

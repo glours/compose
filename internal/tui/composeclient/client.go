@@ -136,6 +136,8 @@ type Project struct {
 	Inactive []ServiceSpec
 	// LoadErr is why the compose files cannot be loaded; the project is then label-only.
 	LoadErr *LoadError
+	// Jobs are the `jobs:` of the file: run to completion, by hand or on a schedule.
+	Jobs []JobSpec
 	// LabelOnly means there is no model: services come from the containers.
 	LabelOnly bool
 	// FileMissing means the model was recorded on containers but its files are gone.
@@ -170,9 +172,23 @@ type Event struct {
 	ExitCode int
 }
 
+// JobSpec is a job of the compose file.
+type JobSpec struct {
+	Name string
+	// ManualDisabled is `triggers.manual: false`: the job runs on its schedule only.
+	ManualDisabled bool
+	// Schedules are the cron expressions of its triggers.
+	Schedules []string
+	Image     string
+	HasBuild  bool
+}
+
 // LogRequest selects the logs to stream.
 type LogRequest struct {
-	Services []string
+	// Containers, when set, are streamed from the engine whatever they are (the runs of a job are not part of
+	// the services' logs: gap G27); Services is then ignored.
+	Containers []Container
+	Services   []string
 	// Tail is the number of lines to start from; 0 means the default (200).
 	Tail   int
 	Follow bool
@@ -197,6 +213,8 @@ const (
 	VerbStart   Verb = "start"
 	VerbStop    Verb = "stop"
 	VerbDown    Verb = "down"
+	// VerbRun runs a job, or a service once, like `docker compose run`: a one-off container whose run is kept.
+	VerbRun Verb = "run"
 )
 
 // Action is a mutation to perform.
@@ -209,6 +227,8 @@ type Action struct {
 	// Build and Pull are the options of up: Build is "" (build what is missing), BuildAlways (--build) or
 	// BuildNever (--no-build); Pull is "" (when missing) or PullAlways (--pull always).
 	Build, Pull string
+	// ForceRecreate recreates the containers of the services (up --force-recreate): how a one-shot service runs again.
+	ForceRecreate bool
 }
 
 // The values of Action.Build and Action.Pull.
@@ -237,6 +257,11 @@ func (a Action) CLI() string {
 		if a.Pull == PullAlways {
 			parts = append(parts, "--pull", "always")
 		}
+		if a.ForceRecreate {
+			parts = append(parts, "--force-recreate")
+		}
+	case a.Verb == VerbRun:
+		parts = append(parts, "-T") // no terminal: the output goes to the logs of the run
 	case a.Verb == VerbDown && a.Volumes:
 		parts = append(parts, "--volumes")
 	}

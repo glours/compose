@@ -19,9 +19,10 @@
 ╭─ activity ──────────────────────────────────────────────────│  ctrl+d     Bring the project down, after a confirmation (down)          │───────────────────────────────────── events and operations ─╮
 │ Nothing yet: container events and the operations you run sho│  ctrl+r     Load the compose files of the project again                  │                                                             │
 │                                                             │  b          Up with options: build, pull always, no build                │                                                             │
+│                                                             │  t          Run the job now, or run a one-shot service again             │                                                             │
 │                                                             │  1-9        Mark the Nth row of the screen (1-9)                         │                                                             │
-│                                                             │  *          Mark every service, or none                                  │                                                             │
-╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
+╰─────────────────────────────────────────────────────────────│  *          Mark every service, or none                                  │─────────────────────────────────────────────────────────────╯
+                                                              │                                                                          │                                                              
                                                               │ Move                                                                     │                                                              
                                                               │  j   ↓      Move down (logs: towards newer lines)                        │                                                              
                                                               │  G   end    Jump to the last row (logs: and follow)                      │                                                              
@@ -45,6 +46,5 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
-                                                                                                                                                                                                        
                                                                                                                                                        8 services · 9 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload   b  build  │   j/k  move   G  end  │   esc  back   ?  help   q  quit         
+  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back   ?  help   q  quit

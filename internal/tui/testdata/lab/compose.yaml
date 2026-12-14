@@ -44,3 +44,15 @@ services:
   missing:
     profiles: [broken]
     image: localhost:5999/nope:1
+jobs:
+  seed:
+    image: busybox:1.37
+    triggers:
+      manual: true
+    command: ["sh", "-c", "echo seeding; sleep 1; echo seeded"]
+  nightly:
+    image: busybox:1.37
+    triggers:
+      schedule:
+        - cron: "0 3 * * *"
+    command: ["sh", "-c", "echo nightly"]

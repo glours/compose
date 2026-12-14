@@ -218,8 +218,12 @@ func (m Model) alertSpec() alert {
 			{Text: th.Glyph(theme.Failed) + " " + o.label() + " failed", Tok: theme.Error, Bold: true},
 			{Text: " — " + opFailure(o.Err), Tok: theme.Sub},
 		}}
+		retry := actUpProject
+		if o.Action.Verb == cc.VerbRun {
+			retry = actRunJob
+		}
 		for _, b := range viewBindings(viewServices, m.opts.ReadOnly) {
-			if b.ID == actUpProject || b.ID == actLogs {
+			if b.ID == retry || b.ID == actLogs {
 				a.cap = append(a.cap, b)
 			}
 		}
@@ -277,7 +281,11 @@ func (m Model) serviceAlert() alert {
 		{Text: " " + what, Tok: tone},
 		{Text: fmt.Sprintf(" · %d of %d services need attention", n, len(rows)), Tok: theme.Sub},
 	}}
-	for _, id := range []actionID{actLogs, actRestart} {
+	second := actRestart
+	if worst.Job || worst.Spec.OneShot {
+		second = actRunJob
+	}
+	for _, id := range []actionID{actLogs, second} {
 		for _, b := range viewBindings(viewServices, m.opts.ReadOnly) {
 			if b.ID == id {
 				a.cap = append(a.cap, b)

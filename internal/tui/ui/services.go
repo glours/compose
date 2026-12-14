@@ -47,6 +47,9 @@ type serviceRow struct {
 	Orphan bool
 	// Inactive marks a service the active profiles leave out.
 	Inactive bool
+	// Job marks a job of the file; JobSpec is its declaration. Its runs are the one-off containers of its name.
+	Job     bool
+	JobSpec cc.JobSpec
 }
 
 // severity orders statuses from least to most worrying, to roll replicas up.
@@ -87,6 +90,10 @@ func (m Model) serviceRows() []serviceRow {
 		r := add(s.Name)
 		r.Desired, r.Ports, r.Spec = s.Replicas, s.Ports, s
 	}
+	for _, j := range m.project.Jobs {
+		r := add(j.Name)
+		r.Job, r.JobSpec, r.Spec = true, j, cc.ServiceSpec{Name: j.Name, Image: j.Image}
+	}
 	for _, c := range m.containers {
 		if c.Service == "" {
 			continue
@@ -114,20 +121,52 @@ func (m Model) serviceRows() []serviceRow {
 	for _, n := range names {
 		r := byName[n]
 		r.Orphan = known > 0 && !m.project.LabelOnly && r.Spec.Name == ""
-		r.rollUp(m.detailOf)
+		if r.Job {
+			r.rollUpJob(m.detailOf)
+		} else {
+			r.rollUp(m.detailOf)
+		}
 		rows = append(rows, *r)
 	}
-	// the inactive services go last: they are not part of what runs
-	slices.SortStableFunc(rows, func(a, b serviceRow) int {
-		if a.Inactive != b.Inactive {
-			if a.Inactive {
-				return 1
-			}
-			return -1
+	// services first, then the jobs, then the services the profiles leave out: they are not part of what runs
+	group := func(r serviceRow) int {
+		switch {
+		case r.Inactive:
+			return 2
+		case r.Job:
+			return 1
 		}
 		return 0
-	})
+	}
+	slices.SortStableFunc(rows, func(a, b serviceRow) int { return group(a) - group(b) })
 	return rows
+}
+
+// rollUpJob reads the state of a job from its last run (the newest one-off container of its name).
+func (r *serviceRow) rollUpJob(detail func(cc.Container) cc.ContainerDetail) {
+	runs := slices.Clone(r.Runs)
+	slices.SortStableFunc(runs, func(a, b cc.Container) int { return b.Created.Compare(a.Created) })
+	r.Runs, r.Desired = runs, len(runs)
+	switch {
+	case len(runs) == 0 && r.JobSpec.ManualDisabled:
+		r.Kind, r.State = theme.Inactive, "scheduled only"
+	case len(runs) == 0:
+		r.Kind, r.State = theme.NotCreated, "never run"
+	default:
+		last := runs[0]
+		d := detail(last)
+		switch {
+		case last.State == cc.StateRunning || last.State == cc.StateRestarting:
+			r.Kind, r.State, r.Running = theme.Running, "running", 1
+		case last.State == cc.StateExited && last.ExitCode == 0:
+			r.Kind, r.State = theme.Completed, completedText(d)
+		case last.State == cc.StateExited:
+			r.Kind, r.State = theme.Failed, fmt.Sprintf("failed (%d)", last.ExitCode)
+		default:
+			r.Kind, r.State = theme.Classify(last.State, last.Health, last.ExitCode), last.State
+		}
+	}
+	r.Image = r.JobSpec.Image
 }
 
 func (r *serviceRow) rollUp(detail func(cc.Container) cc.ContainerDetail) {
@@ -243,12 +282,16 @@ func (m Model) servicesTable(width, height int) []string {
 			state += " → " + changeText(ch)
 			tok = theme.Warn
 		}
+		repl, ports := fmt.Sprintf("%d/%d", s.Running, s.Desired), dash(strings.Join(s.Ports, ","))
+		if s.Job {
+			repl, ports = fmt.Sprintf("%d %s", s.Desired, plural(s.Desired, "run")), jobTrigger(s.JobSpec)
+		}
 		out[i] = row{Cells: []cell{
 			{Text: m.markPrefix(s.Name) + s.Name + orphanTag(s), Fg: m.th.P().Svc[i%8], Bold: true},
 			{Text: m.th.Glyph(glyphKind) + " " + state, Tok: tok},
 			{Text: health, Tok: healthToken(s.Health)},
-			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Sub},
-			{Text: dash(strings.Join(s.Ports, ",")), Tok: theme.Sub},
+			{Text: repl, Tok: theme.Sub},
+			{Text: ports, Tok: theme.Sub},
 			{Text: dash(s.Image), Tok: theme.Muted},
 		}}
 	}
@@ -303,6 +346,9 @@ func (m Model) serviceCard(w, h int) []string {
 		return box(th, th.Header().Render("service"), "", nil, w, h, theme.Border)
 	}
 	cw := w - 4
+	if r.Job {
+		return m.jobCard(r, idx, w, h)
+	}
 	lines := []string{pill(th, r.Kind.Token(), th.Glyph(r.Kind)+" "+r.State)}
 	if r.Health != "" && r.Health != cc.HealthNone {
 		lines[0] += " " + pill(th, healthToken(r.Health), r.Health)
@@ -537,4 +583,44 @@ func (m Model) markPrefix(name string) string {
 		return m.th.Sym().Logo + " "
 	}
 	return "  "
+}
+
+// jobTrigger says how a job starts: by hand, on a schedule, or on a schedule only.
+func jobTrigger(j cc.JobSpec) string {
+	switch {
+	case len(j.Schedules) > 0 && j.ManualDisabled:
+		return "cron " + strings.Join(j.Schedules, ", ") + " (only)"
+	case len(j.Schedules) > 0:
+		return "cron " + strings.Join(j.Schedules, ", ")
+	}
+	return "manual"
+}
+
+// jobCard describes a job: how it starts, and what its runs did.
+func (m Model) jobCard(r serviceRow, idx, w, h int) []string {
+	th := m.th
+	cw := w - 4
+	lines := []string{pill(th, r.Kind.Token(), th.Glyph(r.Kind)+" "+r.State), ""}
+	fields := []field{{"Trigger", plain(th, theme.Sub, jobTrigger(r.JobSpec))}, {"Image", plain(th, theme.Sub, dash(r.JobSpec.Image))}}
+	if r.JobSpec.HasBuild {
+		fields = append(fields, field{"Build", plain(th, theme.Sub, "from the Dockerfile")})
+	}
+	lines = append(lines, fieldLines(th, fields, cw)...)
+	if r.JobSpec.ManualDisabled {
+		lines = append(lines, "", plain(th, theme.Warn, "manual: false — it runs on its schedule only"))
+	} else {
+		lines = append(lines, "", keycap(th, "t")+" "+plain(th, theme.Sub, "run it now")+"   "+keycap(th, "l")+" "+plain(th, theme.Sub, "logs of the last run"))
+	}
+	if len(r.Runs) > 0 {
+		lines = append(lines, "", plain(th, theme.Muted, "Runs"))
+		for _, c := range r.Runs[:min(len(r.Runs), 5)] {
+			d := m.detailOf(c)
+			k, text := containerKind(c, d)
+			if c.State == cc.StateExited && c.ExitCode == 0 {
+				k, text = theme.Completed, completedText(d)
+			}
+			lines = append(lines, "  "+th.Mark(k)+" "+strings.TrimPrefix(c.Name, m.project.Name+"-")+" "+plain(th, theme.Muted, text))
+		}
+	}
+	return box(th, th.ServiceHue(idx).Bold(true).Render(r.Name), plain(th, theme.Muted, "job"), lines, w, h, theme.Accent)
 }

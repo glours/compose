@@ -20,11 +20,13 @@
 package sdk
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -37,6 +39,7 @@ import (
 	"github.com/compose-spec/compose-go/v2/errdefs"
 	"github.com/compose-spec/compose-go/v2/loader"
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
 
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
@@ -55,6 +58,9 @@ type Config struct {
 	// ResolveProject resolves the project of the working directory exactly as
 	// the other commands do. The model may be nil (label-only fallback).
 	ResolveProject func(ctx context.Context) (*types.Project, string, error)
+	// PrepareJob makes a job runnable like a service (its profile, its dependencies): the CLI's own step of `run`,
+	// which lives unexported in cmd/compose (gap G25), so the adapter hands it over. Nil: jobs cannot be run.
+	PrepareJob func(project *types.Project, name string) (*types.Project, error)
 	// ConfigFiles are the files named on the command line (-f); empty means discovery in the working directory.
 	ConfigFiles []string
 	// ContextName and Host describe the Docker context in use.
@@ -156,6 +162,9 @@ func convertProject(p *types.Project) cc.Project {
 	for _, name := range p.ServiceNames() {
 		out.Services = append(out.Services, convertService(p, p.Services[name], completes))
 	}
+	for _, name := range slices.Sorted(maps.Keys(p.Jobs)) {
+		out.Jobs = append(out.Jobs, convertJob(p, name, p.Jobs[name]))
+	}
 	disabled := make([]string, 0, len(p.DisabledServices))
 	for name := range p.DisabledServices {
 		disabled = append(disabled, name)
@@ -165,6 +174,19 @@ func convertProject(p *types.Project) cc.Project {
 		out.Inactive = append(out.Inactive, convertService(p, p.DisabledServices[name], nil))
 	}
 	return out
+}
+
+func convertJob(p *types.Project, name string, j types.JobConfig) cc.JobSpec {
+	spec := cc.JobSpec{Name: name, Image: j.Image, HasBuild: j.Build != nil, ManualDisabled: compose.ManualTriggerDisabled(j)}
+	if spec.Image == "" {
+		spec.Image = p.Name + "-" + name
+	}
+	if j.Triggers != nil {
+		for _, s := range j.Triggers.Schedule {
+			spec.Schedules = append(spec.Schedules, s.Cron)
+		}
+	}
+	return spec
 }
 
 func convertService(p *types.Project, s types.ServiceConfig, completes map[string]bool) cc.ServiceSpec {
@@ -340,11 +362,16 @@ func (c *Client) Logs(ctx context.Context, project string, req cc.LogRequest) (<
 		tail = 200
 	}
 	go func() {
-		err := c.read.Logs(ctx, project, consumer, api.LogOptions{
-			Services: req.Services,
-			Tail:     strconv.Itoa(tail),
-			Follow:   req.Follow,
-		})
+		var err error
+		if len(req.Containers) > 0 {
+			err = c.containerLogs(ctx, req, consumer)
+		} else {
+			err = c.read.Logs(ctx, project, consumer, api.LogOptions{
+				Services: req.Services,
+				Tail:     strconv.Itoa(tail),
+				Follow:   req.Follow,
+			})
+		}
 		if err != nil && ctx.Err() == nil {
 			errc <- err
 		}
@@ -363,7 +390,11 @@ type logConsumer struct {
 }
 
 func (l *logConsumer) send(container, text string) {
-	line := cc.LogLine{Time: time.Now(), Container: container, Service: serviceOf(l.project, container), Text: strings.TrimRight(text, "\r\n")}
+	l.sendFrom(container, serviceOf(l.project, container), text)
+}
+
+func (l *logConsumer) sendFrom(container, service, text string) {
+	line := cc.LogLine{Time: time.Now(), Container: container, Service: service, Text: strings.TrimRight(text, "\r\n")}
 	select {
 	case l.out <- line:
 	case <-l.ctx.Done():
@@ -401,7 +432,7 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error {
 	// One api.Compose per operation: EventProcessor.On has no operation
 	// identity (gap G4).
-	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt))...)
+	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt), compose.WithStreams(proc.lines(), proc.lines(), strings.NewReader("")))...)
 	if err != nil {
 		return err
 	}
@@ -420,6 +451,8 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services})
 	case cc.VerbUp:
 		return upOptions(model, a).run(ctx, svc)
+	case cc.VerbRun:
+		return c.runJob(ctx, svc, model, a)
 	case cc.VerbDown:
 		return svc.Down(ctx, a.Project, api.DownOptions{Project: model, Volumes: a.Volumes, RemoveOrphans: a.RemoveOrphans})
 	default:
@@ -479,11 +512,15 @@ func (r upRun) run(ctx context.Context, svc api.Compose) error {
 	if r.a.Build != cc.BuildNever {
 		build = &api.BuildOptions{Services: model.ServiceNames(), Deps: true}
 	}
+	recreate := api.RecreateDiverged
+	if r.a.ForceRecreate {
+		recreate = api.RecreateForce
+	}
 	return svc.Up(ctx, model, api.UpOptions{
 		Create: api.CreateOptions{
 			Build:                build,
 			Services:             r.a.Services,
-			Recreate:             api.RecreateDiverged,
+			Recreate:             recreate,
 			RecreateDependencies: api.RecreateDiverged,
 			Inherit:              true,
 		},
@@ -792,4 +829,138 @@ func serviceOfContainer(model *types.Project, project, container string) string 
 		return container
 	}
 	return best
+}
+
+// runJob runs a job, or a service once, the way `docker compose run -T` does: the engine's jobs API first for a
+// declared job, a one-off container when it has none. The output goes to the operation's events; a non-zero exit
+// code is the operation's error.
+func (c *Client) runJob(ctx context.Context, svc api.Compose, model *types.Project, a cc.Action) error {
+	if model == nil || len(a.Services) != 1 {
+		return errors.New("run needs the compose file and one job or service")
+	}
+	name := a.Services[0]
+	if c.cfg.PrepareJob != nil {
+		var err error
+		if model, err = c.cfg.PrepareJob(model, name); err != nil {
+			return err
+		}
+	}
+	opts := api.RunOptions{
+		ProcessSpec: api.ProcessSpec{Service: name},
+		CreateOptions: api.CreateOptions{
+			Recreate: api.RecreateDiverged, RecreateDependencies: api.RecreateDiverged, Inherit: true,
+			Build: &api.BuildOptions{Services: model.ServiceNames(), Deps: true},
+		},
+		Project: model,
+	}
+	if _, isJob := model.AllJobs()[name]; isJob {
+		code, err := svc.RunJob(ctx, model, name, opts)
+		if !errors.Is(err, api.ErrJobsNotSupported) {
+			return exitError(name, code, err)
+		}
+	}
+	code, err := svc.RunOneOffContainer(ctx, model, opts)
+	return exitError(name, code, err)
+}
+
+func exitError(name string, code int, err error) error {
+	switch {
+	case err != nil:
+		return err
+	case code != 0:
+		return fmt.Errorf("%s exited with code %d", name, code)
+	}
+	return nil
+}
+
+// lines is a writer that turns what a run prints into events, a line at a time.
+func (p *opProcessor) lines() io.Writer { return &lineWriter{p: p} }
+
+type lineWriter struct {
+	p   *opProcessor
+	buf []byte
+}
+
+func (w *lineWriter) Write(b []byte) (int, error) {
+	w.buf = append(w.buf, b...)
+	for {
+		i := slices.Index(w.buf, '\n')
+		if i < 0 {
+			break
+		}
+		if len(w.p.out) < cap(w.p.out)-1 {
+			w.p.out <- cc.OpEvent{Resource: "output", Text: strings.TrimRight(string(w.buf[:i]), "\r")}
+		}
+		w.buf = w.buf[i+1:]
+	}
+	if len(w.buf) > 1<<16 {
+		w.buf = nil // a line that never ends is not worth the memory
+	}
+	return len(b), nil
+}
+
+// containerLogs streams the logs of given containers from the engine, whatever they are.
+func (c *Client) containerLogs(ctx context.Context, req cc.LogRequest, consumer *logConsumer) error {
+	tail := "200"
+	if req.Tail > 0 {
+		tail = strconv.Itoa(req.Tail)
+	}
+	var wg sync.WaitGroup
+	var firstErr error
+	var mu sync.Mutex
+	for _, ct := range req.Containers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := c.streamContainer(ctx, ct, tail, req.Follow, consumer); err != nil {
+				mu.Lock()
+				firstErr = cmp.Or(firstErr, err)
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+	return firstErr
+}
+
+func (c *Client) streamContainer(ctx context.Context, ct cc.Container, tail string, follow bool, consumer *logConsumer) error {
+	info, err := c.cfg.Engine.ContainerInspect(ctx, ct.ID, client.ContainerInspectOptions{})
+	if err != nil {
+		return err
+	}
+	rc, err := c.cfg.Engine.ContainerLogs(ctx, ct.ID, client.ContainerLogsOptions{ShowStdout: true, ShowStderr: true, Tail: tail, Follow: follow})
+	if err != nil {
+		return err
+	}
+	defer rc.Close() //nolint:errcheck // read-only
+	w := &containerLineWriter{consumer: consumer, name: strings.TrimPrefix(ct.Name, "/"), service: ct.Service}
+	if info.Container.Config != nil && info.Container.Config.Tty {
+		_, err = io.Copy(w, rc)
+	} else {
+		_, err = stdcopy.StdCopy(w, w, rc)
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	return err
+}
+
+// containerLineWriter sends what a container prints to the consumer, a line at a time.
+type containerLineWriter struct {
+	consumer      *logConsumer
+	name, service string
+	buf           []byte
+}
+
+func (w *containerLineWriter) Write(b []byte) (int, error) {
+	w.buf = append(w.buf, b...)
+	for {
+		i := slices.Index(w.buf, '\n')
+		if i < 0 {
+			break
+		}
+		w.consumer.sendFrom(w.name, w.service, string(w.buf[:i]))
+		w.buf = w.buf[i+1:]
+	}
+	return len(b), nil
 }

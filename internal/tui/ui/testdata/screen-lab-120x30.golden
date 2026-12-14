@@ -1,18 +1,19 @@
   ◆ compose  projects › lab › services  │ /src/lab  compose.yaml                  context desktop-linux │ engine 29.0 ● 
+▌ ✗ nightly failed (2) · 1 of 12 services need attention                                                l  logs  t  run 
 ╭─ services · lab ───────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────── service ─╮
-│   SERVICE       STATE                   HEALTH  REPL  PORTS         │ │  ● running                                   │
-│ ▸ api           ● running               -       1/1   -             │ │                                              │
-│   built         · not created           -       0/1   -             │ │ Replicas  1 running of 1                     │
-│   migrate       ✓ completed (0) · 2.1s  -       0/1   -             │ │ Image     busybox:1.37                       │
-│   old (orphan)  ● running               -       1/1   -             │ │                                              │
-│   pulled        ● running               -       1/1   -             │ │ Depends on                                   │
-│   web           ● running               -       1/1   -             │ │   ✓ migrate completed (0) · 2.1s             │
-│   crashy        ○ profile crash         -       0/0   -             │ │                                              │
-│   debug         ○ profile debug         -       0/0   -             │ │ Containers                                   │
-│   portclash     ○ profile clash         -       0/0   18080→80      │ │   ● api-1 running                            │
-│                                                                     │ │                                              │
-│                                                                     │ │                                              │
-│                                                                     │ │                                              │
+│   SERVICE       STATE                    HEALTH  REPL               │ │  ● running                                   │
+│ ▸ api           ● running                -       1/1                │ │                                              │
+│   built         · not created            -       0/1                │ │ Replicas  1 running of 1                     │
+│   migrate       ✓ completed (0) · 2.1s   -       0/1                │ │ Image     busybox:1.37                       │
+│   old (orphan)  ● running                -       1/1                │ │                                              │
+│   pulled        ● running                -       1/1                │ │ Depends on                                   │
+│   web           ● running                -       1/1                │ │   ✓ migrate completed (0) · 2.1s             │
+│   frozen        ○ scheduled only         -       0 runs             │ │                                              │
+│   nightly       ✗ failed (2)             -       1 run              │ │ Containers                                   │
+│   seed          ✓ completed (0) · 12.0s  -       1 run              │ │   ● api-1 running                            │
+│   crashy        ○ profile crash          -       0/0                │ │                                              │
+│   debug         ○ profile debug          -       0/0                │ │                                              │
+│   portclash     ○ profile clash          -       0/0                │ │                                              │
 │                                                                     │ │                                              │
 ╰─────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯
 ╭─ activity ─────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
@@ -24,7 +25,6 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                                                                                                        
-                                                                                              9 services · 6 containers 
+                                                                      12 services · 8 containers  │  ✗ 1 need attention 
   o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down                
-  ctrl+r  reload   b  build  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                  
+  ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                         

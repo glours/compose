@@ -56,6 +56,7 @@ const (
 	actMarkDigit
 	actMarkAll
 	actUpOptions
+	actRunJob
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -136,6 +137,10 @@ var bindings = []binding{
 	{ID: actMarkAll, Keys: []string{"*"}, Help: "Mark every service, or none", Views: []viewID{viewServices}, Group: groupAct, Prio: 3},
 	{
 		ID: actUpOptions, Keys: []string{"b"}, Cap: "b", Label: "build", Help: "Up with options: build, pull always, no build",
+		Views: []viewID{viewServices}, Group: groupAct, Prio: 2, Mutating: true,
+	},
+	{
+		ID: actRunJob, Keys: []string{"t"}, Cap: "t", Label: "run", Help: "Run the job now, or run a one-shot service again",
 		Views: []viewID{viewServices}, Group: groupAct, Prio: 2, Mutating: true,
 	},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
@@ -311,6 +316,9 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 		return m.markAll(), nil, true
 	case actUpOptions:
 		return m.openUpOptions(), nil, true
+	case actRunJob:
+		next, cmd := m.runJob()
+		return next, cmd, true
 	}
 	return m, nil, false
 }
@@ -371,6 +379,9 @@ func (m Model) openLogs() (Model, tea.Cmd) {
 	m = m.newLogs(targets)
 	m.stack = append(slices.Clone(m.stack), viewLogs)
 	req := cc.LogRequest{Services: m.logs.targets, Tail: 200, Follow: true}
+	if runs := m.lastRuns(targets); len(runs) > 0 { // the runs of a job are not part of the services' logs (gap G27)
+		req = cc.LogRequest{Containers: runs, Tail: 200, Follow: false}
+	}
 	return m, startLogsCmd(m.client, m.subs, m.logsGen, m.project.Name, req, m.opts.LogInterval, 2000)
 }
 
@@ -475,4 +486,45 @@ func dialogBindings(d *dialog) []binding {
 		out = append(out, binding{Cap: "b", Label: "build", Group: groupAct, Prio: 1}, binding{Cap: "p", Label: "pull", Group: groupAct, Prio: 1}, binding{Cap: "a", Label: "all", Group: groupAct, Prio: 1})
 	}
 	return append(out, binding{Cap: "esc", Label: "cancel", Group: groupGlobal, Prio: 1})
+}
+
+// lastRuns are the last runs of the targets that are jobs; empty unless all of them are.
+func (m Model) lastRuns(targets []string) []cc.Container {
+	var out []cc.Container
+	for _, name := range targets {
+		var row serviceRow
+		for _, r := range m.serviceRows() {
+			if r.Name == name {
+				row = r
+			}
+		}
+		if !row.Job || len(row.Runs) == 0 {
+			return nil
+		}
+		out = append(out, row.Runs[0])
+	}
+	return out
+}
+
+// runJob runs the job under the cursor, or a one-shot service again.
+func (m Model) runJob() (Model, tea.Cmd) {
+	r, ok := m.selectedService()
+	if !ok {
+		return m, nil
+	}
+	a := cc.Action{Project: m.project.Name, Services: []string{r.Name}}
+	switch {
+	case r.Job && r.JobSpec.ManualDisabled:
+		return m.setFlash(flashWarn, r.Name+" is declared with manual: false: it runs on its schedule only", ""), nil
+	case r.Job:
+		a.Verb = cc.VerbRun
+	case r.Spec.OneShot:
+		a.Verb, a.ForceRecreate = cc.VerbUp, true // a one-shot that ended runs again by being recreated
+	default:
+		return m.setFlash(flashInfo, r.Name+" keeps running: t runs jobs and one-shot services (r restarts a service)", ""), nil
+	}
+	if m.project.LoadErr != nil || m.project.LabelOnly {
+		return m.setFlash(flashWarn, "running needs the compose file", ""), nil
+	}
+	return m.mutate(a, "run")
 }

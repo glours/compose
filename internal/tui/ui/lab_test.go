@@ -22,6 +22,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/golden"
 
@@ -77,7 +78,10 @@ func TestLabStatesAreAllTold(t *testing.T) {
 	assert.Assert(t, rowOf(t, m, "debug").Inactive && !rowOf(t, m, "web").Inactive)
 	assert.Equal(t, len(rowOf(t, m, "migrate").Runs), 1, "the one-off run is listed under its service")
 	assert.Equal(t, rowOf(t, m, "migrate").Kind, theme.Completed, "a failed one-off run does not change the state of the service")
-	assert.Assert(t, !m.alertSpec().on, "nothing fails: completed and inactive are not alerts")
+	a := m.alertSpec()
+	assert.Assert(t, a.on, "the failed run of the nightly job is the one thing wrong: completed and inactive are not alerts")
+	assert.Assert(t, strings.Contains(ansi.Strip(a.render(m.th, 120)), "nightly failed (2)"), ansi.Strip(a.render(m.th, 120)))
+	assert.Equal(t, m.failing(), 1)
 	// the inactive services come last
 	rows := m.serviceRows()
 	assert.Assert(t, rows[len(rows)-1].Inactive)
