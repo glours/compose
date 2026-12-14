@@ -1,0 +1,24 @@
+ open a project · desktop-linux                                    ● engine 29.0
+┌─open(~/blog)[5] ─────────────────────────────────────────────────────────────┐
+│  NAME                                                                        │
+│▸ ▶ open this directory  compose.yaml + compose.override.yaml · ignores docke…│
+│  compose.yaml           Compose file                                         │
+│  docker-compose.yml     Compose file                                         │
+│  compose.override.yaml  override                                             │
+│  custom.yaml            open this file only                                  │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└─ projects › open ────────────────────────────────────────────────────────────┘
+
+  ⏎  open   ⌫  up   ~  home   .  hidden   j/k  move   G  end   esc  back
+  ?  help   q  quit

@@ -83,6 +83,7 @@ const (
 	viewProjects viewID = iota
 	viewServices
 	viewLogs
+	viewBrowse
 )
 
 type engineState struct {
@@ -137,6 +138,7 @@ type Model struct {
 	projCur cursor
 	svcCur  cursor
 	logs    logsState
+	browse  browseState
 
 	flash         flash
 	eventsGen     int
@@ -215,6 +217,7 @@ func (m Model) normalized() Model {
 	h := m.tableHeight()
 	m.projCur = m.projCur.clamp(len(m.projectRows()), h)
 	m.svcCur = m.svcCur.clamp(len(m.serviceRows()), h)
+	m.browse.cur = m.browse.cur.clamp(len(m.browse.rows()), h)
 	if m.logs.ring != nil {
 		m.logs.fromEnd = max(0, min(m.logs.fromEnd, max(0, m.logs.ring.Len()-1)))
 	}

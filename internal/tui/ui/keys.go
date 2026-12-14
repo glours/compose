@@ -41,6 +41,10 @@ const (
 	actFollow
 	actHelp
 	actQuit
+	actBrowse
+	actParent
+	actHome
+	actHidden
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -71,12 +75,16 @@ type binding struct {
 }
 
 var (
-	listViews = []viewID{viewProjects, viewServices}
-	allViews  = []viewID{viewProjects, viewServices, viewLogs}
+	listViews = []viewID{viewProjects, viewServices, viewBrowse}
+	allViews  = []viewID{viewProjects, viewServices, viewLogs, viewBrowse}
 )
 
 var bindings = []binding{
-	{ID: actOpen, Keys: []string{"enter"}, Cap: "enter", Label: "open", Help: "Open the project", Views: []viewID{viewProjects}, Group: groupAct, Prio: 1},
+	{ID: actOpen, Keys: []string{"enter"}, Cap: "enter", Label: "open", Help: "Open the project, directory or Compose file", Views: []viewID{viewProjects, viewBrowse}, Group: groupAct, Prio: 1},
+	{ID: actBrowse, Keys: []string{"o"}, Cap: "o", Label: "browse", Help: "Browse the file system for a Compose file or project", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 1},
+	{ID: actParent, Keys: []string{"backspace", "h", "left"}, Cap: "backspace", Label: "up", Help: "Go to the parent directory", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 1},
+	{ID: actHome, Keys: []string{"~"}, Cap: "~", Label: "home", Help: "Go to your home directory", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
+	{ID: actHidden, Keys: []string{"."}, Cap: ".", Label: "hidden", Help: "Show or hide hidden entries", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
 	{ID: actRestart, Keys: []string{"r"}, Cap: "r", Label: "restart", Help: "Restart the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1, Mutating: true},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
@@ -84,9 +92,9 @@ var bindings = []binding{
 	{ID: actDown, Keys: []string{"j", "down"}, Cap: "j/k", Label: "move", Help: "Move down (logs: towards newer lines)", Views: allViews, Group: groupNav, Prio: 1},
 	{ID: actUp, Keys: []string{"k", "up"}, Help: "Move up (logs: towards older lines)", Views: allViews, Group: groupNav, Prio: 3},
 	{ID: actTop, Keys: []string{"g", "home"}, Help: "Jump to the first row", Views: listViews, Group: groupNav, Prio: 3},
-	{ID: actPgDown, Keys: []string{"pgdown"}, Help: "Page down", Views: allViews, Group: groupNav, Prio: 3},
-	{ID: actPgUp, Keys: []string{"pgup"}, Help: "Page up", Views: allViews, Group: groupNav, Prio: 3},
-	{ID: actBack, Keys: []string{"esc"}, Cap: "esc", Label: "back", Help: "Go back", Views: []viewID{viewServices, viewLogs}, Group: groupGlobal, Prio: 1},
+	{ID: actPgDown, Keys: []string{"pgdown"}, Help: "Page down (PgUp: page up)", Views: allViews, Group: groupNav, Prio: 3},
+	{ID: actPgUp, Keys: []string{"pgup"}, Help: "", Views: allViews, Group: groupNav, Prio: 3},
+	{ID: actBack, Keys: []string{"esc"}, Cap: "esc", Label: "back", Help: "Go back", Views: []viewID{viewServices, viewLogs, viewBrowse}, Group: groupGlobal, Prio: 1},
 	{ID: actHelp, Keys: []string{"?"}, Cap: "?", Label: "help", Help: "Show or hide this help", Group: groupGlobal, Prio: 1},
 	{ID: actQuit, Keys: []string{"q"}, Cap: "q", Label: "quit", Help: "Quit (ctrl+c quits at once)", Group: groupGlobal, Prio: 1},
 }
@@ -164,6 +172,8 @@ func (m Model) dispatch(id actionID) (_ Model, _ tea.Cmd, handled bool) {
 		return m.servicesAction(id)
 	case viewLogs:
 		return m.logsAction(id)
+	case viewBrowse:
+		return m.browseAction(id)
 	}
 	return m, nil, false
 }
@@ -207,6 +217,9 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 	case actBack:
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		return m, stacksCmd(m.client, m.subs), true // the list shows the state the project is in now
+	case actBrowse:
+		next, cmd := m.openBrowser()
+		return next, cmd, true
 	case actRestart:
 		next, cmd := m.restart()
 		return next, cmd, true
@@ -289,6 +302,10 @@ func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 	var moved bool
 	if m.projCur, moved = moveCursor(m.projCur, id, len(rows), m.tableHeight()); moved {
 		return m, nil, true
+	}
+	if id == actBrowse {
+		next, cmd := m.openBrowser()
+		return next, cmd, true
 	}
 	if id != actOpen {
 		return m, nil, false

@@ -149,3 +149,17 @@ func drain(errc <-chan error) error {
 		return nil
 	}
 }
+
+func readDirCmd(c cc.ComposeClient, s *subs, gen int, path string) tea.Cmd {
+	return func() tea.Msg {
+		raw, truncated, err := c.ReadDir(s.root, path)
+		return dirMsg{gen: gen, path: path, raw: raw, truncated: truncated, err: err}
+	}
+}
+
+func openPathCmd(c cc.ComposeClient, s *subs, t cc.OpenTarget) tea.Cmd {
+	return func() tea.Msg {
+		p, err := c.OpenPath(s.root, t)
+		return pathOpenedMsg{target: t, project: p, err: err}
+	}
+}

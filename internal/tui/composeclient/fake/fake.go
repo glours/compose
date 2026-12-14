@@ -46,6 +46,10 @@ type Client struct {
 	actions    []cc.Action
 	psCalls    int
 	openCalls  int
+
+	tree         map[string]Node
+	readDirCalls int
+	opened       []cc.OpenTarget
 }
 
 type sub[T any] struct {
@@ -63,6 +67,7 @@ func New() *Client {
 	c := &Client{}
 	c.project = ShopProject()
 	c.containers = ShopContainers()
+	c.tree = DefaultTree()
 	c.stacks = []cc.Stack{
 		{Name: "blog", Status: "running(2)", ConfigFiles: []string{"/src/blog/compose.yaml"}},
 		{Name: "infra", Status: "running(5)", ConfigFiles: []string{"/src/infra/compose.yaml"}},

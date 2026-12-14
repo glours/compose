@@ -100,3 +100,35 @@ criterion 7 (visual hierarchy) **4** (not 5). Σ 31 → **28**.
   `TestProjectDetailsFollowTheSelection`.
 * **Grid before → after**: 4 density 3 → 4. Σ 31 → 32.
 * **Decision**: keep.
+
+#### ID — directory browser
+
+* **Gap**: item 2. Opening a Compose file other than the working directory's needed
+  `-f` knowledge and a restart of the command.
+* **Hypothesis**: a keyboard directory browser that knows what a Compose project
+  directory is makes "open that project" five or six keys without leaving the TUI.
+* **Change**: `o` opens a browser (custom, `os.ReadDir`: the Bubbles file picker would
+  pull `go-humanize`, a new dependency). Dirs first, then Compose files, overrides and
+  other YAML; hidden entries off (`.`); symlinks shown (`name@`), broken ones marked;
+  `⌫`/`h`/`←` up (the directory we came from is preselected), `~` home, `esc` back. A
+  directory that holds a project gets a preselected first row `▶ open this directory —
+  compose.yaml + compose.override.yaml · .env` that says which files `docker compose`
+  would take and which candidates it ignores. Reads are bounded (20 000 scanned, 2 000
+  shown, the cut is announced), run in a Cmd and are generation-checked; an unreadable
+  directory is a flash, not a state change; an unreadable start directory climbs to the
+  first readable parent. The sdk loads with explicit files and a name resolved without
+  the process environment (G18, G19), so a `COMPOSE_PROJECT_NAME` in the shell or in the
+  working directory's `.env` cannot rename the project that is opened. The equivalent
+  command line is shown after opening (`docker compose --project-directory ~/blog`).
+* **Verification**: `composeclient/browse_test.go` (pure `BuildDir`), `sdk/browse_test.go`
+  (real files: symlinks, permissions, `.env` applied, name precedence with the
+  environment set, no walk-up, explicit file, file-name lists equal compose-go's),
+  `ui/browse_test.go` (fake tree with a denied dir, 2 300-file dir, symlinks), goldens
+  `browse-{80x24,200x50,79x24}`, `browse-blog-80x24`, `TestProgramBrowseAndOpen`
+  (resize 80→200→79→80, help, open) and J7 `o ⌫ g j ⏎ ⏎` = 6 (≤ 6, outside Σ, decision D3).
+  Manual run on the real stack with `COMPOSE_PROJECT_NAME=bogus` set: the opened project
+  is `shop-lite`.
+* **Grid before → after**: 2 discoverability 4 → 4 (opening a project needs no CLI
+  knowledge); 8 resilience 4 → 4 (denied, vanished, huge and dangling are explicit
+  states). Σ 32 → 32.
+* **Decision**: keep: a human directive.

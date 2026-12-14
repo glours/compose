@@ -20,10 +20,13 @@ Show
 
 Type "dc -f internal/tui/testdata/shop/compose.yaml tui"
 Enter
+Wait+Screen /\(cwd\)/
+Sleep 500ms
+Enter
 Wait+Screen /services\(shop-lite\)\[8\]/
 Sleep 1s
 
-# J4: restart worker = G r
+# J4: restart worker = enter G r (the list comes first)
 Type "G"
 Type "r"
 Wait+Screen /restart worker/

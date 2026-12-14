@@ -64,6 +64,12 @@ type ComposeClient interface {
 	// OpenProject loads another project from its recorded configuration files.
 	// When they are gone it returns a label-only project (Project.FileMissing).
 	OpenProject(ctx context.Context, s Stack) (Project, error)
+	// ReadDir lists a directory for the file browser: at most MaxScan entries
+	// are read, and truncated says there were more. It does not sort.
+	ReadDir(ctx context.Context, path string) (entries []RawEntry, truncated bool, err error)
+	// OpenPath loads the project of a directory (default discovery) or of
+	// explicit compose files, the way `cd dir && docker compose` would.
+	OpenPath(ctx context.Context, t OpenTarget) (Project, error)
 	// Containers lists the containers (one-offs included) of a project.
 	Containers(ctx context.Context, project string) ([]Container, error)
 	// Events streams container events from since (zero: now). The channels are
@@ -112,6 +118,8 @@ type Project struct {
 	LabelOnly bool
 	// FileMissing means the model was recorded on containers but its files are gone.
 	FileMissing bool
+	// Warnings are things the user should know about how the project was loaded.
+	Warnings []string
 }
 
 // Container is a container of a project.

@@ -98,3 +98,19 @@ type (
 		elapsed time.Duration
 	}
 )
+
+// dirMsg is the answer to a ReadDir; gen drops the answers of directories we have left.
+type dirMsg struct {
+	gen       int
+	path      string
+	raw       []cc.RawEntry
+	truncated bool
+	err       error
+}
+
+// pathOpenedMsg is the answer to an OpenPath.
+type pathOpenedMsg struct {
+	target  cc.OpenTarget
+	project cc.Project
+	err     error
+}

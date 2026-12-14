@@ -111,11 +111,13 @@ func (h *harness) send(msg tea.Msg) {
 func (h *harness) resize(w, hh int) { h.send(tea.WindowSizeMsg{Width: w, Height: hh}) }
 
 var named = map[string]tea.KeyPressMsg{
-	"enter": {Code: tea.KeyEnter},
-	"esc":   {Code: tea.KeyEscape},
-	"space": {Code: tea.KeySpace, Text: " "},
-	"up":    {Code: tea.KeyUp},
-	"down":  {Code: tea.KeyDown},
+	"enter":     {Code: tea.KeyEnter},
+	"esc":       {Code: tea.KeyEscape},
+	"backspace": {Code: tea.KeyBackspace},
+	"left":      {Code: tea.KeyLeft},
+	"space":     {Code: tea.KeySpace, Text: " "},
+	"up":        {Code: tea.KeyUp},
+	"down":      {Code: tea.KeyDown},
 }
 
 // press sends one keystroke and counts it.

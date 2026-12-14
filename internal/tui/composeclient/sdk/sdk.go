@@ -24,6 +24,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -31,7 +33,9 @@ import (
 	"sync"
 	"time"
 
+	"github.com/compose-spec/compose-go/v2/cli"
 	"github.com/compose-spec/compose-go/v2/errdefs"
+	"github.com/compose-spec/compose-go/v2/loader"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/moby/moby/client"
 
@@ -384,4 +388,110 @@ func (p *opProcessor) On(events ...api.Resource) {
 		}
 		p.out <- cc.OpEvent{Resource: e.ID, Text: strings.TrimSpace(e.Text + " " + e.Details), Failed: e.Status == api.Error}
 	}
+}
+
+// ReadDir implements cc.ComposeClient. It reads at most cc.MaxScan entries, in
+// batches, so that a huge or slow directory neither blocks for long nor fills the memory.
+func (c *Client) ReadDir(ctx context.Context, path string) ([]cc.RawEntry, bool, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, false, unwrapPathError(err)
+	}
+	defer f.Close() //nolint:errcheck // read-only
+	var out []cc.RawEntry
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, false, err
+		}
+		batch, err := f.ReadDir(512)
+		for _, de := range batch {
+			out = append(out, rawEntry(path, de))
+		}
+		switch {
+		case errors.Is(err, io.EOF):
+			return out, false, nil
+		case err != nil:
+			return out, false, unwrapPathError(err)
+		case len(out) >= cc.MaxScan:
+			return out, true, nil
+		}
+	}
+}
+
+func rawEntry(dir string, de fs.DirEntry) cc.RawEntry {
+	e := cc.RawEntry{Name: de.Name(), IsDir: de.IsDir()}
+	if de.Type()&fs.ModeSymlink != 0 {
+		e.Symlink = true
+		fi, err := os.Stat(filepath.Join(dir, de.Name()))
+		e.IsDir, e.Broken = err == nil && fi.IsDir(), err != nil
+	}
+	return e
+}
+
+// unwrapPathError drops the "open /path:" prefix: the UI shows the path itself.
+func unwrapPathError(err error) error {
+	var pe *fs.PathError
+	if errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
+}
+
+// OpenPath implements cc.ComposeClient. The files are always explicit: the
+// default discovery of the library walks up to the parent directories and would
+// load an unrelated project (gap G19); and the name is resolved without the
+// process environment, which would give every browsed project the name of the
+// working directory's one (gap G18).
+func (c *Client) OpenPath(ctx context.Context, t cc.OpenTarget) (cc.Project, error) {
+	dir, files := t.Dir, t.Files
+	if len(files) == 0 {
+		raw, truncated, err := c.ReadDir(ctx, dir)
+		if err != nil {
+			return cc.Project{}, err
+		}
+		files = cc.BuildDir(dir, raw, true, truncated).Project
+		if len(files) == 0 {
+			return cc.Project{}, fmt.Errorf("no compose file in %s", dir)
+		}
+	} else {
+		dir = filepath.Dir(files[0])
+	}
+	name := projectName(ctx, files, dir)
+	model, err := c.read.LoadProject(ctx, api.ProjectLoadOptions{ProjectName: name, ConfigPaths: files, WorkingDir: dir})
+	if err != nil {
+		return cc.Project{}, err
+	}
+	p := c.remember(model.Name, model)
+	for _, k := range inheritedComposeVars() {
+		p.Warnings = append(p.Warnings, k+" is set in the environment and applies to this project")
+	}
+	return p, nil
+}
+
+// projectName resolves the name the project would have in dir, ignoring the
+// process environment: COMPOSE_PROJECT_NAME of the directory's .env, then the
+// `name:` of the files, then the directory name.
+func projectName(ctx context.Context, files []string, dir string) string {
+	opts, err := cli.NewProjectOptions(files, cli.WithWorkingDirectory(dir), cli.WithEnvFiles(), cli.WithDotEnv)
+	if err == nil {
+		var model map[string]any
+		if model, err = opts.LoadModel(ctx); err == nil {
+			if n, ok := model["name"].(string); ok && n != "" {
+				return n
+			}
+		}
+	}
+	return loader.NormalizeProjectName(filepath.Base(dir))
+}
+
+// inheritedComposeVars are the variables of the process environment that still
+// shape every project the library loads (COMPOSE_PROJECT_NAME is handled by projectName).
+func inheritedComposeVars() []string {
+	var out []string
+	for _, k := range []string{"COMPOSE_FILE", "COMPOSE_PROFILES"} {
+		if os.Getenv(k) != "" {
+			out = append(out, k)
+		}
+	}
+	return out
 }

@@ -40,9 +40,11 @@ type tuiOptions struct {
 func tuiCommand(p *ProjectOptions, dockerCli command.Cli, backendOptions *BackendOptions) *cobra.Command {
 	opts := tuiOptions{ProjectOptions: p}
 	cmd := &cobra.Command{
-		Use:               "tui",
-		Short:             "Interactive terminal UI for the project (experimental)",
-		Long:              "Browse and operate Compose projects in a full-screen terminal UI: services, live status, logs and actions, with a resource-browser style navigation.",
+		Use:   "tui",
+		Short: "Interactive terminal UI for the project (experimental)",
+		Long: "Browse and operate Compose projects in a full-screen terminal UI: services, live status, logs and actions. " +
+			"It opens on the list of projects, with the project of the current directory preselected; " +
+			"press o to open another Compose file from a directory browser and ? for the keys.",
 		Args:              cobra.NoArgs,
 		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: AdaptCmd(func(ctx context.Context, cmd *cobra.Command, _ []string) error {

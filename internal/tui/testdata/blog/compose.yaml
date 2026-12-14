@@ -1,0 +1,6 @@
+# A second, never started project: the target of the directory-browser tape.
+name: blog-lite
+services:
+  site:
+    image: busybox:1.37
+    command: ["sleep", "infinity"]

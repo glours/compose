@@ -42,6 +42,10 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onOpened(msg)
 	case containersMsg:
 		return m.onContainers(msg)
+	case dirMsg:
+		return m.onDir(msg)
+	case pathOpenedMsg:
+		return m.onPathOpened(msg)
 	case refreshDueMsg:
 		m.psPending = false
 		return m, containersCmd(m.client, m.subs, m.project.Name)

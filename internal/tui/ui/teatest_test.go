@@ -40,11 +40,11 @@ type program struct {
 	out bytes.Buffer
 }
 
-func startProgram(t *testing.T, f *fake.Client, w, h int) *program {
+func startProgram(t *testing.T, f *fake.Client) *program {
 	t.Helper()
 	opts := testOptions(t.Context(), f)
 	tm := teatest.NewTestModel(t, New(opts),
-		teatest.WithInitialTermSize(w, h),
+		teatest.WithInitialTermSize(80, 24),
 		teatest.WithProgramOptions(tea.WithColorProfile(colorprofile.Ascii)))
 	return &program{t: t, tm: tm}
 }
@@ -75,8 +75,8 @@ func (p *program) key(s string) {
 
 func TestProgramRestartJourney(t *testing.T) {
 	f := fake.New()
-	p := startProgram(t, f, 80, 24)
-	p.waitFor("projects[4]")
+	p := startProgram(t, f)
+	p.waitFor("(cwd)")
 	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.key("G")
@@ -91,8 +91,8 @@ func TestProgramRestartJourney(t *testing.T) {
 }
 
 func TestProgramResize(t *testing.T) {
-	p := startProgram(t, fake.New(), 80, 24)
-	p.waitFor("projects[4]")
+	p := startProgram(t, fake.New())
+	p.waitFor("(cwd)")
 	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.tm.Send(tea.WindowSizeMsg{Width: 60, Height: 20})
@@ -108,8 +108,8 @@ func TestProgramLeavesNoGoroutines(t *testing.T) {
 	// open every kind of stream before quitting.
 	f := fake.New()
 	f.AddLog(cc.LogLine{Container: "shop-api-1", Service: "api", Text: "hello"})
-	p := startProgram(t, f, 80, 24)
-	p.waitFor("projects[4]")
+	p := startProgram(t, f)
+	p.waitFor("(cwd)")
 	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.key("l")
@@ -119,4 +119,30 @@ func TestProgramLeavesNoGoroutines(t *testing.T) {
 	p.waitFor("done in")
 	p.key("q")
 	p.tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+}
+
+func TestProgramBrowseAndOpen(t *testing.T) {
+	f := fake.New()
+	p := startProgram(t, f)
+	p.waitFor("(cwd)")
+	p.key("o")
+	p.waitFor("open this directory")
+	p.tm.Send(tea.WindowSizeMsg{Width: 200, Height: 50})
+	p.tm.Send(tea.WindowSizeMsg{Width: 79, Height: 24})
+	p.waitFor("terminal too small (needs 80×24, have 79×24)")
+	p.tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
+	p.key("backspace")
+	p.waitFor("broken link")
+	p.key("?")
+	p.waitFor("Keys — open a project")
+	p.key("esc")
+	for _, k := range []string{"g", "j", "enter"} { // blog
+		p.key(k)
+	}
+	p.waitFor("override")
+	p.key("enter")
+	p.waitFor("web")
+	p.key("q")
+	p.tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
+	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog"}})
 }

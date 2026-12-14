@@ -64,6 +64,8 @@ func TestEveryBindingIsHandled(t *testing.T) {
 			case viewLogs:
 				m = m.newLogs([]string{"api"})
 				m.stack = []viewID{viewProjects, viewServices, viewLogs}
+			case viewBrowse:
+				m.stack = []viewID{viewProjects, viewBrowse}
 			}
 			if b.ID == actQuit {
 				continue // handled before the table, by the quit guard

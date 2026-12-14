@@ -18,7 +18,7 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
 └─ projects › shop › services ─────────────────────────────────────────────────┘
 
-  r  restart   l  logs   j/k  move   G  end   esc  back   ?  help   q  quit
+  o  browse   r  restart   l  logs   j/k  move   G  end   esc  back   ?  help
+  q  quit

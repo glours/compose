@@ -25,11 +25,11 @@ import (
 	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
 
-var viewNames = map[viewID]string{viewProjects: "projects", viewServices: "services", viewLogs: "logs"}
+var viewNames = map[viewID]string{viewProjects: "projects", viewServices: "services", viewLogs: "logs", viewBrowse: "open a project"}
 
 // helpContent is the text of the help overlay, generated from the bindings.
 func (m Model) helpContent() []string {
-	out := []string{m.th.Header().Render("Keys — " + viewNames[m.view()]), ""}
+	out := []string{m.th.Header().Render("Keys — " + viewNames[m.view()])}
 	caps := func(b binding) string {
 		var names []string
 		for _, k := range b.Keys {
@@ -45,7 +45,7 @@ func (m Model) helpContent() []string {
 	}
 	for _, g := range []group{groupAct, groupNav, groupGlobal} {
 		for _, b := range viewBindings(m.view(), false) {
-			if b.Group != g {
+			if b.Group != g || b.Help == "" {
 				continue
 			}
 			c := caps(b)
@@ -74,7 +74,7 @@ var kindName = map[theme.Kind]string{
 func (m Model) helpBox(bodyRows int) (box []string, x, y int) {
 	content := m.helpContent()
 	inner := min(m.w-10, 70)
-	rows := min(len(content), bodyRows-2)
+	rows := min(len(content), bodyRows-4)
 	off := max(0, min(m.helpOff, len(content)-rows))
 	b := [...]string{"┌", "─", "┐", "│", "└", "┘"}
 	if m.th.ASCII {
@@ -106,7 +106,7 @@ func (m Model) helpKey(key string) Model {
 	case "pgdown":
 		m.helpOff += m.layout().bodyRows - 4
 	case "pgup":
-		m.helpOff = max(0, m.helpOff-(m.layout().bodyRows-2))
+		m.helpOff = max(0, m.helpOff-(m.layout().bodyRows-4))
 	}
 	return m
 }

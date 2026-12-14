@@ -83,7 +83,10 @@ func (m Model) header() string {
 		}
 	}
 	name := "projects"
-	if m.view() != viewProjects && m.hasProject {
+	switch {
+	case m.view() == viewBrowse:
+		name = "open a project"
+	case m.view() != viewProjects && m.hasProject:
 		name = m.project.Name
 	}
 	left := " " + m.th.Header().Render(name)
@@ -103,6 +106,8 @@ func (m Model) body(h int) []string {
 	switch m.view() {
 	case viewProjects:
 		return m.projectsBody(h)
+	case viewBrowse:
+		return m.browseBody(h)
 	case viewLogs:
 		right := "follow " + m.th.Glyph(theme.Running)
 		if !m.logs.follow {
@@ -190,6 +195,8 @@ func (m Model) crumbs() string {
 			parts = append(parts, m.project.Name, "services")
 		case viewLogs:
 			parts = append(parts, "logs")
+		case viewBrowse:
+			parts = append(parts, "open")
 		}
 	}
 	return strings.Join(parts, sep)

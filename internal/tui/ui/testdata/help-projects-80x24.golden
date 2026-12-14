@@ -2,15 +2,14 @@
 ┌─projects[4] ─────────────────────────────────────────────────────────────────┐
 │  ┌────────────────────────────────────────────────────────────────────────┐  │
 │▸ │ Keys — projects                                                        │  │
-│  │                                                                        │  │
-│  │  ⏎          Open the project                                           │  │
+│  │  ⏎          Open the project, directory or Compose file                │  │
+│  │  o          Browse the file system for a Compose file or project       │  │
 │  │                                                                        │  │
 │  │  j   ↓      Move down (logs: towards newer lines)                      │  │
 │  │  G   end    Jump to the last row (logs: and follow)                    │  │
 │  │  k   ↑      Move up (logs: towards older lines)                        │  │
 │  │  g   home   Jump to the first row                                      │  │
-│  │  PgDn       Page down                                                  │  │
-│  │  PgUp       Page up                                                    │  │
+│  │  PgDn       Page down (PgUp: page up)                                  │  │
 │  │                                                                        │  │
 │  │  ?          Show or hide this help                                     │  │
 │  │  q          Quit (ctrl+c quits at once)                                │  │
@@ -19,6 +18,7 @@
 │  │ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
 │  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
 │  └─ ? or esc closes ──────────────────────────────────────────────────────┘  │
+│  /src/shop  compose.yaml                                                     │
 └─ projects ───────────────────────────────────────────────────────────────────┘
 
-  ⏎  open   j/k  move   G  end   ?  help   q  quit
+  ⏎  open   o  browse   j/k  move   G  end   ?  help   q  quit

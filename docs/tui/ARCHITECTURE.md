@@ -55,8 +55,18 @@ so the adapter injects everything it needs through `sdk.Config`.
 
 ## Views and navigation
 
-Phase 3: Projects → Services → Logs. The view history is a stack; breadcrumbs render
-it; `esc` pops. Later iterations add Containers, Describe, resources, events, watch
+The program **always starts on Projects** (the working directory's project, when
+there is one, is pinned first, tagged `(cwd)` and preselected, but never opened on its
+own). Projects → Services → Logs, plus the directory browser (`o`, from Projects or
+Services), which replaces itself with Services when a project is opened (it then joins
+the list tagged `(opened)`). The view history is a stack; breadcrumbs render it in the
+bottom border of the frame; `esc` pops.
+
+Screen, top to bottom, from one `layout()` used by rendering and cursor arithmetic:
+header (1 row: context left, engine and badges right, never cut), framed body (the
+projects list has a details box under it from 26 body rows), flash (1 row, always
+reserved) and the keycap footer (1–3 rows, wrapped, never cut). `bindings` (`keys.go`)
+is the single source of dispatch, footer and the `?` help overlay. Later iterations add Containers, Describe, resources, events, watch
 and the `:` command line (see [ITERATIONS.md](ITERATIONS.md)).
 
 ## Keymap decision: J3 fixed (7 → 6 keystrokes)
@@ -66,6 +76,11 @@ Fix: **`space` marks the row *and* moves the cursor down** (k9s does the same; t
 cursor stays on the last row), and **`l` follows the marked set**, or the cursor row
 when nothing is marked.
 
+Since the program starts on the list, every service-level journey pays one `enter`
+(J4 = `enter G r` = 3). J3 is re-planned for this (decision D1 of
+[ITERATIONS.md](ITERATIONS.md)): `1`–`9` toggle the mark of the Nth visible row, so J3
+= `enter` `1` `3` `8` `l` = 5; the table below is the pre-feedback design.
+
 J3 on the fixture: `space`(api→cache) `j`(→db) `space`(db→mail) `G`(→worker) `space`
 `l` = **6**.
 
@@ -74,10 +89,10 @@ J3 on the fixture: `space`(api→cache) `j`(→db) `space`(db→mail) `G`(→wor
 | J1 Start | `U` | 1 |
 | J2 Unhealthy | `!` `d` | 2 |
 | J3 Logs of 3 | `space` `j` `space` `G` `space` `l` | 6 |
-| J4 Restart | `G` `r` | 2 |
+| J4 Restart | `enter` `G` `r` | 3 |
 | J5 Watch | `W` | 1 |
 | J6 Clean up | `ctrl+d` `y` | 2 |
-| **Σ** | | **14** (≤ 20, worst 6 ≤ 6) |
+| **Σ** | | **15** (≤ 20, worst 6 ≤ 6) |
 
 The journeys are enforced by teatest scripts in `internal/tui/ui` (`TestJourney*`,
 `TestJourneyBudget`).
@@ -86,8 +101,8 @@ The journeys are enforced by teatest scripts in `internal/tui/ui` (`TestJourney*
 
 * Not a TTY (stdin or stdout): exit 1 with a message pointing to `ps`, `logs -f`,
   `events --json`; nothing is rendered.
-* `NO_COLOR`/`--ansi never`: no colour; selection is reverse video, headers bold,
-  state is always glyph + text.
+* `NO_COLOR`/`--ansi never`: no colour; the selected row is bold with the `▸` marker,
+  headers bold, keycaps as `<key>`, state is always glyph + text.
 * Light/dark: `tea.BackgroundColorMsg`; dark assumed until answered.
 * ASCII glyph set when the locale is not UTF-8.
 * Below 80×24: a "terminal too small" screen. Hot resize recomputes the layout.
