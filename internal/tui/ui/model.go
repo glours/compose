@@ -129,16 +129,18 @@ type Model struct {
 	svcCur  cursor
 	logs    logsState
 
-	flash       flash
-	eventsGen   int
-	logsGen     int
-	opSeq       int
-	opLabel     string
-	running     int
-	psPending   bool
-	retrying    bool
-	lastEventAt time.Time
-	quitting    bool
+	flash         flash
+	eventsGen     int
+	logsGen       int
+	opSeq         int
+	opLabel       string
+	running       int
+	containersSeq uint64
+	quitArmed     bool
+	psPending     bool
+	retrying      bool
+	lastEventAt   time.Time
+	quitting      bool
 }
 
 type logEntry struct {
@@ -209,6 +211,6 @@ func (m Model) normalized() Model {
 }
 
 func (m Model) setFlash(level flashLevel, text, cli string) Model {
-	m.flash = flash{Text: text, CLI: cli, Level: level}
+	m.flash = flash{Text: sanitize(firstLine(text)), CLI: cli, Level: level}
 	return m
 }

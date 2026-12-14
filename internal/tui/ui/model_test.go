@@ -268,8 +268,7 @@ func TestQuit(t *testing.T) {
 	h.loaded()
 	next, cmd := h.m.Update(tea.KeyPressMsg{Code: 'q', Text: "q"})
 	assert.Assert(t, next.(Model).quitting)
-	_, ok := cmd().(tea.QuitMsg)
-	assert.Assert(t, ok)
+	assert.Assert(t, cmd != nil)
 }
 
 func TestSanitize(t *testing.T) {

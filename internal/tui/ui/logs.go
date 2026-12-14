@@ -26,21 +26,31 @@ import (
 )
 
 // sanitize makes a log line safe to put on the screen: no escape sequences, no
-// carriage returns, tabs expanded, other control characters dropped.
+// carriage returns, tabs expanded, other control characters dropped, and the line cut to maxLineBytes.
 func sanitize(s string) string {
+	cut := len(s) > maxLineBytes
+	if cut {
+		s = strings.ToValidUTF8(s[:maxLineBytes], "")
+	}
 	s = ansi.Strip(s)
 	var b strings.Builder
 	for _, r := range s {
 		switch {
 		case r == '\t':
 			b.WriteString("    ")
-		case r < 0x20 || r == 0x7f:
+		case r < 0x20 || (r >= 0x7f && r <= 0x9f):
 		default:
 			b.WriteRune(r)
 		}
 	}
+	if cut {
+		b.WriteString("…")
+	}
 	return b.String()
 }
+
+// maxLineBytes bounds the memory of the log ring: lines are cut when they enter it.
+const maxLineBytes = 8 << 10
 
 func (m Model) logsHeight() int { return max(1, m.h-5-2) }
 

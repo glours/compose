@@ -44,6 +44,7 @@ type (
 		err     error
 	}
 	containersMsg struct {
+		seq        uint64
 		project    string
 		containers []cc.Container
 		err        error

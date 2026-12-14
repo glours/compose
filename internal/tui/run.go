@@ -85,7 +85,7 @@ func Run(ctx context.Context, opts Options) error {
 		m.Shutdown()
 	}
 	model.Shutdown()
-	if errors.Is(err, context.Canceled) || errors.Is(err, tea.ErrProgramKilled) {
+	if errors.Is(err, context.Canceled) || errors.Is(err, tea.ErrProgramKilled) || errors.Is(err, tea.ErrInterrupted) {
 		return nil
 	}
 	return err

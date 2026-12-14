@@ -59,14 +59,15 @@ func openCmd(c cc.ComposeClient, s *subs, st cc.Stack) tea.Cmd {
 
 func containersCmd(c cc.ComposeClient, s *subs, project string) tea.Cmd {
 	return func() tea.Msg {
+		seq := s.next()
 		cs, err := c.Containers(s.root, project)
-		return containersMsg{project: project, containers: cs, err: err}
+		return containersMsg{seq: seq, project: project, containers: cs, err: err}
 	}
 }
 
 func startEventsCmd(c cc.ComposeClient, s *subs, gen int, project string, since time.Time, interval time.Duration) tea.Cmd {
 	return func() tea.Msg {
-		ctx := s.start("events")
+		ctx := s.start("events", gen)
 		ch, errc := c.Events(ctx, project, since)
 		return eventsStartMsg{gen: gen, out: stream.Batcher(ctx, ch, interval, 1000), errc: errc}
 	}
@@ -84,7 +85,7 @@ func waitEventsCmd(gen int, out <-chan stream.Batch[cc.Event], errc <-chan error
 
 func startLogsCmd(c cc.ComposeClient, s *subs, gen int, project string, req cc.LogRequest, interval time.Duration, maxBatch int) tea.Cmd {
 	return func() tea.Msg {
-		ctx := s.start("logs")
+		ctx := s.start("logs", gen)
 		ch, errc := c.Logs(ctx, project, req)
 		return logsStartMsg{gen: gen, out: stream.Batcher(ctx, ch, interval, maxBatch), errc: errc}
 	}
@@ -100,16 +101,23 @@ func waitLogsCmd(gen int, out <-chan stream.Batch[cc.LogLine], errc <-chan error
 	}
 }
 
-func stopCmd(s *subs, key string) tea.Cmd {
+func stopCmd(s *subs, key string, gen int) tea.Cmd {
 	return func() tea.Msg {
-		s.stop(key)
+		s.stop(key, gen)
+		return nil
+	}
+}
+
+func stopAllCmd(s *subs) tea.Cmd {
+	return func() tea.Msg {
+		s.stopAll()
 		return nil
 	}
 }
 
 func runCmd(c cc.ComposeClient, s *subs, id int, a cc.Action, now func() time.Time) tea.Cmd {
 	return func() tea.Msg {
-		ctx := s.start(opKey(id))
+		ctx := s.start(opKey(id), 0)
 		return opStartMsg{id: id, started: now(), ch: c.Run(ctx, a)}
 	}
 }

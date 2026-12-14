@@ -59,11 +59,18 @@ func legend(v viewID, readOnly bool) []string {
 
 func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	key := k.String()
-	switch key {
-	case "ctrl+c", "q":
+	armed := m.quitArmed
+	m.quitArmed = false
+	switch {
+	case key == "ctrl+c", key == "q" && (m.running == 0 || armed):
 		m.quitting = true
-		m.subs.stopAll()
-		return m, tea.Quit
+		return m, tea.Sequence(stopAllCmd(m.subs), tea.Quit)
+	case key == "q":
+		// quitting cancels the running operation, which can leave a service half restarted.
+		m.quitArmed = true
+		return m.setFlash(flashWarn, "an operation is still running: press q again to abort it, or wait", ""), nil
+	case m.w < minWidth || m.h < minHeight:
+		return m, nil // the screen shows only the "too small" notice: do not act on what cannot be seen
 	}
 	switch m.view() {
 	case viewProjects:
@@ -151,7 +158,7 @@ func (m Model) logsKey(key string) (Model, tea.Cmd) {
 	case "esc":
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		m.logsGen++ // anything still in flight is stale
-		return m, stopCmd(m.subs, "logs")
+		return m, stopCmd(m.subs, "logs", m.logsGen)
 	case "s":
 		m.logs.follow = !m.logs.follow
 		if m.logs.follow {

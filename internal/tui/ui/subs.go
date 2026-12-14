@@ -19,36 +19,54 @@ package ui
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 )
 
 // subs owns the cancel functions of the streams the model has started. It lives
 // outside the model value and is only used from tea.Cmds, never from Update.
+//
+// Cmds run in their own goroutines, so a start and the stop that supersedes it
+// can execute in either order. Every start and stop therefore carries the
+// generation of the model that issued it, and a key never goes back to an older
+// generation: a late start of a superseded stream gets an already cancelled
+// context.
 type subs struct {
 	root    context.Context
 	mu      sync.Mutex
 	cancels map[string]context.CancelFunc
+	floor   map[string]int
+	seq     atomic.Uint64
 }
 
 func newSubs(root context.Context) *subs {
-	return &subs{root: root, cancels: map[string]context.CancelFunc{}}
+	return &subs{root: root, cancels: map[string]context.CancelFunc{}, floor: map[string]int{}}
 }
 
+// next numbers the refreshes in the order their Cmds start.
+func (s *subs) next() uint64 { return s.seq.Add(1) }
+
 // start cancels the stream registered under key, if any, and returns the context of its replacement.
-func (s *subs) start(key string) context.Context {
+func (s *subs) start(key string, gen int) context.Context {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if cancel := s.cancels[key]; cancel != nil {
-		cancel()
-	}
 	ctx, cancel := context.WithCancel(s.root)
+	if gen < s.floor[key] {
+		cancel()
+		return ctx
+	}
+	s.floor[key] = gen
+	if old := s.cancels[key]; old != nil {
+		old()
+	}
 	s.cancels[key] = cancel
 	return ctx
 }
 
-// stop cancels the stream registered under key.
-func (s *subs) stop(key string) {
+// stop cancels the stream registered under key and every start of an older generation.
+func (s *subs) stop(key string, gen int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.floor[key] = max(s.floor[key], gen)
 	if cancel := s.cancels[key]; cancel != nil {
 		cancel()
 		delete(s.cancels, key)

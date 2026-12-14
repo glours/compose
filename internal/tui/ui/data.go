@@ -70,6 +70,9 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 	case logsEndedMsg:
 		if msg.gen == m.logsGen {
 			m.logs.ended = true
+			if msg.err != nil {
+				m = m.setFlash(flashError, "logs stopped: "+msg.err.Error(), "")
+			}
 		}
 		return m, nil
 	case opStartMsg:
@@ -168,9 +171,10 @@ func (m Model) onContainers(msg containersMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		return m.markStale(msg.err)
 	}
-	if msg.project != m.project.Name {
-		return m, nil
+	if msg.project != m.project.Name || msg.seq < m.containersSeq {
+		return m, nil // another project, or an answer overtaken by a newer one
 	}
+	m.containersSeq = msg.seq
 	m.containers, m.loaded = msg.containers, true
 	return m, nil
 }
@@ -220,7 +224,7 @@ func (m Model) onLogs(msg logsBatchMsg) (Model, tea.Cmd) {
 
 func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
 	m.running = max(0, m.running-1)
-	cmd := tea.Batch(stopCmd(m.subs, opKey(msg.id)), containersCmd(m.client, m.subs, m.project.Name))
+	cmd := tea.Batch(stopCmd(m.subs, opKey(msg.id), 0), containersCmd(m.client, m.subs, m.project.Name))
 	if msg.err != nil {
 		return m.setFlash(flashError, fmt.Sprintf("✗ %s failed: %s", m.opLabel, firstLine(msg.err.Error())), m.flash.CLI), cmd
 	}
