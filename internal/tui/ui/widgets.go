@@ -20,7 +20,6 @@ import (
 	"image/color"
 	"strings"
 
-	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/docker/compose/v5/internal/tui/ui/theme"
@@ -200,5 +199,3 @@ func joinCols(th theme.Theme, left []string, leftW int, right []string, gap int)
 
 // plain is a style helper for text with a token and no surface.
 func plain(th theme.Theme, tok theme.Token, s string) string { return th.Style(tok).Render(s) }
-
-var _ = lipgloss.Width

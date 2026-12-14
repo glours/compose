@@ -132,7 +132,7 @@ func (m Model) chips() string {
 		rows := m.serviceRows()
 		add(theme.Sub, fmt.Sprintf("%d %s · %d containers", len(rows), plural(len(rows), "service"), len(m.containers)))
 		if n := m.failing(); n > 0 {
-			add(theme.Error, fmt.Sprintf("%s %d failing", th.Glyph(theme.Failed), n))
+			add(theme.Error, fmt.Sprintf("%s %d need attention", th.Glyph(theme.Failed), n))
 		}
 		if m.running > 0 {
 			parts = append(parts, pill(th, theme.Accent, fmt.Sprintf("OPS %d", m.running)))

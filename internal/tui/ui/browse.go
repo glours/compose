@@ -266,7 +266,7 @@ func (m Model) dirCard(w, h int) []string {
 			fields = append(fields, field{"Ignored", plain(th, theme.Warn, strings.Join(b.dir.Ignored, ", "))})
 		}
 		lines = append(lines, fieldLines(th, fields, cw)...)
-		lines = append(lines, "", plain(th, theme.Muted, "Equivalent CLI"), "  "+plain(th, theme.Sub, "$ docker compose --project-directory "+homeRel(b.dir.Path, m.opts.Home)))
+		lines = append(lines, "", plain(th, theme.Muted, "Equivalent CLI"), "  "+plain(th, theme.Sub, "$ docker compose --project-directory "+shellQuote(homeRel(b.dir.Path, m.opts.Home))))
 	}
 	return box(th, th.Header().Render("directory"), plain(th, theme.Muted, "what compose sees"), lines, w, min(h, len(lines)+2), theme.Accent)
 }
@@ -314,4 +314,12 @@ func baseNames(paths []string) []string {
 		out[i] = filepath.Base(p)
 	}
 	return out
+}
+
+// shellQuote quotes a path for display when a shell would split it.
+func shellQuote(s string) string {
+	if strings.ContainsAny(s, " \t'\"$&;|<>()`") {
+		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+	}
+	return s
 }

@@ -19,6 +19,6 @@
 │ Image  shop-api                                                              │
 │ Ports  8080→8080                                                             │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-                                      8 services · 9 containers  │  ✗ 1 failing 
+                               8 services · 9 containers  │  ✗ 1 need attention 
   o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back       
   ?  help   q  quit                                                             

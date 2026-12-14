@@ -215,7 +215,7 @@ func TestSurfacesUseThePalette(t *testing.T) {
 	var banner, selected, header string
 	for _, l := range lines {
 		switch plain := ansi.Strip(l); {
-		case strings.Contains(plain, "need attention"):
+		case strings.Contains(plain, "services need attention"):
 			banner = l
 		case strings.Contains(plain, "▸ api"):
 			selected = l

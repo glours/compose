@@ -110,11 +110,11 @@ func highlight(th theme.Theme, text string) string {
 	for _, loc := range httpRe.FindAllStringSubmatchIndex(rest, -1) {
 		s, e := loc[4], loc[5]
 		tok := map[byte]theme.Token{'2': theme.OK, '3': theme.Accent, '4': theme.Warn, '5': theme.Error, '1': theme.Muted}[rest[s]]
-		b.WriteString(rest[last:s])
+		b.WriteString(plain(th, theme.Plain, rest[last:s]))
 		b.WriteString(th.Style(tok).Bold(true).Render(rest[s:e]))
 		last = e
 	}
-	b.WriteString(rest[last:])
+	b.WriteString(plain(th, theme.Plain, rest[last:]))
 	return b.String()
 }
 
