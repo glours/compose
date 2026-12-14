@@ -1,0 +1,50 @@
+  ◆ compose  projects › shop › services  │ /src/shop  compose.yaml                                                                                                context desktop-linux │ engine 29.0 ● 
+▌ ◔ config changed — up will recreate api, web · create newsvc                                                                                                                                U  up all 
+╭─ services · shop ──────────────────────────────────────────────────────────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────────────────────────────────── service ─╮
+│   SERVICE  STATE                 HEALTH     REPL  PORTS        IMAGE                                                    │ │  ✗ running   unhealthy                                                   │
+│ ▸ api      ✗ running → recreate  unhealthy  1/1   8080→8080    shop-api                                                 │ │                                                                          │
+│   cache    ✔ running             healthy    1/1   -            shop-cache                                               │ │ Replicas     1 running of 1                                              │
+│   db       ✔ running             healthy    1/1   -            shop-db                                                  │ │ Ports        8080→8080                                                   │
+│   mail     ● running             -          1/1   8025→8025    shop-mail                                                │ │ Image        shop-api                                                    │
+│   proxy    ✔ running             healthy    1/1   80,443       shop-proxy                                               │ │ Healthcheck  yes                                                         │
+│   queue    ✔ running             healthy    1/1   15672→15672  shop-queue                                               │ │ Watch        yes                                                         │
+│   web      ✔ running → recreate  healthy    1/1   3000→3000    shop-web                                                 │ │                                                                          │
+│   worker   ● running             -          2/2   -            shop-worker                                              │ │ Containers                                                               │
+│                                                                                                                         │ │   ✗ api-1 running                                                        │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────╯
+╭─ activity ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run show up here.                                                                                                                               │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                       8 services · 9 containers  │  ✗ 1 need attention 
+  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload   b  build  │   j/k  move   G  end  │   esc  back   ?  help   q  quit         

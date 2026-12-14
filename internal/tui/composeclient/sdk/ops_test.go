@@ -146,3 +146,25 @@ func TestUpOfMarkedServicesBuildsOnlyThem(t *testing.T) {
 	assert.DeepEqual(t, rec.upFor.ServiceNames(), []string{"db"})
 	assert.DeepEqual(t, rec.up.Create.Build.Services, []string{"db"})
 }
+
+func TestDryRunWordsBecomeChanges(t *testing.T) {
+	col := &planCollector{seen: map[string]string{}}
+	say := func(container string, words ...string) {
+		for _, w := range words {
+			col.On(api.Resource{ID: "Container " + container, Text: w})
+		}
+	}
+	say("shop-api-1", "Recreate", "Recreated", "Starting", "Started")
+	say("shop-db-1", "Running")
+	say("shop-web-1", "Creating", "Created", "Starting", "Started")
+	say("shop-web-2", "Starting", "Started")
+	col.On(api.Resource{ID: "Network shop_default", Text: "Created"}) // not a container: ignored
+	c := opsClient(t, &recorder{})
+	got := col.items(c.models["shop"], "shop")
+	assert.DeepEqual(t, got, []cc.PlanItem{
+		{Service: "api", Container: "shop-api-1", Change: cc.Recreate},
+		{Service: "db", Container: "shop-db-1", Change: cc.Unchanged},
+		{Service: "web", Container: "shop-web-1", Change: cc.Create},
+		{Service: "web", Container: "shop-web-2", Change: cc.Start},
+	})
+}

@@ -229,6 +229,17 @@ func (m Model) alertSpec() alert {
 			{Text: th.Glyph(theme.Starting) + " " + m.project.Name + " changed on disk", Tok: theme.Warn, Bold: true},
 			{Text: " — the screen shows the model loaded before · ", Tok: theme.Sub},
 		}, cap: []binding{{Cap: "ctrl+r", Label: "reload"}}}
+	case m.view() == viewServices && m.hasProject && m.planSummary() != "":
+		a := alert{on: true, tone: theme.Warn, left: []seg{
+			{Text: th.Glyph(theme.Starting) + " config changed", Tok: theme.Warn, Bold: true},
+			{Text: " — " + m.planSummary(), Tok: theme.Sub},
+		}}
+		for _, b := range viewBindings(viewServices, m.opts.ReadOnly) {
+			if b.ID == actUpProject {
+				a.cap = append(a.cap, b)
+			}
+		}
+		return a
 	case m.view() == viewServices && m.hasProject:
 		return m.serviceAlert()
 	}

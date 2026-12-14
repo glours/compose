@@ -81,6 +81,9 @@ type ComposeClient interface {
 	// Stamp is a fingerprint of the files a project is loaded from (the compose files, the project's
 	// .env): when it changes, the model on screen may be stale.
 	Stamp(ctx context.Context, p Project) (string, error)
+	// Preview says what an `up` of the project would do to its containers, without doing it (gap G21:
+	// no plan API, so it is a dry-run `up`).
+	Preview(ctx context.Context, project string) ([]PlanItem, error)
 	// Inspect reads what the engine knows about one container and the listing does not (gaps G2, G16, G17).
 	Inspect(ctx context.Context, id string) (ContainerDetail, error)
 	// Run performs a mutation. Progress is streamed; the channel is closed after
@@ -326,4 +329,21 @@ func (d ContainerDetail) Duration() time.Duration {
 		return 0
 	}
 	return d.FinishedAt.Sub(d.StartedAt)
+}
+
+// Change is what an `up` would do to a container.
+type Change int
+
+// The changes a preview reports.
+const (
+	Unchanged Change = iota
+	Recreate
+	Create
+	Start
+)
+
+// PlanItem is what an `up` would do to one container.
+type PlanItem struct {
+	Service, Container string
+	Change             Change
 }

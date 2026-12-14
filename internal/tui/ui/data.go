@@ -51,7 +51,9 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 	case stampMsg:
 		return m.onStamp(msg)
 	case reloadedMsg:
-		return m.onReloaded(msg), nil
+		return m.onReloaded(msg)
+	case previewMsg:
+		return m.onPreview(msg), nil
 	case inspectMsg:
 		return m.onInspect(msg), nil
 	case pathOpenedMsg:
@@ -196,10 +198,17 @@ func (m Model) onContainers(msg containersMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		return m.markStale(msg.err)
 	}
+	first := !m.loaded
 	m.containersSeq = msg.seq
 	m.containers, m.loaded = msg.containers, true
 	m = m.pruneMarks()
-	return m.inspectCmds()
+	m, inspect := m.inspectCmds()
+	if first && m.view() == viewServices { // what is on screen against what the files say now
+		var preview tea.Cmd
+		m, preview = m.startPreview()
+		return m, tea.Batch(inspect, preview)
+	}
+	return m, inspect
 }
 
 func (m Model) onEvents(msg eventsBatchMsg) (Model, tea.Cmd) {

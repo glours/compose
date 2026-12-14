@@ -712,3 +712,84 @@ func (c *Client) Stamp(_ context.Context, p cc.Project) (string, error) {
 	}
 	return b.String(), nil
 }
+
+// planCollector remembers the words each container went through during a dry-run `up`.
+type planCollector struct {
+	mu   sync.Mutex
+	seen map[string]string
+	ord  []string
+}
+
+func (p *planCollector) Start(context.Context, string) {}
+func (p *planCollector) Done(string, bool)             {}
+func (p *planCollector) On(events ...api.Resource) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for _, e := range events {
+		if kind, name := cc.ClassifyResource(e.ID); kind == cc.ResourceContainer {
+			if _, ok := p.seen[name]; !ok {
+				p.ord = append(p.ord, name)
+			}
+			p.seen[name] += "|" + strings.ToLower(e.Text)
+		}
+	}
+}
+
+// Preview implements cc.ComposeClient: an `up` in dry-run mode, which the engine client never lets change anything.
+func (c *Client) Preview(ctx context.Context, project string) ([]cc.PlanItem, error) {
+	model := c.model(project)
+	if model == nil {
+		return nil, errors.New("no model to preview")
+	}
+	col := &planCollector{seen: map[string]string{}}
+	// No WithStreams here, unlike quiet(): NewComposeService re-wraps the ORIGINAL docker CLI when streams are
+	// given, which silently throws away the dry-run client WithDryRun installed and turns the preview into a
+	// real `up` (found on the real engine; guarded by the e2e test).
+	svc, err := c.cfg.NewService(
+		compose.WithDryRun,
+		compose.WithEventProcessor(col),
+		compose.WithPrompt(func(context.Context, string, bool) (bool, error) { return false, nil }),
+	)
+	if err != nil {
+		return nil, err
+	}
+	if err := (upRun{model: model, a: cc.Action{Verb: cc.VerbUp, Project: project}}).run(ctx, svc); err != nil {
+		return nil, err
+	}
+	return col.items(model, project), nil
+}
+
+// items are what the dry-run said about each container, as changes.
+func (p *planCollector) items(model *types.Project, project string) []cc.PlanItem {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	var out []cc.PlanItem
+	for _, name := range p.ord {
+		words := p.seen[name]
+		change := cc.Unchanged
+		switch {
+		case strings.Contains(words, "|recreate"):
+			change = cc.Recreate
+		case strings.Contains(words, "|creat"):
+			change = cc.Create
+		case strings.Contains(words, "|start"):
+			change = cc.Start
+		}
+		out = append(out, cc.PlanItem{Service: serviceOfContainer(model, project, name), Container: name, Change: change})
+	}
+	return out
+}
+
+// serviceOfContainer is the service of "<project>-<service>-<n>", by the model's service names.
+func serviceOfContainer(model *types.Project, project, container string) string {
+	best := ""
+	for _, n := range model.ServiceNames() {
+		if strings.HasPrefix(container, project+"-"+n+"-") && len(n) > len(best) {
+			best = n
+		}
+	}
+	if best == "" {
+		return container
+	}
+	return best
+}

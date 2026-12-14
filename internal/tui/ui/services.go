@@ -239,6 +239,10 @@ func (m Model) servicesTable(width, height int) []string {
 		if bk, text, ok := m.opBadge(s.Name); ok { // an operation is working on it: say what
 			tok, glyphKind, state = bk.Token(), bk, text
 		}
+		if ch, ok := m.planChange(s.Name); ok && ch != cc.Unchanged && state != "…" && glyphKind == s.Kind && !s.Inactive {
+			state += " → " + changeText(ch)
+			tok = theme.Warn
+		}
 		out[i] = row{Cells: []cell{
 			{Text: m.markPrefix(s.Name) + s.Name + orphanTag(s), Fg: m.th.P().Svc[i%8], Bold: true},
 			{Text: m.th.Glyph(glyphKind) + " " + state, Tok: tok},

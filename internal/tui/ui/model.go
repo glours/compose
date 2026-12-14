@@ -152,6 +152,9 @@ type Model struct {
 
 	flash         flash
 	activity      []activityEntry
+	plan          []cc.PlanItem
+	planFor       string
+	previewGen    int
 	marks         map[string]bool
 	stamps        map[string]string
 	changed       map[string]bool

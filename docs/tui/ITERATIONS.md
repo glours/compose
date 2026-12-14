@@ -476,3 +476,28 @@ human with the planner's recommendations.
   `--profile clash --profile broken` against the running shop-lite: both failures appear as above.
 * **Grid before → after**: 8 resilience 5 → 5; 2 discoverability 4 → 4 (a failure says what to do). Σ 34.
 * **Decision**: keep.
+
+#### IT6 — the compose file changed: what `up` would do about it
+
+* **Gap**: the model on screen is the one loaded at the start; a changed file (or one edited and never
+  re-upped before the TUI started) said nothing about which containers an `up` would recreate.
+* **Hypothesis**: asking Compose itself what `up` would do, without doing it, gives the "will recreate X"
+  the config hash would (the hash is internal: G21), at the price of one extra Compose initialisation.
+* **Change**: `ComposeClient.Preview` runs a **dry-run `up`** and reads, per container, the words it went
+  through (`Recreate…` → recreate, `Creating…` → create, `Starting…` → start, `Running` → unchanged). The
+  services view asks once when it opens with containers present and again after every reload (`ctrl+r`, or the
+  automatic one of IT4); one preview at a time, cancelled when the view is left, a late answer dropped, an
+  error says nothing. The result is a banner (`◔ config changed — up will recreate web · create built, pulled
+  · U up all`), a `→ recreate` tag on the rows, and it goes when the `up` has run. The re-run of a one-shot
+  that already completed is not a change (`up` always runs it again). **A trap found on the real engine**:
+  `compose.WithDryRun` together with `WithStreams` (what the TUI's `quiet()` uses) is silently not dry —
+  `NewComposeService` re-wraps the original docker CLI for the streams and drops the dry-run client — so the
+  first preview created the whole stack for real. The preview therefore builds its service without streams, and
+  `TestPreviewChangesNothingOnTheRealEngine` (build tag `e2e`, needs a daemon) fails if that ever regresses (checked:
+  it fails with `quiet()`).
+* **Verification**: `plan_test.go` (open → plan → banner, tags, nothing to apply → nothing, no preview without
+  containers or model, reload re-asks and leaving cancels, applying clears the plan, J10 `ctrl+r U` = 2, the
+  one-shot re-run filter, goldens `services-config-changed-*`), `sdk/ops_test.go` (dry-run words → changes),
+  the e2e guard above; on the real lab: edited `web` → `up will recreate web`, nothing else created.
+* **Grid before → after**: 2 discoverability 4 → 4; 8 resilience 5 → 5. Σ 34.
+* **Decision**: keep.

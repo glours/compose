@@ -156,9 +156,9 @@ func (m Model) reloadCmd(name string) tea.Cmd {
 }
 
 // onReloaded swaps the new model in wherever the project is held, keeping the cursor on the same service.
-func (m Model) onReloaded(msg reloadedMsg) Model {
+func (m Model) onReloaded(msg reloadedMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
-		return m.setFlash(flashError, "cannot reload "+msg.name+": "+firstLine(msg.err.Error()), "")
+		return m.setFlash(flashError, "cannot reload "+msg.name+": "+firstLine(msg.err.Error()), ""), nil
 	}
 	p := msg.project
 	if m.cwd != nil && m.cwd.Name == msg.name {
@@ -188,9 +188,14 @@ func (m Model) onReloaded(msg reloadedMsg) Model {
 	}
 	m.changed = changed
 	if p.LoadErr != nil {
-		return m.setFlash(flashError, "✗ "+p.Name+": "+p.LoadErr.String(), "")
+		m, _ = m.stopPreview()
+		return m.setFlash(flashError, "✗ "+p.Name+": "+p.LoadErr.String(), ""), nil
 	}
-	return m.setFlash(flashOK, "✔ "+p.Name+" reloaded", "")
+	m = m.setFlash(flashOK, "✔ "+p.Name+" reloaded", "")
+	if m.hasProject && m.project.Name == msg.name && m.view() == viewServices {
+		return m.startPreview() // the new model against what runs
+	}
+	return m, nil
 }
 
 // reload is the key: load the project of the view again.

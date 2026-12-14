@@ -122,3 +122,25 @@ func (c *Client) SetInvalid(le cc.LoadError) {
 	p.Services, p.LabelOnly, p.LoadErr = nil, true, &le
 	c.SetProject(p)
 }
+
+// SetPlan sets what Preview answers.
+func (c *Client) SetPlan(items []cc.PlanItem, err error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.plan, c.planErr = items, err
+}
+
+// PreviewCalls is the number of Preview calls.
+func (c *Client) PreviewCalls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.previewCalls
+}
+
+// Preview implements ComposeClient.
+func (c *Client) Preview(context.Context, string) ([]cc.PlanItem, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.previewCalls++
+	return append([]cc.PlanItem(nil), c.plan...), c.planErr
+}

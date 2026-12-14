@@ -278,7 +278,8 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 			return m, nil, true
 		}
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
-		return m, stacksCmd(m.client, m.subs), true // the list shows the state the project is in now
+		m, stop := m.stopPreview()
+		return m, tea.Batch(stacksCmd(m.client, m.subs), stop), true // the list shows the state the project is in now
 	case actBrowse:
 		next, cmd := m.openBrowser()
 		return next, cmd, true

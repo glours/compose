@@ -55,6 +55,9 @@ type Client struct {
 	details      map[string]cc.ContainerDetail
 	inspectCalls int
 	stampGen     int
+	plan         []cc.PlanItem
+	planErr      error
+	previewCalls int
 	stampCalls   int
 	opened       []cc.OpenTarget
 }

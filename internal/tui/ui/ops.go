@@ -72,6 +72,13 @@ func (m Model) runningOps() int {
 	return n
 }
 
+func (m Model) opByID(id int) (op, bool) {
+	if i := m.opIndex(id); i >= 0 {
+		return m.ops[i], true
+	}
+	return op{}, false
+}
+
 func (m Model) opIndex(id int) int {
 	return slices.IndexFunc(m.ops, func(o op) bool { return o.ID == id })
 }
@@ -135,6 +142,9 @@ func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
 		m.ops[i].Done, m.ops[i].Err, m.ops[i].Elapsed = true, msg.err, msg.elapsed
 		label = m.ops[i].label()
 		summary = m.converge(m.ops[i])
+	}
+	if o, ok := m.opByID(msg.id); ok && o.Action.Verb == cc.VerbUp && o.Action.Project == m.planFor {
+		m.plan, m.planFor = nil, "" // done: nothing is left to apply
 	}
 	cmd := tea.Batch(refresh...)
 	if msg.err != nil {
