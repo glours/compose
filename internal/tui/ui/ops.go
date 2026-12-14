@@ -59,7 +59,8 @@ type op struct {
 	lastOutput string
 }
 
-// maxResources bounds what one operation remembers of the SDK's resources (layers of an image, say).
+// maxResources bounds what one operation remembers of the SDK's resources, layers of an image on one side and
+// containers, images and networks on the other: a pull of many layers must not crowd out the containers.
 const maxResources = 256
 
 func (o op) label() string {
@@ -126,7 +127,7 @@ func (m Model) onOpProgress(msg opProgressMsg) (Model, tea.Cmd) {
 		}
 		kind, name := cc.ClassifyResource(msg.ev.Resource)
 		_, seen := res[msg.ev.Resource]
-		if !seen && len(res) >= maxResources {
+		if !seen && countResources(res, msg.ev.Parent != "") >= maxResources {
 			return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock) // past the bound new resources are not tracked
 		}
 		if !seen {
@@ -348,4 +349,15 @@ func seenWords(seen, text string) string {
 		}
 	}
 	return seen
+}
+
+// countResources is the number of resources of the same sort: layers (which have a parent) or the others.
+func countResources(res map[string]resState, layers bool) int {
+	n := 0
+	for _, r := range res {
+		if (r.Parent != "") == layers {
+			n++
+		}
+	}
+	return n
 }

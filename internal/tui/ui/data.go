@@ -190,6 +190,13 @@ func (m Model) onOpened(msg openedMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		return m.setFlash(flashError, "cannot open project: "+firstLine(msg.err.Error()), ""), nil
 	}
+	stamps := make(map[string]string, len(m.stamps))
+	for k, v := range m.stamps {
+		if k != msg.project.Name {
+			stamps[k] = v // freshly loaded: what is on disk now is the baseline
+		}
+	}
+	m.stamps = stamps
 	return m.openProject(msg.project)
 }
 

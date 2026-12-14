@@ -219,3 +219,22 @@ func TestReloadBaselineIsTheStampAtLoadTime(t *testing.T) {
 	h.until("reloaded", func(m Model) bool { return strings.Contains(m.flash.Text, "reloaded") })
 	h.until("new baseline", func(m Model) bool { return m.stamps["shop"] != "" })
 }
+
+func TestAPullOfManyLayersDoesNotCrowdOutTheContainers(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	m := h.m
+	m.ops = []op{{ID: 1, Action: cc.Action{Verb: cc.VerbUp, Project: "shop"}, res: map[string]resState{}}}
+	for i := range 40 { // forty images of twenty layers
+		img := fmt.Sprintf("Image img%d", i)
+		m, _ = m.onOpProgress(opProgressMsg{id: 1, ev: cc.OpEvent{Resource: img, Text: "Pulling"}})
+		for l := range 20 {
+			m, _ = m.onOpProgress(opProgressMsg{id: 1, ev: cc.OpEvent{Resource: fmt.Sprintf("%d-%d", i, l), Parent: img, Text: "Pulling fs layer"}})
+		}
+	}
+	m, _ = m.onOpProgress(opProgressMsg{id: 1, ev: cc.OpEvent{Resource: "Container shop-api-1", Text: "Running", Status: cc.OpDone}})
+	_, ok := m.ops[0].res["Container shop-api-1"]
+	assert.Assert(t, ok, "the containers are still tracked after 800 layers")
+	assert.Equal(t, countResources(m.ops[0].res, true), maxResources)
+}

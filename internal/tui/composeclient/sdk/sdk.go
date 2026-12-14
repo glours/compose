@@ -426,9 +426,14 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 	go func() {
 		defer close(out)
 		err := c.run(ctx, a, &opProcessor{out: out})
+		done := cc.OpEvent{Done: true, Err: err}
 		select {
-		case out <- cc.OpEvent{Done: true, Err: err}:
-		case <-ctx.Done(): // nobody reads any more (the TUI quit)
+		case out <- done: // the room kept for it
+		default:
+			select {
+			case out <- done:
+			case <-ctx.Done(): // nobody reads any more (the TUI quit)
+			}
 		}
 	}()
 	return out

@@ -367,7 +367,7 @@ func (m Model) busy(a cc.Action) string {
 	heavy := func(v cc.Verb) bool { return v == cc.VerbUp || v == cc.VerbDown || v == cc.VerbRun }
 	for _, o := range m.ops {
 		if !o.Done && o.Action.Project == a.Project && (heavy(a.Verb) || heavy(o.Action.Verb)) {
-			return "an operation is already running on " + a.Project + " (" + o.label() + "): wait for it"
+			return "an operation is already running on " + a.Project + " (" + o.label() + "): wait for it (q twice aborts it)"
 		}
 	}
 	return ""
