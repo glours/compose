@@ -84,10 +84,3 @@ func TestExcerptMarksTheLine(t *testing.T) {
 	assert.Equal(t, len(LoadError{}.WithExcerpt("a\nb").Excerpt), 0, "no line, no excerpt")
 	assert.Equal(t, len(LoadError{Line: 99}.WithExcerpt("a\nb").Excerpt), 0, "a line past the end shows nothing")
 }
-
-func TestErrInvalidCarriesTheLoadError(t *testing.T) {
-	le, ok := AsLoadError(ErrInvalid{LoadError{Line: 2, Msg: "x"}})
-	assert.Assert(t, ok && le.Line == 2)
-	_, ok = AsLoadError(errors.New("other"))
-	assert.Assert(t, !ok)
-}

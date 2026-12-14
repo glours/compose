@@ -17,8 +17,6 @@
 package composeclient
 
 import (
-	"errors"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -140,18 +138,4 @@ func (e LoadError) WithExcerpt(content string) LoadError {
 		e.Excerpt = append(e.Excerpt, ExcerptLine{N: n, Text: strings.TrimRight(lines[n-1], "\r"), Mark: n == e.Line})
 	}
 	return e
-}
-
-// ErrInvalid is the error a load returns, wrapping the LoadError, for the callers that only want an error.
-type ErrInvalid struct{ LoadError }
-
-func (e ErrInvalid) Error() string { return fmt.Sprintf("invalid compose file: %s", e.LoadError) }
-
-// AsLoadError is the LoadError carried by err, if any.
-func AsLoadError(err error) (LoadError, bool) {
-	var inv ErrInvalid
-	if errors.As(err, &inv) {
-		return inv.LoadError, true
-	}
-	return LoadError{}, false
 }

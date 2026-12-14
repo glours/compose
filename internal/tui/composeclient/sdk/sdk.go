@@ -61,6 +61,8 @@ type Config struct {
 	// PrepareJob makes a job runnable like a service (its profile, its dependencies): the CLI's own step of `run`,
 	// which lives unexported in cmd/compose (gap G25), so the adapter hands it over. Nil: jobs cannot be run.
 	PrepareJob func(project *types.Project, name string) (*types.Project, error)
+	// DryRun is the global --dry-run: operations must stay dry (see run).
+	DryRun bool
 	// ConfigFiles are the files named on the command line (-f); empty means discovery in the working directory.
 	ConfigFiles []string
 	// ContextName and Host describe the Docker context in use.
@@ -424,7 +426,10 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 	go func() {
 		defer close(out)
 		err := c.run(ctx, a, &opProcessor{out: out})
-		out <- cc.OpEvent{Done: true, Err: err}
+		select {
+		case out <- cc.OpEvent{Done: true, Err: err}:
+		case <-ctx.Done(): // nobody reads any more (the TUI quit)
+		}
 	}()
 	return out
 }
@@ -432,7 +437,16 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error {
 	// One api.Compose per operation: EventProcessor.On has no operation
 	// identity (gap G4).
-	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt), compose.WithStreams(proc.lines(), proc.lines(), strings.NewReader("")))...)
+	// Streams carry a job's output to the screen, but NewComposeService re-wraps the ORIGINAL docker CLI when any
+	// stream is given (quiet() gives them), which silently throws away the dry-run client of a global --dry-run:
+	// operations would run for real under a DRY-RUN badge. So a dry run gets no streams at all (guarded by e2e tests).
+	var svc api.Compose
+	var err error
+	if c.cfg.DryRun {
+		svc, err = c.cfg.NewService(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt))
+	} else {
+		svc, err = c.cfg.NewService(quiet(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt), compose.WithStreams(proc.lines(), proc.lines(), strings.NewReader("")))...)
+	}
 	if err != nil {
 		return err
 	}
@@ -939,6 +953,7 @@ func (c *Client) streamContainer(ctx context.Context, ct cc.Container, tail stri
 	} else {
 		_, err = stdcopy.StdCopy(w, w, rc)
 	}
+	w.flush()
 	if ctx.Err() != nil {
 		return nil
 	}
@@ -962,5 +977,16 @@ func (w *containerLineWriter) Write(b []byte) (int, error) {
 		w.consumer.sendFrom(w.name, w.service, string(w.buf[:i]))
 		w.buf = w.buf[i+1:]
 	}
+	if len(w.buf) > 1<<16 { // a line that never ends: send what there is
+		w.flush()
+	}
 	return len(b), nil
+}
+
+// flush sends the last line when the stream ends without a newline.
+func (w *containerLineWriter) flush() {
+	if len(w.buf) > 0 {
+		w.consumer.sendFrom(w.name, w.service, string(w.buf))
+		w.buf = nil
+	}
 }

@@ -333,6 +333,9 @@ func (m Model) mutate(a cc.Action, label string) (Model, tea.Cmd) {
 	case a.Project == "":
 		return m, nil
 	}
+	if why := m.busy(a); why != "" {
+		return m.setFlash(flashWarn, why, ""), nil
+	}
 	return m.startOp(a)
 }
 
@@ -340,10 +343,14 @@ func (m Model) mutate(a cc.Action, label string) (Model, tea.Cmd) {
 func (m Model) serviceAction(v cc.Verb, whole bool) (Model, tea.Cmd) {
 	a := cc.Action{Verb: v, Project: m.project.Name}
 	if !whole {
-		a.Services = m.actionTargets()
-		if len(a.Services) == 0 {
+		targets, skipped := m.serviceTargets()
+		if len(targets) == 0 {
+			if r, ok := m.rowNamed(skipped); ok {
+				return m.setFlash(flashInfo, notAService(r), ""), nil
+			}
 			return m, nil
 		}
+		a.Services = targets
 	}
 	if v == cc.VerbUp && m.project.LoadErr != nil {
 		return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*m.project.LoadErr, m.opts.Home), ""), nil
@@ -352,6 +359,18 @@ func (m Model) serviceAction(v cc.Verb, whole bool) (Model, tea.Cmd) {
 		return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", ""), nil
 	}
 	return m.mutate(a, string(v))
+}
+
+// busy is the reason an action cannot start now: creating, removing or running at the same time as another
+// operation on the project would race on the same containers; stopping or starting beside each other is fine.
+func (m Model) busy(a cc.Action) string {
+	heavy := func(v cc.Verb) bool { return v == cc.VerbUp || v == cc.VerbDown || v == cc.VerbRun }
+	for _, o := range m.ops {
+		if !o.Done && o.Action.Project == a.Project && (heavy(a.Verb) || heavy(o.Action.Verb)) {
+			return "an operation is already running on " + a.Project + " (" + o.label() + "): wait for it"
+		}
+	}
+	return ""
 }
 
 // projectAction is a verb on the project under the cursor of the list.

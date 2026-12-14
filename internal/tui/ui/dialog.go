@@ -42,6 +42,8 @@ type dialog struct {
 	up      *cc.Action
 	targets []string
 	all     bool
+	// risky is a question about data: it is shown as a danger.
+	risky bool
 	// armedAt is when `y` starts to count: deleting volumes re-arms the dialog.
 	armedAt time.Time
 }
@@ -60,8 +62,11 @@ func (m Model) openUpOptions() Model {
 	case m.project.LabelOnly:
 		return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", "")
 	}
-	targets := m.actionTargets()
+	targets, skipped := m.serviceTargets()
 	if len(targets) == 0 {
+		if r, ok := m.rowNamed(skipped); ok {
+			return m.setFlash(flashInfo, notAService(r), "")
+		}
 		return m
 	}
 	a := cc.Action{Verb: cc.VerbUp, Project: m.project.Name, Services: targets, Build: cc.BuildAlways}
@@ -110,7 +115,7 @@ func buildsText(n int) string {
 }
 
 func (d dialog) tone() theme.Token {
-	if d.down != nil && d.down.Volumes {
+	if (d.down != nil && d.down.Volumes) || d.risky {
 		return theme.Error
 	}
 	return theme.Accent
@@ -171,10 +176,16 @@ func (m Model) dialogKey(key string) (Model, tea.Cmd) {
 		if d.prompt != nil {
 			return m, replyCmd(d.prompt, true)
 		}
+		var a cc.Action
 		if d.up != nil {
-			return m.startOp(*d.up)
+			a = *d.up
+		} else {
+			a = *d.down
 		}
-		return m.startOp(*d.down)
+		if why := m.busy(a); why != "" {
+			return m.setFlash(flashWarn, why, ""), nil
+		}
+		return m.startOp(a)
 	case "b", "p", "a", "v", "o":
 		return m.toggleDialog(key)
 	}
@@ -194,11 +205,20 @@ func replyCmd(p *cc.Prompt, ok bool) tea.Cmd {
 
 // onPrompt opens Compose's question as a dialog; a second question while one is open gets the default answer.
 func (m Model) onPrompt(p *cc.Prompt) (Model, tea.Cmd) {
-	if m.dlg != nil && m.dlg.prompt != nil {
+	if m.dlg != nil { // the user is in the middle of another dialog: it must not be answered by a key meant for it
+		m = m.setFlash(flashWarn, "Compose asked: "+sanitize(firstLine(p.Message))+" — answered by default ("+map[bool]string{true: "yes", false: "no"}[p.Default]+")", "")
 		return m, replyCmd(p, p.Default)
 	}
-	m.dlg = &dialog{title: "Compose asks", body: []string{p.Message}, prompt: p, armedAt: m.opts.Clock()}
-	return m, nil
+	m.help = false // the question is not hidden behind the help
+	// a question about data is read first: the answer keys wait a moment
+	m.dlg = &dialog{title: "Compose asks", body: []string{sanitize(p.Message)}, prompt: p, armedAt: m.opts.Clock().Add(m.opts.ArmDelay), risky: lossy(p.Message)}
+	return m, tickCmd(m.opts.ArmDelay, armMsg{})
+}
+
+// lossy is whether a question of Compose is about losing something.
+func lossy(msg string) bool {
+	low := strings.ToLower(msg)
+	return strings.Contains(low, "lost") || strings.Contains(low, "delete") || strings.Contains(low, "remove")
 }
 
 // dialogBox is the overlay: a box in the accent colour, red when data would be lost.

@@ -43,8 +43,40 @@ func (m Model) actionTargets() []string {
 	return nil
 }
 
+// isService is whether a row is something `up`, `stop`… can name: not a job (it is run with t) and not an
+// orphan (the file no longer defines it, so Compose cannot select it).
+func (r serviceRow) isService() bool { return !r.Job && !r.Orphan }
+
+// serviceTargets are the targets of a verb on services: marks and cursor, minus the rows that are not services.
+// The second result names what was left out, to say so.
+func (m Model) serviceTargets() (targets []string, skipped string) {
+	rows := m.serviceRows()
+	for _, name := range m.actionTargets() {
+		i := slices.IndexFunc(rows, func(r serviceRow) bool { return r.Name == name })
+		switch {
+		case i < 0:
+		case rows[i].isService():
+			targets = append(targets, name)
+		default:
+			skipped = name
+		}
+	}
+	return targets, skipped
+}
+
+// notAService is what to say when the row under the cursor cannot be the target of a verb.
+func notAService(r serviceRow) string {
+	if r.Job {
+		return r.Name + " is a job: t runs it, l shows its logs"
+	}
+	return r.Name + " is an orphan (the file no longer defines it): ctrl+d with orphans removed cleans it up"
+}
+
 // toggleMark marks or unmarks a service.
 func (m Model) toggleMark(name string) Model {
+	if r, ok := m.rowNamed(name); ok && !r.isService() {
+		return m.setFlash(flashInfo, notAService(r), "")
+	}
 	marks := make(map[string]bool, len(m.marks)+1)
 	for k, v := range m.marks {
 		marks[k] = v
@@ -71,13 +103,21 @@ func (m Model) markDigit(n int) Model {
 // markAll marks every service, or none when all are marked already.
 func (m Model) markAll() Model {
 	rows := m.serviceRows()
-	if len(m.marked()) == len(rows) {
+	all := 0
+	for _, r := range rows {
+		if r.isService() {
+			all++
+		}
+	}
+	if len(m.marked()) == all {
 		m.marks = nil
 		return m
 	}
 	marks := make(map[string]bool, len(rows))
 	for _, r := range rows {
-		marks[r.Name] = true
+		if r.isService() {
+			marks[r.Name] = true
+		}
 	}
 	m.marks = marks
 	return m
@@ -102,4 +142,13 @@ func (m Model) pruneMarks() Model {
 		}
 	}
 	return m
+}
+
+func (m Model) rowNamed(name string) (serviceRow, bool) {
+	for _, r := range m.serviceRows() {
+		if r.Name == name {
+			return r, true
+		}
+	}
+	return serviceRow{}, false
 }

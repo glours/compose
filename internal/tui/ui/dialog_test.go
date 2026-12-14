@@ -121,6 +121,9 @@ func TestComposeQuestionsReachTheUser(t *testing.T) {
 	h.press("U")
 	h.until("question", func(m Model) bool { return m.dlg != nil && m.dlg.prompt != nil })
 	assert.Assert(t, strings.Contains(h.screen(), "Compose asks") && strings.Contains(h.screen(), "Recreate it?"), h.screen())
+	h.press("y") // a stray key meant for something else does not answer a question about data
+	assert.Assert(t, h.m.dlg != nil, "not armed yet")
+	h.until("armed", func(m Model) bool { return m.dlg.armed(m.opts.Clock()) })
 	h.press("y")
 	h.until("answered", func(m Model) bool { return m.runningOps() == 0 })
 	assert.DeepEqual(t, f.PromptAnswers(), []bool{true})
@@ -128,7 +131,7 @@ func TestComposeQuestionsReachTheUser(t *testing.T) {
 	f.ScriptOp(cc.VerbUp, []cc.OpEvent{{Prompt: &cc.Prompt{Message: "again?"}}}, nil)
 	h.press("U")
 	h.until("question", func(m Model) bool { return m.dlg != nil })
-	h.press("esc")
+	h.press("esc") // esc declines at once: saying no is never dangerous
 	h.until("declined", func(m Model) bool { return m.runningOps() == 0 })
 	assert.DeepEqual(t, f.PromptAnswers(), []bool{true, false})
 }

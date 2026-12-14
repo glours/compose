@@ -55,7 +55,12 @@ type op struct {
 	Elapsed time.Duration
 	res     map[string]resState
 	order   []string
+	// lastOutput is the last line a run printed.
+	lastOutput string
 }
+
+// maxResources bounds what one operation remembers of the SDK's resources (layers of an image, say).
+const maxResources = 256
 
 func (o op) label() string {
 	return strings.TrimSpace(string(o.Action.Verb) + " " + strings.Join(o.Action.Services, " "))
@@ -107,6 +112,12 @@ func (m Model) onOpProgress(msg opProgressMsg) (Model, tea.Cmd) {
 		return next, tea.Batch(cmd, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock))
 	}
 	i := m.opIndex(msg.id)
+	if i >= 0 && msg.ev.Resource == "output" { // what a run prints: only the last line is kept, never a history
+		m.ops = slices.Clone(m.ops)
+		m.ops[i].lastOutput = sanitize(msg.ev.Text)
+		m = m.setFlash(flashInfo, fmt.Sprintf("↻ %s… %s", m.ops[i].label(), m.ops[i].lastOutput), m.flash.CLI)
+		return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock)
+	}
 	if i >= 0 && msg.ev.Resource != "" {
 		o := m.ops[i]
 		res := make(map[string]resState, len(o.res)+1)
@@ -114,12 +125,16 @@ func (m Model) onOpProgress(msg opProgressMsg) (Model, tea.Cmd) {
 			res[k] = v
 		}
 		kind, name := cc.ClassifyResource(msg.ev.Resource)
-		if _, seen := res[msg.ev.Resource]; !seen {
+		_, seen := res[msg.ev.Resource]
+		if !seen && len(res) >= maxResources {
+			return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock) // past the bound new resources are not tracked
+		}
+		if !seen {
 			o.order = append(slices.Clone(o.order), msg.ev.Resource)
 		}
 		res[msg.ev.Resource] = resState{
-			ID: msg.ev.Resource, Kind: kind, Name: name, Text: msg.ev.Text, Status: msg.ev.Status, Percent: msg.ev.Percent, Parent: msg.ev.Parent,
-			Seen: res[msg.ev.Resource].Seen + "|" + strings.ToLower(msg.ev.Text),
+			ID: msg.ev.Resource, Kind: kind, Name: name, Text: sanitize(msg.ev.Text), Status: msg.ev.Status, Percent: msg.ev.Percent, Parent: msg.ev.Parent,
+			Seen: seenWords(res[msg.ev.Resource].Seen, msg.ev.Text),
 		}
 		o.res = res
 		m.ops = slices.Clone(m.ops)
@@ -162,9 +177,9 @@ func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
 
 // opFailure is the error of an operation in a sentence: what to do when we know, else its first line.
 func opFailure(err error) string {
-	msg := firstLine(err.Error())
+	msg := sanitize(firstLine(err.Error()))
 	if _, hint := classifyOpError(err.Error()); hint != "" {
-		return hint
+		return sanitize(hint)
 	}
 	return msg
 }
@@ -243,7 +258,7 @@ func (m Model) serviceOf(container, project string) string {
 func (m Model) opBadge(service string) (theme.Kind, string, bool) {
 	for i := len(m.ops) - 1; i >= 0; i-- {
 		o := m.ops[i]
-		if o.Done && (o.Err == nil || i != len(m.ops)-1) {
+		if o.Action.Project != m.project.Name || (o.Done && (o.Err == nil || i != len(m.ops)-1)) {
 			continue
 		}
 		for _, id := range slices.Backward(o.order) {
@@ -320,4 +335,17 @@ func opKind(r resState) theme.Kind {
 		return theme.NotCreated
 	}
 	return theme.Running
+}
+
+// seenWords adds the word of an event to what a resource has gone through, when it is one that tells what an `up`
+// did (the text of a pull carries byte counts and must not pile up).
+func seenWords(seen, text string) string {
+	w := strings.ToLower(strings.TrimSpace(text))
+	switch w {
+	case "recreate", "recreated", "creating", "created", "starting", "started", "running":
+		if !strings.Contains(seen, "|"+w) {
+			return seen + "|" + w
+		}
+	}
+	return seen
 }

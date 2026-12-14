@@ -551,3 +551,19 @@ human with the planner's recommendations.
   tapes wait after `esc`).
 * **Not done this round** (backlog): watch (J5), diagnose (J2), a containers drill-down, stats, exec,
   kill/rm/pause dialogs, schedule registration, `include`/`extends` change detection (G26).
+
+#### F4 review round (independent reviewer, two high findings)
+
+* **Global `--dry-run`**: with `docker compose --dry-run tui` the TUI's operations ran for real under a DRY-RUN
+  badge: the same trap as the preview (`WithStreams` re-wraps the original docker CLI). A dry run now starts
+  operations with no streams at all (no live job output then); `TestOperationsAreDryUnderAGlobalDryRun` (e2e) guards it.
+* **Unbounded memory**: what a run printed accumulated in one resource's history (50 000 lines froze the UI for 14 s);
+  output is now only its last line, a resource remembers the few words that tell what an `up` did, and an operation
+  tracks at most 256 resources.
+* An operation's badges are scoped to its project; jobs and orphans cannot be marked or be the target of
+  `u`/`s`/`S`/`r`/`b` (they say what to use instead); everything that comes from a compose file or an error (excerpt,
+  reasons, messages) is sanitised before it reaches the terminal (an excerpt with `ESC[2J` used to reach it);
+  a question of Compose is shown at once but its answer keys wait (and it is red when it is about losing data),
+  never replaces a dialog the user is reading (it gets its default answer) and closes the help; two operations that
+  create or remove (`up`, `down`, `run`) no longer overlap on a project; the file baseline is taken at load time; a
+  job stopped by a signal reads as stopped, like a service; `docker.sock` errors are not "registry unreachable".

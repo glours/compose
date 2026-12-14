@@ -60,6 +60,7 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 	if !interactive {
 		return dockercli.StatusError{StatusCode: 1, Status: tui.NonTTYMessage}
 	}
+	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	client, err := sdk.New(sdk.Config{
 		// The TUI's own event processor, prompt and streams come last: they
 		// replace the progress renderer the root command installed on stderr.
@@ -70,6 +71,7 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 		ResolveProject: func(ctx context.Context) (*types.Project, string, error) {
 			return opts.projectOrName(ctx, dockerCli)
 		},
+		DryRun:      dryRun,
 		PrepareJob:  materializeManualJob,
 		ConfigFiles: opts.ConfigPaths,
 		ContextName: dockerCli.CurrentContext(),
@@ -78,7 +80,6 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 	if err != nil {
 		return err
 	}
-	dryRun, _ := cmd.Flags().GetBool("dry-run")
 	return tui.Run(ctx, tui.Options{
 		Client:      client,
 		Interactive: interactive,

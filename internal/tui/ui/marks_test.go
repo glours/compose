@@ -88,6 +88,7 @@ func TestActionsApplyToTheMarkedServices(t *testing.T) {
 	h.press("u")
 	h.until("up", func(Model) bool { return len(f.Actions()) == 3 })
 	assert.Equal(t, f.Actions()[2].CLI(), "docker compose -p shop up -d api db")
+	h.until("done", func(m Model) bool { return m.runningOps() == 0 })
 	h.press("U") // the whole project, whatever is marked
 	h.until("up all", func(Model) bool { return len(f.Actions()) == 4 })
 	assert.Equal(t, f.Actions()[3].CLI(), "docker compose -p shop up -d")

@@ -45,6 +45,8 @@ var (
 func classifyOpError(msg string) (errKind, string) {
 	low := strings.ToLower(msg)
 	switch {
+	case strings.Contains(low, "cannot connect to the docker daemon"), strings.Contains(low, "docker.sock"):
+		return errGeneric, "the Docker engine is not reachable"
 	case strings.Contains(low, "port is already allocated"), strings.Contains(low, "address already in use"), strings.Contains(low, "ports are not available"):
 		hint := "a published port is already in use on this machine: stop what uses it or change ports:"
 		if m := portRe.FindStringSubmatch(msg); m != nil {

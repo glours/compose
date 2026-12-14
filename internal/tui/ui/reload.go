@@ -187,15 +187,24 @@ func (m Model) onReloaded(msg reloadedMsg) (Model, tea.Cmd) {
 		}
 	}
 	m.changed = changed
+	stamps := make(map[string]string, len(m.stamps))
+	for k, v := range m.stamps {
+		if k != msg.name {
+			stamps[k] = v // the next look is the new baseline: what we hold is what is on disk now
+		}
+	}
+	m.stamps = stamps
 	if p.LoadErr != nil {
-		m, _ = m.stopPreview()
-		return m.setFlash(flashError, "✗ "+p.Name+": "+p.LoadErr.String(), ""), nil
+		m, stop := m.stopPreview()
+		return m.setFlash(flashError, "✗ "+p.Name+": "+sanitize(p.LoadErr.String()), ""), stop
 	}
 	m = m.setFlash(flashOK, "✔ "+p.Name+" reloaded", "")
+	stamp := stampCmd(m.client, m.subs, p) // the baseline of the new model, taken now
 	if m.hasProject && m.project.Name == msg.name && m.view() == viewServices {
-		return m.startPreview() // the new model against what runs
+		next, preview := m.startPreview() // the new model against what runs
+		return next, tea.Batch(preview, stamp)
 	}
-	return m, nil
+	return m, stamp
 }
 
 // reload is the key: load the project of the view again.
@@ -219,11 +228,11 @@ func (m Model) reload() (Model, tea.Cmd) {
 func invalidLines(th theme.Theme, le cc.LoadError, home string) []string {
 	var out []string
 	if w := le.Where(); w != "" {
-		out = append(out, plain(th, theme.Sub, homeRel(w, home)))
+		out = append(out, plain(th, theme.Sub, sanitize(homeRel(w, home))))
 	}
-	reason := le.Msg
+	reason := sanitize(le.Msg) // the file is untrusted: what it says never reaches the terminal as is
 	if le.Path != "" {
-		reason = le.Path + ": " + reason
+		reason = sanitize(le.Path) + ": " + reason
 	}
 	out = append(out, th.Style(theme.Error).Bold(true).Render(reason))
 	for _, l := range le.Excerpt {
@@ -231,7 +240,7 @@ func invalidLines(th theme.Theme, le cc.LoadError, home string) []string {
 		if l.Mark {
 			mark, tok = th.Cursor(), theme.Error
 		}
-		out = append(out, plain(th, tok, fmt.Sprintf("%s %3d │ %s", mark, l.N, l.Text)))
+		out = append(out, plain(th, tok, fmt.Sprintf("%s %3d │ %s", mark, l.N, sanitize(l.Text))))
 	}
 	return out
 }
@@ -240,8 +249,8 @@ func invalidLines(th theme.Theme, le cc.LoadError, home string) []string {
 func invalidSummary(le cc.LoadError, home string) string {
 	var parts []string
 	if w := le.Where(); w != "" {
-		parts = append(parts, homeRel(w, home))
+		parts = append(parts, sanitize(homeRel(w, home)))
 	}
-	parts = append(parts, strings.TrimSpace(strings.TrimPrefix(le.Path+": "+le.Msg, ": ")))
+	parts = append(parts, sanitize(strings.TrimSpace(strings.TrimPrefix(le.Path+": "+le.Msg, ": "))))
 	return strings.Join(parts, " — ")
 }

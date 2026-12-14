@@ -153,6 +153,7 @@ func (m Model) onProject(msg projectMsg) (Model, tea.Cmd) {
 	default:
 		p := msg.project
 		m.cwd = &p
+		return m, stampCmd(m.client, m.subs, p) // the baseline of its files, at load time
 	}
 	return m, nil
 }
@@ -173,6 +174,7 @@ func (m Model) openProject(p cc.Project) (Model, tea.Cmd) {
 	return m, tea.Batch(
 		containersCmd(m.client, m.subs, p.Name),
 		startEventsCmd(m.client, m.subs, m.eventsGen, p.Name, time.Time{}, m.opts.EventInterval),
+		stampCmd(m.client, m.subs, p), // the baseline of the files, taken when they were loaded
 	)
 }
 

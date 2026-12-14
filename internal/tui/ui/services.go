@@ -161,7 +161,10 @@ func (r *serviceRow) rollUpJob(detail func(cc.Container) cc.ContainerDetail) {
 		case last.State == cc.StateExited && last.ExitCode == 0:
 			r.Kind, r.State = theme.Completed, completedText(d)
 		case last.State == cc.StateExited:
-			r.Kind, r.State = theme.Failed, fmt.Sprintf("failed (%d)", last.ExitCode)
+			r.Kind, r.State = containerKind(last, d) // a signal is a stop, an OOM kill a failure, like for a service
+			if r.Kind == theme.Failed && !d.OOMKilled {
+				r.State = fmt.Sprintf("failed (%d)", last.ExitCode)
+			}
 		default:
 			r.Kind, r.State = theme.Classify(last.State, last.Health, last.ExitCode), last.State
 		}
