@@ -528,3 +528,26 @@ human with the planner's recommendations.
 * **Grid before → after**: 2 discoverability 4 → 4; 8 resilience 5 → 5 (jobs are explicit states, a failed run
   is an alert with its exit code). Σ 34.
 * **Decision**: keep.
+
+#### F4 summary
+
+* **Journeys registered** (≤ 6 keys each, Σ ≤ 20): J1 start the stack `U` (1), J3 logs of three services
+  `enter 1 3 8 l` (5), J4 restart `enter G r` (3), J6 clean up `ctrl+d y` (2) = **11**; J2 (diagnose) and J5
+  (watch) are still in the backlog. Outside Σ, guarded by the same ≤ 6: J7 open a sibling project (6), J8 stop one
+  service `enter G s` (3), J9 re-run a job `enter G k k k t` (6 on the lab), J10 apply a changed file `ctrl+r U` (2).
+* **Scenarios of the human's list and where they are covered**: active/inactive projects and services (IT1, IT3);
+  build/pull before `up` with progress and failures (IT1, IT5, IT5b); invalid compose files (IT4); repeated `up`
+  with its converge summary (IT1); compose file changed while open (IT4 banner, IT6 preview); stopping a stack or
+  services, from the list or the services (IT1, `ctrl+d` for down); orphans, crash loops, missing images, port
+  conflicts, one-off runs, profiles (IT3, IT5b); jobs and one-shot services (IT7); build/pull options and several
+  services at once (IT5 marks and the options dialog).
+* **Grid**: 8 resilience 4 → 5 (the awkward states are explicit, recoverable and tested, on the real lab project);
+  3 keystrokes: four of the six journeys registered, Σ 11. Σ **34**.
+* **Real-engine findings that tests alone had not shown**: a list-level operation listed the containers of "no project"
+  and made the engine look down (IT1); a dry-run that is not dry when combined with `WithStreams` created the stack
+  for real (IT6, now guarded by an e2e test); an `up` of a project that holds a scheduled job fails on an engine
+  without the jobs API ("scheduled jobs are not supported", shown as an explained failure; the lab keeps its
+  scheduled job behind a profile); an `esc` followed at once by a letter reads as `alt+letter` (a terminal fact:
+  tapes wait after `esc`).
+* **Not done this round** (backlog): watch (J5), diagnose (J2), a containers drill-down, stats, exec,
+  kill/rm/pause dialogs, schedule registration, `include`/`extends` change detection (G26).

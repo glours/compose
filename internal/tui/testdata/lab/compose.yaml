@@ -51,6 +51,7 @@ jobs:
       manual: true
     command: ["sh", "-c", "echo seeding; sleep 1; echo seeded"]
   nightly:
+    profiles: [schedule]  # a scheduled job needs an engine with the jobs API: up fails without it
     image: busybox:1.37
     triggers:
       schedule:
