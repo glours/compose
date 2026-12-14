@@ -20,6 +20,8 @@ package sdk
 
 import (
 	"context"
+	"errors"
+	"io"
 	"regexp"
 	"slices"
 	"strings"
@@ -48,6 +50,9 @@ type Config struct {
 	Context, Host string
 	// ConfigFiles are shown in the header.
 	ConfigFiles []string
+	// LoadProject loads the full model, with the environment of the services
+	// resolved, as `up` does (gap G8). Nil in label-only mode.
+	LoadProject func(ctx context.Context) (*types.Project, error)
 }
 
 // Client is the SDK-backed client.Client.
@@ -88,6 +93,12 @@ func (c *Client) Project() client.Project {
 		return p
 	}
 	p.WorkingDir = c.cfg.Project.WorkingDir
+	for _, v := range c.cfg.Project.Volumes {
+		if !bool(v.External) {
+			p.Volumes = append(p.Volumes, v.Name)
+		}
+	}
+	slices.Sort(p.Volumes)
 	for _, name := range c.cfg.Project.ServiceNames() {
 		s := c.cfg.Project.Services[name]
 		p.Services = append(p.Services, client.ServiceSpec{
@@ -256,4 +267,44 @@ func (c *Client) Restart(ctx context.Context, services []string, sink func(clien
 		}
 	}
 	return b.Restart(ctx, c.cfg.Name, api.RestartOptions{Services: slices.Clone(services), Project: project})
+}
+
+// Up implements client.Client with the defaults of `docker compose up -d`:
+// the whole project, diverged services recreated, builds included (gap G8).
+func (c *Client) Up(ctx context.Context, sink func(client.OpEvent)) error {
+	if c.cfg.LoadProject == nil || c.cfg.Project == nil {
+		return errors.New("up needs a compose file (label-only mode)")
+	}
+	project, err := c.cfg.LoadProject(ctx)
+	if err != nil {
+		return err
+	}
+	b, err := c.cfg.NewBackend(recorder{sink: sink})
+	if err != nil {
+		return err
+	}
+	build := &api.BuildOptions{Services: project.ServiceNames(), Deps: true, Progress: "plain", Out: io.Discard}
+	return b.Up(ctx, project, api.UpOptions{
+		Create: api.CreateOptions{
+			Build:                build,
+			Recreate:             api.RecreateDiverged,
+			RecreateDependencies: api.RecreateDiverged,
+			Inherit:              true,
+		},
+		Start: api.StartOptions{Project: project},
+	})
+}
+
+// Down implements client.Client.
+func (c *Client) Down(ctx context.Context, req client.DownRequest, sink func(client.OpEvent)) error {
+	b, err := c.cfg.NewBackend(recorder{sink: sink})
+	if err != nil {
+		return err
+	}
+	return b.Down(ctx, c.cfg.Name, api.DownOptions{
+		Project:       c.cfg.Project,
+		Volumes:       req.Volumes,
+		RemoveOrphans: req.RemoveOrphans,
+		Images:        api.ImagePruneMode(req.Images),
+	})
 }

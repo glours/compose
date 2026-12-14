@@ -41,6 +41,18 @@ type Client interface {
 	Logs(ctx context.Context, q LogQuery, sink func(LogLine)) error
 	// Restart restarts services (nil: all) and blocks until it is done.
 	Restart(ctx context.Context, services []string, sink func(OpEvent)) error
+	// Up creates and starts the whole project, detached, with the defaults of
+	// `docker compose up -d`.
+	Up(ctx context.Context, sink func(OpEvent)) error
+	// Down stops and removes the project.
+	Down(ctx context.Context, req DownRequest, sink func(OpEvent)) error
+}
+
+// DownRequest are the options of Down. Volumes and Images destroy data.
+type DownRequest struct {
+	Volumes       bool
+	RemoveOrphans bool
+	Images        string // "", "local" or "all"
 }
 
 // Project is the static description of the project shown by the TUI.
@@ -49,6 +61,8 @@ type Project struct {
 	Services    []ServiceSpec
 	ConfigFiles []string
 	WorkingDir  string
+	// Volumes are the named volumes of the model.
+	Volumes []string
 	// LabelOnly is true when no compose model could be loaded and the project
 	// is known by its name (and the containers' labels) only.
 	LabelOnly bool

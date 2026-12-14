@@ -76,15 +76,17 @@ func (m *Model) startLogs(gen int, tail string, since time.Time) tea.Cmd {
 	}
 }
 
-func (m *Model) startRestart(id int, services []string) tea.Cmd {
-	c, sup := m.c, m.sup
+// startOp runs a long operation in a goroutine of its own and returns its
+// progress pump.
+func (m *Model) startOp(id int, run func(ctx context.Context, sink func(client.OpEvent)) error) tea.Cmd {
+	sup := m.sup
 	return func() tea.Msg {
 		p := newPump[client.OpEvent](256)
 		ctx, cancel := context.WithCancel(sup.ctx)
 		p.cancel = cancel
 		sup.Go(func(context.Context) {
 			defer cancel()
-			p.finish(c.Restart(ctx, services, p.push))
+			p.finish(run(ctx, p.push))
 		})
 		return opStartedMsg{id: id, p: p, at: time.Now()}
 	}

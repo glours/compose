@@ -93,6 +93,7 @@ type op struct {
 	services []string
 	started  time.Time
 	last     string
+	busy     bool
 }
 
 // Model is the Bubble Tea model of the Deck. Update is the only place that
@@ -132,10 +133,13 @@ type Model struct {
 	psPending     bool
 	pingTimer     bool
 
-	ops      map[int]*op
-	opSeq    int
-	busy     map[string]int
-	activity []activity
+	ops       map[int]*op
+	dialog    *confirmDialog
+	dialogSeq int
+	opSeq     int
+	busy      map[string]int
+	notes     map[string]string // per-service progress text of the running operations
+	activity  []activity
 }
 
 // New returns the initial model.
@@ -154,6 +158,7 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		backoff:    map[streamKind]time.Duration{},
 		ops:        map[int]*op{},
 		busy:       map[string]int{},
+		notes:      map[string]string{},
 		w:          80,
 		h:          24,
 	}
@@ -199,6 +204,13 @@ func (m *Model) rebuild() {
 		r.Ports = client.FormatPorts(ports, m.pick("→", "->"))
 		if m.busy[s.Name] > 0 {
 			r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
+		} else if note := m.notes[s.Name]; note != "" {
+			if r.State == client.NotCreated || r.State == client.Stopped {
+				r.State = client.Starting
+			}
+			if r.State == client.Starting || r.State == client.Running {
+				r.Detail = note
+			}
 		}
 		rows = append(rows, r)
 	}

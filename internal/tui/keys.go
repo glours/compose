@@ -25,6 +25,10 @@ type keymap struct {
 	Restart               key.Binding
 	Retry                 key.Binding
 	Quit                  key.Binding
+	UpAll, DownAll        key.Binding
+	Confirm, Cancel       key.Binding
+	Volumes, Images       key.Binding
+	Orphans               key.Binding
 }
 
 func newKeymap(ascii bool) keymap {
@@ -44,5 +48,12 @@ func newKeymap(ascii bool) keymap {
 		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
 		Retry:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "retry")),
 		Quit:    key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
+		UpAll:   key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "up")),
+		DownAll: key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "down")),
+		Confirm: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
+		Cancel:  key.NewBinding(key.WithKeys("esc", "n"), key.WithHelp("esc", "cancel")),
+		Volumes: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "volumes")),
+		Images:  key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "images")),
+		Orphans: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),
 	}
 }

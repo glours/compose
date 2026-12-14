@@ -38,11 +38,27 @@ type journey struct {
 	id      string
 	keys    []string
 	pending string // reason, when the journey is not implemented yet
+	setup   func(m *Model, f *fake.Fake)
 	done    func(m *Model) bool
 }
 
 var journeys = []journey{
-	{id: "J1 start the stack", keys: []string{"U"}, pending: "iteration I2"},
+	{
+		id:   "J1 start the stack",
+		keys: []string{"U"},
+		setup: func(m *Model, f *fake.Fake) {
+			send(m, psMsg{at: t0}) // project down
+			f.OpScript("up", []client.OpEvent{
+				{Resource: "Container shop-db-1", Text: "Creating"},
+				{Resource: "Container shop-api-1", Text: "Starting"},
+			}, 0, nil)
+		},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return m.running("up") && rowOf(m, "api").Detail == "Starting" && rowOf(m, "db").Detail == "Creating" &&
+				strings.Contains(f, "up all services")
+		},
+	},
 	{id: "J2 why is api unhealthy", keys: []string{"!"}, pending: "iteration I4"},
 	{
 		id:   "J3 follow logs of 3 services",
@@ -62,7 +78,16 @@ var journeys = []journey{
 		},
 	},
 	{id: "J5 watch mode", keys: []string{"W"}, pending: "iteration I5"},
-	{id: "J6 clean up", keys: []string{"D", "y"}, pending: "iteration I3"},
+	{
+		id:   "J6 clean up",
+		keys: []string{"D", "y"},
+		setup: func(_ *Model, f *fake.Fake) {
+			f.OpScript("down", []client.OpEvent{{Resource: "Container shop-api-1", Text: "Stopping"}}, 0, nil)
+		},
+		done: func(m *Model) bool {
+			return m.dialog == nil && m.running("down") && strings.Contains(frame(m), "down all services")
+		},
+	},
 }
 
 func TestJourneyBudget(t *testing.T) {
@@ -81,8 +106,19 @@ func TestJourneys(t *testing.T) {
 				t.Skip(j.pending)
 			}
 			for _, size := range [][2]int{{80, 24}, {200, 50}} {
-				m, _ := shopModel(t, size[0], size[1])
-				press(m, j.keys...)
+				m, f := shopModel(t, size[0], size[1])
+				if j.setup != nil {
+					j.setup(m, f)
+				}
+				var cmd tea.Cmd
+				for _, k := range j.keys {
+					cmd = press(m, k)
+				}
+				if m.running("up") || m.running("down") {
+					cmd = step(m, cmd) // the operation starts
+					cmd = step(m, cmd) // its first progress
+					_ = cmd
+				}
 				assert.Assert(t, j.done(m), "%dx%d:\n%s", size[0], size[1], frame(m))
 			}
 		})

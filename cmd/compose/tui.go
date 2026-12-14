@@ -24,6 +24,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/compose-spec/compose-go/v2/cli"
+	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/cli/cli/command"
 	"github.com/moby/moby/client"
 	"github.com/spf13/cobra"
@@ -91,6 +93,18 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 		Ping: func(ctx context.Context) error {
 			_, err := dockerCli.Client().Ping(ctx, client.PingOptions{})
 			return err
+		},
+		LoadProject: func(ctx context.Context) (*types.Project, error) {
+			// the same load as `up` (gap G8): full model, environment resolved
+			backend, err := compose.NewComposeService(dockerCli)
+			if err != nil {
+				return nil, err
+			}
+			full, _, err := p.ToProject(ctx, dockerCli, backend, nil, skipUnsupportedAttributesWarning, cli.WithoutEnvironmentResolution)
+			if err != nil {
+				return nil, err
+			}
+			return full.WithServicesEnvironmentResolved(true)
 		},
 		Context: dockerCli.CurrentContext(),
 		Host:    dockerCli.DockerEndpoint().Host,

@@ -18,6 +18,7 @@ package tui
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -305,4 +306,82 @@ func TestLongProjectNameKeepsEngineBadge(t *testing.T) {
 	m, _ := shopModel(t, 80, 24)
 	m.project.Name = strings.Repeat("very-long-project-name-", 5)
 	assert.Assert(t, strings.Contains(strings.Split(frame(m), "\n")[0], "engine  14:02"))
+}
+
+func TestDownDialogIsOptInAndArmed(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	press(m, "D")
+	assert.Assert(t, m.dialog != nil)
+	fr := frame(m)
+	assert.Assert(t, strings.Contains(fr, "$ docker compose down"), fr)
+	assert.Assert(t, !strings.Contains(fr, "--volumes"), "volumes are opt-in")
+	assert.Assert(t, strings.Contains(fr, "shop_dbdata"), "the volumes at stake are named")
+
+	// data-destroying options turn the dialog red and disarm the confirm key
+	cmd := press(m, "v")
+	assert.Assert(t, cmd != nil)
+	assert.Assert(t, strings.Contains(frame(m), "DESTROYS DATA"))
+	assert.Assert(t, strings.Contains(frame(m), "$ docker compose down --volumes"))
+	assert.Assert(t, press(m, "y") == nil)
+	assert.Assert(t, m.dialog != nil, "typed-ahead y does not confirm")
+	armed := cmd().(armMsg)
+	m.Update(armed)
+	press(m, "o")
+	start := press(m, "y")
+	assert.Assert(t, m.dialog == nil)
+	assert.Assert(t, start != nil)
+	_ = step(m, start)
+	assert.Assert(t, slices.Contains(waitCalls(t, f, 1), "down {Volumes:true RemoveOrphans:true Images:}"))
+}
+
+func TestDownDialogCancel(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	press(m, "D", "esc")
+	assert.Assert(t, m.dialog == nil)
+	press(m, "D", "n")
+	assert.Assert(t, m.dialog == nil)
+	assert.Assert(t, !m.running("down"))
+	assert.Equal(t, len(f.Calls()), 0)
+}
+
+func TestStaleArmTimerIsIgnored(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "D")
+	cmd := press(m, "v")
+	first := cmd().(armMsg)
+	cmd = press(m, "i") // changes the options again: new timer
+	second := cmd().(armMsg)
+	m.Update(first)
+	assert.Assert(t, !m.dialog.armed)
+	m.Update(second)
+	assert.Assert(t, m.dialog.armed)
+}
+
+func TestUpInLabelOnlyModeExplains(t *testing.T) {
+	_, cs := fake.Shop()
+	m := New(fake.New(client.Project{Name: "shop", LabelOnly: true}, cs), newSupervisor(t.Context()), Options{})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, pingMsg{at: t0}, psMsg{cs: cs, at: t0})
+	assert.Assert(t, press(m, "U") == nil)
+	last, _ := m.lastActivity()
+	assert.Assert(t, strings.Contains(last.Text, "label-only"))
+}
+
+func TestOpProgressShowsOnRowsAndClearsAtTheEnd(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	send(m, psMsg{at: t0})
+	f.OpScript("up", []client.OpEvent{{Resource: "Container shop-web-1", Text: "Starting"}, {Resource: "Network shop_default", Text: "Created"}}, 0, nil)
+	cmd := press(m, "U")
+	cmd = step(m, cmd)
+	cmd = step(m, cmd)
+	assert.Equal(t, rowOf(m, "web").Detail, "Starting")
+	assert.Equal(t, rowOf(m, "web").State, client.Starting)
+	for cmd != nil {
+		if _, done := m.ops[1]; !done {
+			break
+		}
+		cmd = step(m, cmd)
+	}
+	assert.Equal(t, rowOf(m, "web").State, client.NotCreated)
+	last, _ := m.lastActivity()
+	assert.Equal(t, last.Status, client.OpDone)
 }

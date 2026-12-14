@@ -82,7 +82,11 @@ func (m *Model) render() string {
 	} else {
 		body = m.fullBody(lay, bodyH)
 	}
-	return fitScreen(strings.Join([]string{header, body, footer}, "\n"), m.w, m.h)
+	screen := fitScreen(strings.Join([]string{header, body, footer}, "\n"), m.w, m.h)
+	if m.dialog != nil {
+		screen = strings.Join(overlay(strings.Split(screen, "\n"), m.dialogView(m.w), m.w), "\n")
+	}
+	return screen
 }
 
 // fitScreen pads or crops s to exactly w x h cells, so that the frame never
@@ -244,9 +248,12 @@ func (m *Model) engineBadge() string {
 
 func (m *Model) footerView() string {
 	k := m.keys
-	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.Restart, k.Quit}
+	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.UpAll, k.Restart, k.DownAll, k.Quit}
 	if m.focus == paneLogs {
 		bindings = []key.Binding{k.Up, k.Top, k.Follow, k.Restart, k.Back, k.Quit}
+	}
+	if m.dialog != nil {
+		bindings = []key.Binding{k.Confirm, k.Volumes, k.Images, k.Orphans, k.Cancel}
 	}
 	hints := make([]string, 0, len(bindings))
 	for _, b := range bindings {

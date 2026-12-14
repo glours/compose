@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  2◔  watch: off                            ● engine  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] api ─────────────────────────────────────────┐
+│> ◔ api    Starting    ││api-1 │ INFO  http: GET /orders/9912 200 14ms        │
+│  · cache  not created ││api-1 │ ERROR pool: timeout acquiring connection (ma…│
+│  ◔ db     Creating    ││                                                     │
+│  · mail   not created ││                                                     │
+│  · proxy  not created ││                                                     │
+│  · queue  not created ││                                                     │
+│  · web    not created ││                                                     │
+│  · worker not created ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
+ ◔ up all services · Container shop-api-1 Starting                              
+ jk move  ␣ mark  ⏎ logs  U up  r restart  D down  q quit                       

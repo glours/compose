@@ -17,6 +17,7 @@
 package tui
 
 import (
+	"fmt"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
@@ -92,5 +93,25 @@ func TestGoldenASCII(t *testing.T) {
 			t.Fatalf("non-ASCII byte in the ASCII frame:\n%s", frame(m))
 		}
 	}
+	goldenFrame(t, m)
+}
+
+func TestGoldenDownDialog(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := shopModel(t, sz[0], sz[1])
+			press(m, "D", "v", "o")
+			goldenFrame(t, m)
+		})
+	}
+}
+
+func TestGoldenUpInProgress(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	send(m, psMsg{at: t0})
+	f.OpScript("up", []client.OpEvent{{Resource: "Container shop-db-1", Text: "Creating"}, {Resource: "Container shop-api-1", Text: "Starting"}}, 0, nil)
+	cmd := press(m, "U")
+	step(m, step(m, cmd))
+	send(m, tickMsg(t0)) // the operation reports wall-clock times
 	goldenFrame(t, m)
 }

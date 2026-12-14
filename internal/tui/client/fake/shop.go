@@ -46,6 +46,7 @@ func Shop() (client.Project, []client.Container) {
 		Services:    ShopServices(),
 		ConfigFiles: []string{"compose.yaml"},
 		WorkingDir:  "/src/shop",
+		Volumes:     []string{"shop_dbdata", "shop_queuedata", "shop_cachedata"},
 		Context:     "default",
 		Host:        "unix:///var/run/docker.sock",
 	}

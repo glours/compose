@@ -57,6 +57,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.onPs(msg)
 	case psRequestMsg:
 		cmd = m.psCmd()
+	case armMsg:
+		m.onArm(msg)
 	case eventsStartedMsg, logsStartedMsg, eventsMsg, logsMsg, streamEndedMsg, retryMsg:
 		cmd = m.onStream(msg)
 	case opStartedMsg, opProgressMsg, opDoneMsg:
@@ -308,77 +310,6 @@ func numberFromName(name string) int {
 	return 0
 }
 
-// onOp handles the lifecycle of operations such as restart.
-func (m *Model) onOp(msg tea.Msg) tea.Cmd {
-	switch msg := msg.(type) {
-	case opStartedMsg:
-		o := m.ops[msg.id]
-		if o == nil {
-			msg.p.stop()
-			return nil
-		}
-		o.started = msg.at
-		m.now = msg.at
-		return m.nextOp(msg.id, msg.p)
-	case opProgressMsg:
-		o := m.ops[msg.id]
-		if o == nil {
-			return nil
-		}
-		for _, e := range msg.events {
-			if e.Text != "" {
-				o.last = oneLine(strings.TrimSpace(e.Resource + " " + e.Text))
-			}
-		}
-		m.refreshOpEntry(o, client.OpWorking)
-		return m.nextOp(msg.id, msg.p)
-	case opDoneMsg:
-		return m.onOpDone(msg)
-	}
-	return nil
-}
-
-func (m *Model) onOpDone(msg opDoneMsg) tea.Cmd {
-	m.now = msg.at
-	o := m.ops[msg.id]
-	if o == nil {
-		return nil
-	}
-	delete(m.ops, msg.id)
-	for _, s := range o.services {
-		m.busy[s]--
-		if m.busy[s] <= 0 {
-			delete(m.busy, s)
-		}
-	}
-	elapsed := msg.at.Sub(o.started).Round(100 * time.Millisecond)
-	for i := range m.activity {
-		a := &m.activity[i]
-		if a.OpID != o.id {
-			continue
-		}
-		if msg.err != nil {
-			a.Status, a.Text = client.OpError, oneLine(fmt.Sprintf("%s failed after %s: %v", joinNames(o.services), elapsed, msg.err))
-		} else {
-			a.Status, a.Text = client.OpDone, fmt.Sprintf("%s done in %s", joinNames(o.services), elapsed)
-		}
-	}
-	m.rebuild()
-	return m.psCmd()
-}
-
-func (m *Model) refreshOpEntry(o *op, st client.OpStatus) {
-	for i := range m.activity {
-		if a := &m.activity[i]; a.OpID == o.id {
-			a.Status = st
-			a.Text = joinNames(o.services)
-			if o.last != "" {
-				a.Text += " " + m.dot() + " " + o.last
-			}
-		}
-	}
-}
-
 // onKey dispatches a key press by phase and focus.
 func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(msg, m.keys.Quit) {
@@ -392,6 +323,15 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	if m.phase != phaseDashboard {
 		return nil
+	}
+	if m.dialog != nil {
+		return m.onDialogKey(msg)
+	}
+	switch {
+	case key.Matches(msg, m.keys.UpAll):
+		return m.up()
+	case key.Matches(msg, m.keys.DownAll):
+		return m.openDown()
 	}
 	if m.focus == paneLogs {
 		return m.onLogsKey(msg)
@@ -452,22 +392,4 @@ func (m *Model) onLogsKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.restart()
 	}
 	return nil
-}
-
-// restart starts a restart of the targets. The row shows the restarting
-// state at once, before the engine confirms it.
-func (m *Model) restart() tea.Cmd {
-	targets := m.targets()
-	if len(targets) == 0 {
-		return nil
-	}
-	m.opSeq++
-	id := m.opSeq
-	m.ops[id] = &op{id: id, verb: "restart", services: targets}
-	for _, s := range targets {
-		m.busy[s]++
-	}
-	m.pushActivity(activity{At: m.now, OpID: id, Verb: "restart", Status: client.OpWorking, Text: joinNames(targets), Cmd: "docker compose restart " + joinNames(targets)})
-	m.rebuild()
-	return m.startRestart(id, targets)
 }

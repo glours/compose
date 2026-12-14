@@ -39,6 +39,13 @@ type Fake struct {
 	restart    []client.OpEvent
 	restartErr error
 	restartDly time.Duration
+	ops        map[string]opScript
+}
+
+type opScript struct {
+	events []client.OpEvent
+	delay  time.Duration
+	err    error
 }
 
 var _ client.Client = (*Fake)(nil)
@@ -145,6 +152,38 @@ func (f *Fake) Restart(ctx context.Context, services []string, sink func(client.
 	f.calls = append(f.calls, fmt.Sprintf("restart %v", services))
 	script, delay, err := slices.Clone(f.restart), f.restartDly, f.restartErr
 	f.mu.Unlock()
+	return replay(ctx, script, delay, err, sink)
+}
+
+// OpScript sets what the operation named op ("up", "down") replays.
+func (f *Fake) OpScript(op string, events []client.OpEvent, delay time.Duration, err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.ops == nil {
+		f.ops = map[string]opScript{}
+	}
+	f.ops[op] = opScript{events: events, delay: delay, err: err}
+}
+
+func (f *Fake) runOp(ctx context.Context, name, call string, sink func(client.OpEvent)) error {
+	f.mu.Lock()
+	f.calls = append(f.calls, call)
+	s := f.ops[name]
+	f.mu.Unlock()
+	return replay(ctx, s.events, s.delay, s.err, sink)
+}
+
+// Up implements client.Client.
+func (f *Fake) Up(ctx context.Context, sink func(client.OpEvent)) error {
+	return f.runOp(ctx, "up", "up", sink)
+}
+
+// Down implements client.Client.
+func (f *Fake) Down(ctx context.Context, req client.DownRequest, sink func(client.OpEvent)) error {
+	return f.runOp(ctx, "down", fmt.Sprintf("down %+v", req), sink)
+}
+
+func replay(ctx context.Context, script []client.OpEvent, delay time.Duration, err error, sink func(client.OpEvent)) error {
 	for _, e := range script {
 		select {
 		case <-ctx.Done():

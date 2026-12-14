@@ -114,3 +114,27 @@ func verifyNoLeaks(t *testing.T) {
 	t.Helper()
 	goleak.VerifyNone(t, goleak.IgnoreAnyFunction("github.com/charmbracelet/x/exp/teatest/v2.NewTestModel.func2"))
 }
+
+// step runs one command and feeds its message back to the model, returning
+// the next command.
+func step(m *Model, cmd tea.Cmd) tea.Cmd {
+	if cmd == nil {
+		return nil
+	}
+	_, next := m.Update(cmd())
+	return next
+}
+
+// waitCalls returns the calls of the fake once there are at least n of them:
+// operations run in goroutines of their own.
+func waitCalls(t *testing.T, f *fake.Fake, n int) []string {
+	t.Helper()
+	for range 200 {
+		if c := f.Calls(); len(c) >= n {
+			return c
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("calls: %v", f.Calls())
+	return nil
+}
