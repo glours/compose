@@ -182,3 +182,9 @@ Criteria stand at 4 where the harness is honest about a limit:
   remote context reads as unreachable.
 * C1 control characters (U+0080–U+009F) are not stripped from log text.
 * The adapter decisions of `cmd/compose/tui.go` have no unit test.
+* `U` does not mirror `COMPOSE_REMOVE_ORPHANS`/`COMPOSE_IGNORE_ORPHANS` or the
+  stop timeout of `up`; the inherited `--dry-run` is not marked on screen.
+* A label-only project opened while `COMPOSE_FILE` is set loads the working
+  directory's model under that project's name.
+* Container/service names from engine labels are not stripped of control
+  characters (log text is).

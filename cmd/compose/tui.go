@@ -183,11 +183,22 @@ func targetOptions(base *ProjectOptions, t tuiclient.Target) *ProjectOptions {
 			return po // files of another machine: the containers' labels are all there is
 		}
 	}
-	if len(t.ConfigFiles) == 1 && t.WorkingDir == workingDir() && slices.Contains(tuiclient.ComposeFileNames, filepath.Base(t.ConfigFiles[0])) {
+	if len(t.ConfigFiles) == 1 && t.WorkingDir == workingDir() && isDiscoveredIn(t.WorkingDir, t.ConfigFiles[0]) {
 		return po // discovered in the working directory, like any command
 	}
 	po.ConfigPaths = t.ConfigFiles
 	return po
+}
+
+// isDiscoveredIn reports whether file is the one Compose picks by itself in
+// dir: the first existing default name, not just any of them.
+func isDiscoveredIn(dir, file string) bool {
+	for _, n := range tuiclient.ComposeFileNames {
+		if st, err := os.Stat(filepath.Join(dir, n)); err == nil && !st.IsDir() {
+			return filepath.Base(file) == n
+		}
+	}
+	return false
 }
 
 func workingDir() string {

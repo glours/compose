@@ -124,7 +124,10 @@ func (m *Model) dialogView(w int) []string {
 		}
 		return "[ ]"
 	}
-	n := len(m.containers)
+	count := "its containers"
+	if m.loaded {
+		count = fmt.Sprintf("%d containers", len(m.containers))
+	}
 	vols := "none declared"
 	if len(m.project.Volumes) > 0 {
 		vols = strings.Join(m.project.Volumes, " "+m.dot()+" ")
@@ -139,7 +142,7 @@ func (m *Model) dialogView(w int) []string {
 	}
 	lines := []string{
 		"",
-		fmt.Sprintf(" Stops and removes %d containers and the project's networks.", n),
+		fmt.Sprintf(" Stops and removes %s and the project's networks.", count),
 		"",
 		fmt.Sprintf(" %s v  remove named volumes %s data cannot be recovered:", check(d.volumes), m.dot()),
 		"        " + vols,
