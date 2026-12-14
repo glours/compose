@@ -121,6 +121,13 @@ type Model struct {
 	project    cc.Project
 	hasProject bool
 	stacks     []cc.Stack
+	// cwd is the project of the working directory, when there is one; it is
+	// listed first among the projects but never opened on its own.
+	cwd          *cc.Project
+	cwdResolved  bool
+	stacksLoaded bool
+	// opened are the projects the user opened from outside the list.
+	opened     []cc.Project
 	containers []cc.Container
 	loaded     bool
 
@@ -168,7 +175,7 @@ func New(opts Options) Model {
 		th:     opts.Theme,
 		w:      80,
 		h:      24,
-		stack:  []viewID{viewServices},
+		stack:  []viewID{viewProjects},
 	}
 }
 
@@ -177,7 +184,7 @@ func (m Model) Shutdown() { m.subs.stopAll() }
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(pingCmd(m.client, m.subs), projectCmd(m.client, m.subs), tea.RequestBackgroundColor)
+	return tea.Batch(pingCmd(m.client, m.subs), projectCmd(m.client, m.subs), stacksCmd(m.client, m.subs), tea.RequestBackgroundColor)
 }
 
 func (m Model) view() viewID { return m.stack[len(m.stack)-1] }
@@ -202,7 +209,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // normalized clamps cursors to the data and the layout.
 func (m Model) normalized() Model {
 	h := m.tableHeight()
-	m.projCur = m.projCur.clamp(len(m.stacks), h)
+	m.projCur = m.projCur.clamp(len(m.projectRows()), h)
 	m.svcCur = m.svcCur.clamp(len(m.serviceRows()), h)
 	if m.logs.ring != nil {
 		m.logs.fromEnd = max(0, min(m.logs.fromEnd, max(0, m.logs.ring.Len()-1)))

@@ -99,10 +99,11 @@ func (m Model) onEngine(msg engineMsg) (Model, tea.Cmd) {
 	m.stale, m.retrying = false, false
 	m = m.setFlash(flashOK, "engine reachable again", "")
 	if !m.hasProject {
-		return m, projectCmd(m.client, m.subs)
+		return m, tea.Batch(projectCmd(m.client, m.subs), stacksCmd(m.client, m.subs))
 	}
 	m.eventsGen++
 	return m, tea.Batch(
+		stacksCmd(m.client, m.subs),
 		startEventsCmd(m.client, m.subs, m.eventsGen, m.project.Name, m.lastEventAt, m.opts.EventInterval),
 		containersCmd(m.client, m.subs, m.project.Name),
 	)
@@ -125,14 +126,18 @@ func (m Model) retryLater() tea.Cmd {
 }
 
 func (m Model) onProject(msg projectMsg) (Model, tea.Cmd) {
-	if errors.Is(msg.err, cc.ErrNoProject) {
-		m.stack = []viewID{viewProjects}
-		return m, stacksCmd(m.client, m.subs)
-	}
-	if msg.err != nil {
+	m.cwdResolved = true
+	switch {
+	case errors.Is(msg.err, cc.ErrNoProject):
+		m.cwd = nil
+	case msg.err != nil:
+		m.cwd = nil
 		return m.setFlash(flashError, "cannot load project: "+firstLine(msg.err.Error()), ""), nil
+	default:
+		p := msg.project
+		m.cwd = &p
 	}
-	return m.openProject(msg.project)
+	return m, nil
 }
 
 func (m Model) openProject(p cc.Project) (Model, tea.Cmd) {
@@ -156,7 +161,7 @@ func (m Model) onStacks(msg stacksMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
 		return m.markStale(msg.err)
 	}
-	m.stacks = msg.stacks
+	m.stacks, m.stacksLoaded = msg.stacks, true
 	return m, nil
 }
 

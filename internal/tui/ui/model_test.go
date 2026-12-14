@@ -249,7 +249,7 @@ func TestEngineDownThenBack(t *testing.T) {
 	h.press("r")
 	assert.Equal(t, len(f.Actions()), 0, "mutating keys are disabled while stale")
 	f.SetPingErr(nil)
-	h.until("recovered", func(m Model) bool { return !m.stale && m.loaded })
+	h.until("recovered", func(m Model) bool { return !m.stale && m.stacksLoaded && m.cwdResolved })
 	assert.Assert(t, !strings.Contains(h.screen(), "engine down"))
 }
 
@@ -273,4 +273,45 @@ func TestQuit(t *testing.T) {
 
 func TestSanitize(t *testing.T) {
 	assert.Equal(t, sanitize("a\tb\x1b[1mc\x1b[0m\r\x07"), "a    bc")
+}
+
+func TestStartsOnProjectsWithCwdPreselected(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.listLoaded()
+	assert.DeepEqual(t, h.m.stack, []viewID{viewProjects})
+	assert.Equal(t, h.m.projCur.Row, 0)
+	rows := h.m.projectRows()
+	assert.Assert(t, rows[0].Cwd && rows[0].Stack.Name == "shop", "the working directory's project is pinned first: %+v", rows[0])
+	assert.Assert(t, strings.Contains(h.screen(), "shop (cwd)"), h.screen())
+	assert.Equal(t, f.OpenProjectCalls(), 0)
+}
+
+func TestEnterOnCwdUsesTheResolvedModel(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.listLoaded()
+	h.press("enter")
+	h.until("services", func(m Model) bool { return m.loaded && m.view() == viewServices })
+	assert.Equal(t, f.OpenProjectCalls(), 0, "the -f/-p semantics of the CLI are kept")
+	assert.Assert(t, !h.m.project.LabelOnly)
+}
+
+func TestEscFromServicesReturnsToTheList(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.press("esc")
+	assert.Equal(t, h.m.view(), viewProjects)
+	assert.Equal(t, h.m.projCur.Row, 0)
+	h.press("esc")
+	assert.Equal(t, h.m.view(), viewProjects, "esc on the list does nothing")
+}
+
+func TestCwdProjectNotCreatedIsStillListed(t *testing.T) {
+	f := fake.New()
+	f.SetStacks(nil)
+	h := newHarness(t, f, nil)
+	h.listLoaded()
+	assert.Assert(t, strings.Contains(h.screen(), "shop (cwd)"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "not created"), h.screen())
 }

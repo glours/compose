@@ -42,7 +42,7 @@ const (
 var journeys = []journey{
 	{
 		name: "J4 restart worker",
-		keys: []string{"G", "r"},
+		keys: []string{"enter", "G", "r"},
 		done: func(t *testing.T, h *harness) {
 			h.until("restart issued with progress visible", func(m Model) bool { return strings.Contains(m.flash.Text, "restart worker") })
 			assert.Assert(t, strings.Contains(h.screen(), "$ docker compose -p shop restart worker"), h.screen())
@@ -55,7 +55,7 @@ func TestJourneys(t *testing.T) {
 		t.Run(j.name, func(t *testing.T) {
 			assert.Assert(t, len(j.keys) <= journeyMax, "%s takes %d keystrokes, budget is %d", j.name, len(j.keys), journeyMax)
 			h := newHarness(t, fake.New(), nil)
-			h.loaded()
+			h.listLoaded()
 			h.press(j.keys...)
 			j.done(t, h)
 			assert.Equal(t, h.keys, len(j.keys))

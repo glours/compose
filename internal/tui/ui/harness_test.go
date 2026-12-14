@@ -146,7 +146,15 @@ func (h *harness) until(what string, cond func(Model) bool) {
 
 func (h *harness) screen() string { return ansi.Strip(h.m.View().Content) }
 
-// loaded waits for the fixture to be on screen.
+// listLoaded waits for the projects list to be complete.
+func (h *harness) listLoaded() {
+	h.until("projects loaded", func(m Model) bool { return m.stacksLoaded && m.cwdResolved && m.engine.checked })
+}
+
+// loaded opens the working directory's project, like the user does with one
+// enter, and waits for its services; that key is not counted.
 func (h *harness) loaded() {
-	h.until("services loaded", func(m Model) bool { return m.loaded && m.hasProject && m.engine.checked })
+	h.listLoaded()
+	h.send(named["enter"])
+	h.until("services loaded", func(m Model) bool { return m.loaded && m.hasProject })
 }

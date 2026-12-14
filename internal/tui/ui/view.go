@@ -121,7 +121,7 @@ func (m Model) body(h int) []string {
 	inner := h - 2
 	switch m.view() {
 	case viewProjects:
-		return m.frame(fmt.Sprintf("projects[%d]", len(m.stacks)), "", m.projectsTable(m.w-2, inner), h)
+		return m.frame(fmt.Sprintf("projects[%d]", len(m.projectRows())), "", m.projectsTable(m.w-2, inner), h)
 	case viewLogs:
 		right := "follow " + m.th.Glyph(theme.Running)
 		if !m.logs.follow {

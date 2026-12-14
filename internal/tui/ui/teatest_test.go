@@ -76,6 +76,8 @@ func (p *program) key(s string) {
 func TestProgramRestartJourney(t *testing.T) {
 	f := fake.New()
 	p := startProgram(t, f, 80, 24)
+	p.waitFor("projects[4]")
+	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.key("G")
 	p.key("r")
@@ -90,6 +92,8 @@ func TestProgramRestartJourney(t *testing.T) {
 
 func TestProgramResize(t *testing.T) {
 	p := startProgram(t, fake.New(), 80, 24)
+	p.waitFor("projects[4]")
+	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.tm.Send(tea.WindowSizeMsg{Width: 60, Height: 20})
 	p.waitFor("terminal too small (needs 80×24, have 60×20)")
@@ -105,6 +109,8 @@ func TestProgramLeavesNoGoroutines(t *testing.T) {
 	f := fake.New()
 	f.AddLog(cc.LogLine{Container: "shop-api-1", Service: "api", Text: "hello"})
 	p := startProgram(t, f, 80, 24)
+	p.waitFor("projects[4]")
+	p.key("enter")
 	p.waitFor("services(shop)[8]")
 	p.key("l")
 	p.waitFor("hello")

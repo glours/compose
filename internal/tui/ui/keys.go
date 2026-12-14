@@ -110,11 +110,8 @@ func (m Model) servicesKey(key string) (Model, tea.Cmd) {
 	case "pgup":
 		m.svcCur = m.svcCur.moved(-h, n, h)
 	case "esc":
-		if len(m.stack) == 1 {
-			m.stack = []viewID{viewProjects}
-			return m, stacksCmd(m.client, m.subs)
-		}
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
+		return m, stacksCmd(m.client, m.subs) // the list shows the state the project is in now
 	case "r":
 		return m.restart()
 	case "l":
@@ -189,7 +186,8 @@ func (m Model) scrollLogs(delta int) Model {
 }
 
 func (m Model) projectsKey(key string) (Model, tea.Cmd) {
-	n, h := len(m.stacks), m.tableHeight()
+	rows := m.projectRows()
+	n, h := len(rows), m.tableHeight()
 	switch key {
 	case "j", "down":
 		m.projCur = m.projCur.moved(1, n, h)
@@ -199,17 +197,15 @@ func (m Model) projectsKey(key string) (Model, tea.Cmd) {
 		m.projCur = m.projCur.moved(-n, n, h)
 	case "G", "end":
 		m.projCur = m.projCur.moved(n, n, h)
-	case "esc":
-		switch {
-		case len(m.stack) > 1:
-			m.stack = slices.Clone(m.stack[:len(m.stack)-1])
-		case m.hasProject:
-			m.stack = []viewID{viewServices}
-		}
 	case "enter":
-		if m.projCur.Row < n {
-			return m, openCmd(m.client, m.subs, m.stacks[m.projCur.Row])
+		if m.projCur.Row >= n {
+			return m, nil
 		}
+		r := rows[m.projCur.Row]
+		if r.Model != nil {
+			return m.openProject(*r.Model)
+		}
+		return m, openCmd(m.client, m.subs, r.Stack)
 	}
 	return m, nil
 }

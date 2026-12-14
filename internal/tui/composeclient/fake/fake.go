@@ -45,6 +45,7 @@ type Client struct {
 	history    []cc.LogLine
 	actions    []cc.Action
 	psCalls    int
+	openCalls  int
 }
 
 type sub[T any] struct {
@@ -241,6 +242,7 @@ func (c *Client) Projects(context.Context) ([]cc.Stack, error) {
 func (c *Client) OpenProject(_ context.Context, s cc.Stack) (cc.Project, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.openCalls++
 	if s.Name == c.project.Name {
 		return c.project, nil
 	}
@@ -339,4 +341,18 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 		out <- cc.OpEvent{Done: true, Err: err}
 	}()
 	return out
+}
+
+// OpenProjectCalls is the number of OpenProject calls.
+func (c *Client) OpenProjectCalls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.openCalls
+}
+
+// SetStacks replaces the projects the engine knows.
+func (c *Client) SetStacks(s []cc.Stack) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stacks = slices.Clone(s)
 }
