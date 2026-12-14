@@ -24,7 +24,7 @@ Sleep 1500ms
 
 # discoverability: the footer is always there, ? lists every key
 Type "?"
-Wait+Screen /Keys — projects/
+Wait+Screen /keys · projects/
 Sleep 2s
 Escape
 Sleep 500ms
@@ -43,7 +43,7 @@ Enter
 Wait+Screen /open this directory/
 Sleep 1s
 Enter
-Wait+Screen /services\(blog-lite\)/
+Wait+Screen /services · blog-lite/
 Sleep 1500ms
 Escape
 Wait+Screen /\(opened\)/

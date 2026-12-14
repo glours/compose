@@ -18,7 +18,7 @@
 │ D│                                                                        │  │
 │ F│ Status                                                                 │  │
 │ S│ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
-│ /│ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
+│  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
 ╰──╰────────────────────────────────────────────────────────────────────────╯──╯
                                                                      4 projects 
   ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            

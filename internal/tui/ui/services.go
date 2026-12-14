@@ -168,7 +168,14 @@ func (m Model) servicesBody(lay layout) []string {
 	title := th.Header().Render("services") + plain(th, theme.Muted, " · "+m.project.Name)
 	rt := plain(th, theme.Muted, strings.Join(right, " · "))
 	if !lay.wide {
-		return box(th, title, rt, m.servicesTable(m.w-4, lay.bodyRows-2), m.w, lay.bodyRows, theme.Border)
+		inner := lay.bodyRows - 2
+		lines := m.servicesTable(m.w-4, inner)
+		// room left under a short list shows what the selected service is made of
+		if spare := inner - len(lines); spare >= 4 {
+			lines = append(lines, make([]string, spare-len(m.serviceBrief(m.w-4, spare)))...)
+			lines = append(lines, m.serviceBrief(m.w-4, spare)...)
+		}
+		return box(th, title, rt, lines, m.w, lay.bodyRows, theme.Border)
 	}
 	left := box(th, title, rt, m.servicesTable(lay.mainW-4, lay.main-2), lay.mainW, lay.main, theme.Border)
 	out := joinCols(th, left, lay.mainW, m.serviceCard(lay.sideW, lay.main), 1)
@@ -229,6 +236,31 @@ func (m Model) serviceCard(w, h int) []string {
 	}
 	title := th.ServiceHue(idx).Bold(true).Render(r.Name)
 	return box(th, title, plain(th, theme.Muted, "service"), lines, w, h, theme.Accent)
+}
+
+// serviceBrief is the selected service in a few lines, for the room under a short list.
+func (m Model) serviceBrief(w, rows int) []string {
+	th := m.th
+	r, ok := m.selectedService()
+	if !ok {
+		return nil
+	}
+	var spec cc.ServiceSpec
+	for _, s := range m.project.Services {
+		if s.Name == r.Name {
+			spec = s
+		}
+	}
+	out := []string{
+		plain(th, theme.Faint, strings.Repeat(th.Sym().Rule, w)),
+		th.ServiceHue(m.svcCur.Row).Bold(true).Render(r.Name) + "  " + plain(th, r.Kind.Token(), th.Glyph(r.Kind)+" "+r.State),
+	}
+	fields := []field{{"Image", plain(th, theme.Sub, dash(r.Image))}, {"Ports", plain(th, theme.Sub, dash(strings.Join(r.Ports, ", ")))}}
+	if len(spec.DependsOn) > 0 {
+		fields = append(fields, field{"Depends on", plain(th, theme.Sub, strings.Join(spec.DependsOn, ", "))})
+	}
+	out = append(out, fieldLines(th, fields, w)...)
+	return out[:min(len(out), rows)]
 }
 
 func yesNo(b bool) string {

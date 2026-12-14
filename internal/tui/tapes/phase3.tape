@@ -23,7 +23,7 @@ Enter
 Wait+Screen /\(cwd\)/
 Sleep 500ms
 Enter
-Wait+Screen /services\(shop-lite\)\[8\]/
+Wait+Screen /services · shop-lite/
 Sleep 1s
 
 # J4: restart worker = enter G r (the list comes first)
@@ -34,7 +34,7 @@ Sleep 1s
 
 # logs of the worker, then back
 Type "l"
-Wait+Screen /logs\(worker\)/
+Wait+Screen /logs · worker/
 Sleep 2s
 Escape
 Sleep 500ms

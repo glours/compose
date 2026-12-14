@@ -128,11 +128,13 @@ func (m Model) projectsCompact(lay layout) []string {
 	lines := m.projectsTable(m.w-4, inner-1)
 	lines = append(lines[:min(len(lines), inner-1)], make([]string, max(0, inner-1-len(lines)))...)
 	// room left under the list shows what the selected project is made of
+	detail := m.compactDetail(m.w - 4)
 	if spare := inner - 1 - len(m.projectsTable(m.w-4, inner-1)); spare >= 4 {
 		d := m.projectBrief(m.w-4, spare)
 		copy(lines[inner-1-len(d):], d)
+		detail = "" // the brief says it already
 	}
-	lines = append(lines, m.compactDetail(m.w-4))
+	lines = append(lines, detail)
 	return box(m.th, m.th.Header().Render("projects"), "", lines, m.w, lay.bodyRows, theme.Border)
 }
 

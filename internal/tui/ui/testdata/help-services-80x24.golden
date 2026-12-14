@@ -14,10 +14,10 @@
 │  │  PgDn       Page down (PgUp: page up)                                  │  │
 │  │                                                                        │  │
 │  │ Anywhere                                                               │  │
-│  │  esc        Go back                                                    │  │
-│  │  ?          Show or hide this help                                     │  │
-│  │  q          Quit (ctrl+c quits at once)                                │  │
-│  │                                                                        │  │
+│ ─│  esc        Go back                                                    │─ │
+│ a│  ?          Show or hide this help                                     │  │
+│ I│  q          Quit (ctrl+c quits at once)                                │  │
+│ P│                                                                        │  │
 ╰──│ Status                                                                 │──╯
    ╰────────────────────────────────────────────────────────────────────────╯ng 
   o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back       

@@ -97,6 +97,44 @@ J3 on the fixture: `space`(api→cache) `j`(→db) `space`(db→mail) `G`(→wor
 The journeys are enforced by teatest scripts in `internal/tui/ui` (`TestJourney*`,
 `TestJourneyBudget`).
 
+## Design system
+
+One token set in `ui/theme`; every view is built from the widgets in `ui/widgets.go`.
+
+| Token | Dark | Light | Used for |
+|---|---|---|---|
+| Fg / Sub / Muted / Faint | `#E6EDF3` / `#A3AEBB` / `#6E7681` / `#30363D` | `#1F2328` / `#4B5563` / `#8C959F` / `#D8DEE4` | text, secondary, labels, separators |
+| Accent / FocusBg | `#4C8DFF` / `#172540` | `#1D63ED` / `#E3EDFF` | logo pill, focus border, selected row, compose files |
+| OK / Warn / Err | `#56D364` / `#E3B341` / `#FF7B72` | `#1A7F37` / `#9A6700` / `#CF222E` | status glyphs and text |
+| OKBg / WarnBg / ErrBg | `#12321C` / `#3A2E12` / `#3A1D21` | `#DAFBE1` / `#FFF8C5` / `#FFEBE9` | pills and the alert row |
+| KeyBg | `#262C36` | `#EAEEF2` | keycaps |
+| Svc[8] | `#79C0FF #F778BA #D2A8FF #56D4DD #FFA657 #A5D6A7 #FFD580 #B4A7FF` | `#0969DA #BF3989 #8250DF #1B7C83 #BC4C00 #2F7D32 #9A6700 #6639BA` | service names (table, logs prefix) |
+
+Components: `box` (rounded, title and right title in the top border, one cell of padding),
+`pill`, `keycap`, `banner` (alert row), `fieldLines` (aligned label/value of the cards),
+`stateBar` (share of states), `lr`, `joinCols`. Every widget returns lines of exactly the
+asked width, and the screen is exactly `h` lines of `w` cells at any size (tested).
+
+Breakpoints: below 80×24 the "too small" screen; compact below 120×30 (one box per view);
+wide from 120×30 (`layout.splitBody`): hero cards (projects only), table box + card side
+by side (the card is 2/5 of the width, 44–76 cells), a panel under them. Boxes are as
+high as their content, so a short list never draws a big empty box. The table and the
+cursor arithmetic read the same `layout`.
+
+The palette is written in hex; Lip Gloss and Bubble Tea downsample to the terminal's
+profile. What stays when colour does not:
+
+| Profile | Colour | Surfaces | What still carries the meaning |
+|---|---|---|---|
+| TrueColor | hex | hex | everything |
+| ANSI256 / ANSI | nearest | nearest; subtle ones may collapse | `▸` marker + bold selection, `▌ ✗` alert, keycap padding, glyph + text for every state |
+| `NO_COLOR` | none | none | bold/faint, `▸`, keycaps as `<k>`, pills as `[READ-ONLY]` |
+| non-UTF-8 locale | any | any | ASCII glyph set (`+-|` borders, `>` crumbs, `*` logo) |
+| not a TTY | none | none | the command refuses (exit 1) |
+
+`TestDegradation` writes every screen through `colorprofile` for each profile and checks
+the text is identical and that no colour or escape is left where there must be none.
+
 ## Degradation
 
 * Not a TTY (stdin or stdout): exit 1 with a message pointing to `ps`, `logs -f`,

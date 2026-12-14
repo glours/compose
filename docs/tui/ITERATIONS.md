@@ -132,3 +132,78 @@ criterion 7 (visual hierarchy) **4** (not 5). Σ 31 → **28**.
   knowledge); 8 resilience 4 → 4 (denied, vanished, huge and dangling are explicit
   states). Σ 32 → 32.
 * **Decision**: keep: a human directive.
+
+### F2 (human feedback f21a5d91, round 2): Navigator at the visual level of the Cockpit prototype
+
+Human review of the pushed branch, at about 200×50: tiny monochrome text, a big
+bordered `projects[1]` box with one row, an almost empty details box, keycaps tiny at the
+bottom left, ~90 % of the screen blank, no hierarchy: "la version navigator c'est bof
+bof" next to the Cockpit prototype. Ask: the Cockpit's look (palette, pills, keycap
+footer, status glyphs, cards, rounded borders, spacing) **without** turning Navigator
+into Cockpit: the k9s-style resource browser and the command-line structure stay (one
+table per view, drill-down, same keys).
+
+Decisions (planner's recommendations, H1–H5): **H1** a bounded activity ring (the last 40
+container events and operations the model already receives, no new SDK call) is the only
+honest filler for the services view's lower panel; **H2** no clock in the header (it
+costs a 1 Hz redraw for no task); **H3** the Cockpit's hex palette, downsampled by Lip
+Gloss and Bubble Tea to the terminal's profile (custom 16-colour terminal themes are
+approximated, not honoured; the signals that do not depend on colour remain, see
+ARCHITECTURE.md "Design system"); **H4** exact colours are asserted through the palette
+(SGR strings), not through committed ANSI goldens; **H5** "Cockpit level" means palette,
+surfaces, pills, keycaps, cards and banner, not the service-chip strip.
+
+Baseline re-measured against the human's screenshot: criterion 4 (density) **3** (not
+4): at 200×50 the screen added chrome and blank space, not information.
+
+#### IE — one design system, an adaptive layout
+
+* **Gap**: the screenshot above. A single full-height box whatever the number of rows,
+  ANSI-16 tokens (flat: no surfaces), a header and a footer in plain text.
+* **Hypothesis**: a size-aware layout that only draws what has content (cards sized to
+  their rows, a panel under them, a hero row), on one token set with surfaces (pills,
+  keycaps, alert, focus), makes 200×50 informative and 80×24 as readable, without
+  changing a key.
+* **Change** (presentation only, no key changes):
+  * `theme`: the Cockpit palette (dark/light, `Palette`, `P()`), roles `Sub/Faint/Border`,
+    `Pill`, `Fill`, `Sym()` (glyphs with ASCII fallbacks), `Dim` for the screen behind a
+    modal. `NoColor` drops every colour; `ASCII` swaps glyphs.
+  * `widgets.go`: `box` (title and right title in the rounded border), `pill`, `banner`,
+    `fieldLines`, `stateBar`, `lr`, `joinCols`: each returns lines of exactly the asked width.
+  * Header: logo pill + breadcrumbs (the last one bold), the project directory and files
+    from 120 columns, `context | engine version ●` and the `READ-ONLY`/`DRY-RUN`/`STALE`
+    pills on the right, never cut (the context gives way first). Status row: the message
+    on the left, chips on the right (`FOLLOW ●`/`PAUSED · n back`, counts, `OPS n`).
+    Footer: keycaps on a surface, groups separated by `│` only inside a row.
+  * Alert row (services): `✗ api unhealthy · 1 of 8 services need attention` with the
+    keys that act on it (`l logs`, `r restart` unless read-only); `engine unreachable`
+    in every view.
+  * Compact (< 120×30): one box. Projects keep the one-line detail and, when the list is
+    short, a brief of the selected project in the room under it.
+  * Wide (≥ 120×30): projects = hero cards (projects, running, attention, engine) +
+    table box with the totals in its border + project card (state, bar, directory,
+    files) + the services of the selected project when its model is known; services =
+    table + service card (replicas, ports, image, healthcheck, watch, `depends_on` with
+    their state, containers) + activity panel; browser = list + "what compose sees" card.
+    Boxes are as high as their content (and the card), never the whole screen.
+  * Logs: service hue on prefix and bar, severity word (`ERROR`/`WARN`/`INFO`…) and HTTP
+    status codes coloured, markers as `╌╌╌ text ╌╌╌`, `following`/`paused` in the border.
+  * Help: an accent box over the dimmed screen, titled in its border.
+  * Too small: a centred two-line message that is exactly `h` rows.
+* **Verification**: `visual_test.go`: every screen is exactly `h` lines of `w` cells for 7
+  scenarios × dark/light/ASCII/NO_COLOR × 9 sizes (incl. 79×24, 80×23, 10×3);
+  `TestDegradation` writes each screen through `colorprofile` at TrueColor, ANSI256, ANSI,
+  ASCII and NoTTY (same text, no colour where there must be none, no escape at all
+  without a TTY); `TestSurfacesUseThePalette` (alert, focus, pill and keycap surfaces,
+  light palette, no surface without colour), `TestAsciiThemeUsesOnlyAscii`, box/lr/bar
+  geometry, `highlight`, activity ring and event mapping, `splitBody`, alert rules,
+  `TestHelpDimsTheScreenBehindIt`; goldens `screen-{projects,services,logs,help,browse,empty}-{80x24,120x30,200x50}`
+  plus the previous ones, regenerated. `TUI_FRAMES_DIR=/tmp/frames go test ./internal/tui/ui -run TestWriteFrames`
+  writes the styled frames the screenshots are made from; `tapes/visual.tape` records the
+  real shop-lite stack.
+* **Grid before → after**: 4 density 3 → 4 (200×50 now adds a card, a panel and the
+  totals instead of blank; the lower third of a 50-row screen is still empty when there
+  are few rows); 7 visual consistency 5 → 5 (one token set, now proven for TrueColor,
+  256, 16 colours, `NO_COLOR` and ASCII by the matrix test above). Σ 32 → **33**.
+* **Decision**: keep: a human directive. Known limits: custom 16-colour terminal themes
+  are approximated; the activity panel only shows what happens while the TUI is open.
