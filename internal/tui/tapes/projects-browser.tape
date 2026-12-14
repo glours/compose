@@ -29,20 +29,18 @@ Sleep 2s
 Escape
 Sleep 500ms
 
-# open the project of a sibling directory: o, backspace (shop is preselected), k (blog), enter, enter
+# open the project of a sibling directory: o, backspace, enter on blog (first), o (open this directory)
 Type "o"
 Wait+Screen /open this directory/
 Sleep 1s
 Backspace
-Wait+Screen /blog\//
+Wait+Screen /blog/
 Sleep 1s
-Type "k"
-Sleep 500ms
 Screenshot internal/tui/tapes/projects-browser-browse.png
 Enter
 Wait+Screen /open this directory/
 Sleep 1s
-Enter
+Type "o"
 Wait+Screen /services · blog-lite/
 Sleep 1500ms
 Escape

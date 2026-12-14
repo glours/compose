@@ -58,7 +58,8 @@ so the adapter injects everything it needs through `sdk.Config`.
 The program **always starts on Projects** (the working directory's project, when
 there is one, is pinned first, tagged `(cwd)` and preselected, but never opened on its
 own). Projects → Services → Logs, plus the directory browser (`o`, from Projects or
-Services), which replaces itself with Services when a project is opened (it then joins
+Services; the Bubbles `filepicker` lists and moves, see ITERATIONS F3 for what it cannot
+do and how it is wrapped; `go-humanize` comes with it), which replaces itself with Services when a project is opened (it then joins
 the list tagged `(opened)`). The view history is a stack; breadcrumbs render it in the
 bottom border of the frame; `esc` pops.
 

@@ -15,19 +15,19 @@
 │                                                                                                                         │ │  ⏎  open                                                                 │
 │                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮                                                             │
 ╰─────────────────────────────────────────────────────────────│ Actions                                                                  │─────────────────────────────────────────────────────────────╯
-╭─ services · shop ───────────────────────────────────────────│  ⏎          Open the project, directory or Compose file                  │────────────────────────────────── 8 from the Compose model ─╮
-│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  o          Browse the file system for a Compose file or project         │                                                             │
+╭─ services · shop ───────────────────────────────────────────│  ⏎   l   right   Open the project, directory or Compose file             │────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  o               Browse the file system for a Compose file or project    │                                                             │
 │   api      ×1        8080→8080    -           healthcheck, w│                                                                          │                                                             │
 │   cache    ×1        -            -           healthcheck   │ Move                                                                     │                                                             │
-│   db       ×1        -            -           healthcheck   │  j   ↓      Move down (logs: towards newer lines)                        │                                                             │
-│   mail     ×1        8025→8025    -           -             │  G   end    Jump to the last row (logs: and follow)                      │                                                             │
-│   proxy    ×1        80,443       -           healthcheck   │  k   ↑      Move up (logs: towards older lines)                          │                                                             │
-│   queue    ×1        15672→15672  -           healthcheck   │  g   home   Jump to the first row                                        │                                                             │
-│   web      ×1        3000→3000    -           healthcheck, w│  PgDn       Page down (PgUp: page up)                                    │                                                             │
+│   db       ×1        -            -           healthcheck   │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
+│   mail     ×1        8025→8025    -           -             │  G   end         Jump to the last row (logs: and follow)                 │                                                             │
+│   proxy    ×1        80,443       -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
+│   queue    ×1        15672→15672  -           healthcheck   │  g   home        Jump to the first row                                   │                                                             │
+│   web      ×1        3000→3000    -           healthcheck, w│  PgDn            Page down (PgUp: page up)                               │                                                             │
 │   worker   ×2        -            -           -             │                                                                          │                                                             │
 ╰─────────────────────────────────────────────────────────────│ Anywhere                                                                 │─────────────────────────────────────────────────────────────╯
-                                                              │  ?          Show or hide this help                                       │                                                              
-                                                              │  q          Quit (ctrl+c quits at once)                                  │                                                              
+                                                              │  ?               Show or hide this help                                  │                                                              
+                                                              │  q               Quit (ctrl+c quits at once)                             │                                                              
                                                               │                                                                          │                                                              
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              

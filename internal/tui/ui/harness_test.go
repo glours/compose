@@ -18,6 +18,7 @@ package ui
 
 import (
 	"context"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -30,6 +31,8 @@ import (
 	"github.com/docker/compose/v5/internal/tui/composeclient/fake"
 	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
+
+func browseOpts(o *Options) { o.Home, o.StartDir = "/src", "/src/shop" } // the virtual tree of the fake: no browser
 
 func TestMain(m *testing.M) {
 	// teatest parks a goroutine waiting for SIGINT that it never releases.
@@ -46,6 +49,8 @@ type harness struct {
 	keys   int
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+	// root is the real directory the browser's virtual "/" stands for (see newBrowseHarness).
+	root string
 }
 
 func testOptions(ctx context.Context, c cc.ComposeClient) Options {
@@ -146,7 +151,13 @@ func (h *harness) until(what string, cond func(Model) bool) {
 	}
 }
 
-func (h *harness) screen() string { return ansi.Strip(h.m.View().Content) }
+func (h *harness) screen() string {
+	s := ansi.Strip(h.m.View().Content)
+	if h.root != "" {
+		s = strings.ReplaceAll(s, h.root, "") // the temporary directory is not part of what a golden says
+	}
+	return s
+}
 
 // listLoaded waits for the projects list to be complete.
 func (h *harness) listLoaded() {

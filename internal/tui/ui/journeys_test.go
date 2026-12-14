@@ -54,7 +54,7 @@ var journeys = []journey{
 // It is guarded by the per-journey limit but is not part of the Σ budget.
 var browseJourney = journey{
 	name: "J7 open a sibling project",
-	keys: []string{"o", "backspace", "g", "j", "enter", "enter"},
+	keys: []string{"o", "backspace", "g", "j", "enter", "o"},
 	done: func(t *testing.T, h *harness) {
 		h.until("blog opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" && m.view() == viewServices })
 	},
@@ -62,8 +62,7 @@ var browseJourney = journey{
 
 func TestJourneyBrowse(t *testing.T) {
 	assert.Assert(t, len(browseJourney.keys) <= journeyMax, "J7 takes %d keystrokes", len(browseJourney.keys))
-	h := newHarness(t, fake.New(), browseOpts)
-	h.listLoaded()
+	h := newBrowseHarness(t)
 	h.press("o")
 	h.inDir("/src/shop") // a human waits for the screen between keys; the count is unaffected
 	h.press("backspace")

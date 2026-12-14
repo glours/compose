@@ -1,3 +1,5 @@
+charm.land/bubbles/v2 v2.2.2 h1:lXTAX9eRzW4t92r+pG4qTzkV1vU6rIO6TaIoETFf7v4=
+charm.land/bubbles/v2 v2.2.2/go.mod h1:fuhrxpXZGQ6D+Yl2cr+/72Vyp/JNhpZFqsuIEmUiyLk=
 charm.land/bubbletea/v2 v2.3.0 h1:PYeu9wCUxQpq5rRwcxIOF3Um/ZJTtX5qDQ5q3ckxCOQ=
 charm.land/bubbletea/v2 v2.3.0/go.mod h1:GJzNiZR8969YDfjt6ZXUEgtQqyT1OSzNhazhTvPUPhA=
 charm.land/cvt v1.0.0 h1:w+G3wT0fV/nty77xUGJdz8oe4poWadUVgodt5Dpw+ME=
@@ -122,6 +124,8 @@ github.com/docker/secrets-engine/client v1.1.1 h1:B3DB0qCIfkvWFNKP6wlskog5ElMRry
 github.com/docker/secrets-engine/client v1.1.1/go.mod h1:uhbubrfvIV+0FD2k2WCbVXiCRNTIDT9RvKjQNPWIMd0=
 github.com/docker/secrets-engine/secrets v1.0.0 h1:29fYA7dLYYN6dbyCoDUX7VVu0usZ8bKvpJolCbs8TAw=
 github.com/docker/secrets-engine/secrets v1.0.0/go.mod h1:xGWoZkaQpSd/PP5s8etspPkrs8Qa07jVblo2UEQZi5w=
+github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
+github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/eiannone/keyboard v0.0.0-20220611211555-0d226195f203 h1:XBBHcIb256gUJtLmY22n99HaZTz+r2Z51xUPi01m3wg=
 github.com/eiannone/keyboard v0.0.0-20220611211555-0d226195f203/go.mod h1:E1jcSv8FaEny+OP/5k9UxZVw9YFWGj7eI4KR/iOBqCg=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=

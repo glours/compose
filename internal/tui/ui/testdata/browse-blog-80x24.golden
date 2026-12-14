@@ -1,11 +1,11 @@
   ◆ compose  projects › open              context desktop-linux │ engine 29.0 ● 
 ╭─ open · ~/blog ──────────────────────────────────────────────────────────────╮
-│   NAME                                                                       │
-│ ▸ ▶ open this directory  compose.yaml + compose.override.yaml · ignores doc… │
-│   compose.yaml           Compose file                                        │
-│   docker-compose.yml     Compose file (not the default: this file only)      │
-│   compose.override.yaml  override                                            │
-│   custom.yaml            open this file only                                 │
+│  o  open this directory  compose.yaml + compose.override.yaml · ignores doc… │
+│ ▸ compose.override.yaml                                                      │
+│   compose.yaml                                                               │
+│   custom.yaml                                                                │
+│   docker-compose.yml                                                         │
+│   notes.txt                                                                  │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -20,5 +20,5 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
                                                                       4 entries 
-  ⏎  open   ⌫  up   ~  home   .  hidden  │   j/k  move   G  end  │   esc  back  
-  ?  help   q  quit                                                             
+  ⏎  open   ⌫  up   o  open dir   ~  home   /  root   .  hidden  │   j/k  move  
+  G  end  │   esc  back   ?  help   q  quit                                     

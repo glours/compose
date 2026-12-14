@@ -21,7 +21,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
+	"sort"
 
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
 )
@@ -49,11 +51,19 @@ type Node struct {
 
 // DefaultTree is the file system the fake browses: the shop project next to a
 // few siblings, with the awkward cases (denied, huge, symlinks, several candidates).
-func DefaultTree() map[string]Node {
-	t := map[string]Node{"/": {Kind: Dir}}
+func DefaultTree() map[string]Node { return DefaultTreeAt("") }
+
+// DefaultTreeAt is DefaultTree under root, so that it can also be written to a real directory (WriteTree).
+func DefaultTreeAt(root string) map[string]Node {
+	at := func(p string) string { return root + p }
+	t := map[string]Node{at("/"): {Kind: Dir}}
+	if root != "" {
+		t[root] = Node{Kind: Dir}
+		delete(t, at("/"))
+	}
 	dirs := []string{"/src", "/src/shop", "/src/shop/src", "/src/blog", "/src/blog/.hidden", "/src/infra", "/src/legacy", "/src/empty", "/src/big"}
 	for _, d := range dirs {
-		t[d] = Node{Kind: Dir}
+		t[at(d)] = Node{Kind: Dir}
 	}
 	files := []string{
 		"/src/shop/compose.yaml", "/src/shop/.env",
@@ -61,15 +71,55 @@ func DefaultTree() map[string]Node {
 		"/src/infra/compose.yaml", "/src/legacy/compose.yaml",
 	}
 	for _, f := range files {
-		t[f] = Node{Kind: File}
+		t[at(f)] = Node{Kind: File}
 	}
 	for i := range 2300 {
-		t[fmt.Sprintf("/src/big/svc%04d.yaml", i)] = Node{Kind: File}
+		t[at(fmt.Sprintf("/src/big/svc%04d.yaml", i))] = Node{Kind: File}
 	}
-	t["/src/secret"] = Node{Kind: Denied}
-	t["/src/link"] = Node{Kind: Link, Target: "/src/blog"}
-	t["/src/dangling"] = Node{Kind: Dangling}
+	t[at("/src/secret")] = Node{Kind: Denied}
+	t[at("/src/link")] = Node{Kind: Link, Target: at("/src/blog")}
+	t[at("/src/dangling")] = Node{Kind: Dangling}
 	return t
+}
+
+// WriteTree writes a tree (made by DefaultTreeAt) to the real file system, for the
+// code that lists directories itself (the Bubbles file picker). A denied directory
+// is made unreadable; a dangling link points to nothing.
+func WriteTree(t map[string]Node) error {
+	paths := make([]string, 0, len(t))
+	for p := range t {
+		paths = append(paths, p)
+	}
+	sort.Strings(paths)
+	for _, p := range paths { // parents sort before their children
+		n := t[p]
+		switch n.Kind {
+		case Dir, Denied:
+			if err := os.MkdirAll(p, 0o755); err != nil {
+				return err
+			}
+		case File:
+			if err := os.WriteFile(p, []byte("services: {}\n"), 0o600); err != nil {
+				return err
+			}
+		case Link:
+			if err := os.Symlink(n.Target, p); err != nil {
+				return err
+			}
+		case Dangling:
+			if err := os.Symlink(filepath.Join(filepath.Dir(p), "nowhere"), p); err != nil {
+				return err
+			}
+		}
+	}
+	for _, p := range paths {
+		if t[p].Kind == Denied {
+			if err := os.Chmod(p, 0); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // SetTree replaces the virtual file system.
@@ -104,6 +154,36 @@ func (c *Client) resolve(path string) (Node, bool) {
 	return n, ok
 }
 
+// UseRealFS makes ReadDir read the real file system instead of the virtual tree: for
+// tests of code that lists directories itself (the Bubbles file picker) next to it.
+func (c *Client) UseRealFS() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.realFS = true
+}
+
+// readReal lists a real directory.
+func readReal(path string) ([]cc.RawEntry, bool, error) {
+	des, err := os.ReadDir(path)
+	if err != nil {
+		var pe *fs.PathError
+		if errors.As(err, &pe) {
+			err = pe.Err
+		}
+		return nil, false, err
+	}
+	out := make([]cc.RawEntry, 0, len(des))
+	for _, de := range des {
+		e := cc.RawEntry{Name: de.Name(), IsDir: de.IsDir()}
+		if de.Type()&fs.ModeSymlink != 0 {
+			fi, err := os.Stat(filepath.Join(path, de.Name()))
+			e.Symlink, e.IsDir, e.Broken = true, err == nil && fi.IsDir(), err != nil
+		}
+		out = append(out, e)
+	}
+	return out, false, nil
+}
+
 // ReadDir implements ComposeClient.
 func (c *Client) ReadDir(ctx context.Context, path string) ([]cc.RawEntry, bool, error) {
 	c.mu.Lock()
@@ -111,6 +191,9 @@ func (c *Client) ReadDir(ctx context.Context, path string) ([]cc.RawEntry, bool,
 	c.readDirCalls++
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
+	}
+	if c.realFS {
+		return readReal(path)
 	}
 	n, ok := c.resolve(path)
 	switch {

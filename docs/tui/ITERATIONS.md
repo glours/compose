@@ -207,3 +207,67 @@ Baseline re-measured against the human's screenshot: criterion 4 (density) **3**
   256, 16 colours, `NO_COLOR` and ASCII by the matrix test above). Σ 32 → **33**.
 * **Decision**: keep: a human directive. Known limits: custom 16-colour terminal themes
   are approximated; the activity panel only shows what happens while the TUI is open.
+
+### F3 (human feedback f21a5d91, round 3): the browser is the Bubbles file picker
+
+Human report: the browser only seemed to let you go down from the working directory
+(later withdrawn: it did go up, see below), and "avoir un composant existant me semble
+tout de même une meilleure option": use `charm.land/bubbles/v2/filepicker` (its
+`go-humanize` is approved; nothing else non-Charm).
+
+#### IF — the file picker replaces the custom list
+
+* **Reproduction of the first report** (real binary, pty, a directory three levels under
+  `/tmp`): the custom browser was never clamped to the working directory (`⌫` climbed to
+  `/`), but **`ctrl+h` was not bound**: terminals and multiplexers that send `^H` for the
+  Backspace key got nothing from the advertised `⌫`. `ctrl+h` is now bound, and `/` jumps
+  to the root of the disk (`~` to the home directory), so leaving the tree is a visible,
+  one-key move.
+* **Change**: the picker lists and moves (cursor, scrolling, `⌫`/`h`/`←` up, `⏎`/`l`/`→` in,
+  hidden entries with `.`); its key map is built from our binding table (a test pins it),
+  its styles from our theme (Cockpit look: accent directories, muted disabled files, the
+  selected row's surface to the edge), the footer and the help stay generated from the
+  table. Around it, what the picker cannot know: a line above the list says what Compose
+  would do with the directory (`o open this directory  compose.yaml + compose.override.yaml
+  · .env · ignores …`), the "what compose sees" card (wide screens), `o` opens the
+  directory's project, `⏎` on a `.yaml`/`.yml` file opens it (the directory when it is the
+  file Compose picks there, that file alone otherwise), other files are greyed and say so.
+  What Compose sees is still read through `ComposeClient.ReadDir` (bounded, generation
+  checked); the picker's own answers are tagged with the same generation, so a listing of
+  a directory we left is dropped, and an unreadable directory (denied, vanished) is a
+  flash that brings the picker back to the last readable one.
+* **What the component cannot do, and what replaces it** (to tell the human):
+  1. *Bounded, fake-able reads.* It calls `os.ReadDir` itself (whole directory, no 20 000
+     / 2 000 bound, no file-system abstraction): the ui tests now run on a real temporary
+     tree, and a directory of millions of entries is read entirely (in a Cmd, so the screen
+     stays live) — only what Compose sees stays bounded.
+  2. *Pure `View`.* The picker's `View` runs `lstat` on the visible entries (and resolves
+     symlinks) on every frame, and its selection stacks are closures shared by copies of
+     the model: a documented exception to the strict Elm rule, like the log ring. Visible
+     rows are bounded by the screen height.
+  3. *Errors and stale answers.* It ignores read errors and cannot tell a stale listing
+     (its `readDirMsg` carries the picker's id, not the directory): handled by our
+     generation tag and our own read (above).
+  4. *Compose-awareness in the list.* No per-row styling hook: compose files are not
+     highlighted (non-YAML files are greyed instead), no synthetic "open this directory"
+     row (the line above and `o` do it), no `name@` / `broken link` markers (it shows
+     `name → target`, a dangling link shows `name →`), no preselection of the directory we
+     came from nor of the project row (the cursor starts on the first entry), no `..`
+     row, no "list cut at N entries" in the list (only in the card).
+  5. *Sizes.* `ShowSize`/`ShowPermissions` are off (we never showed them); `go-humanize` is
+     still linked because the picker's `View` formats sizes unconditionally.
+* **Not carried over** from the unpushed first attempt of this round: a typed-path field,
+  a list of known project directories, a `..` row. They were additions for the (withdrawn)
+  "cannot leave the tree" report, they would sit beside the component instead of in it.
+  Say if you still want them.
+* **Verification**: `ui/browse_test.go` on a real temporary tree (`fake.DefaultTreeAt`,
+  `fake.WriteTree`, `fake.UseRealFS`): up with `⌫`, `ctrl+h`, `h`, `←` from the start
+  directory to the root of the file system and no error past it, `/`, `~`, key map = bindings,
+  hidden toggle, denied directory (skipped as root), fast navigation never shows another
+  directory's files, stale answers dropped, `o`, `⏎` on the default / a non-default / an
+  explicit file, a non-YAML file, an empty directory, a 2 300-file directory, resize with
+  the cursor kept, one selected row surface only; goldens `browse-*`, `screen-browse-*`;
+  `TestProgramBrowseAndOpen`; J7 `o ⌫ g j ⏎ o` = 6; `TestReadDirWalksUpToTheRoot` on the
+  real file system (sdk).
+* **Grid before → after**: unchanged (2 discoverability 4, 7 consistency 5). Σ 33.
+* **Decision**: keep: a human directive, with the limits above.

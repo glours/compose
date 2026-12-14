@@ -153,3 +153,24 @@ func TestOpenPathExplicitFile(t *testing.T) {
 	assert.Equal(t, p.Name, "blog")
 	assert.Equal(t, p.WorkingDir, dir)
 }
+
+// TestReadDirWalksUpToTheRoot: nothing stops the browser at the directory it started in.
+func TestReadDirWalksUpToTheRoot(t *testing.T) {
+	c := loaderClient(t)
+	dir := filepath.Join(t.TempDir(), "a", "b")
+	write(t, filepath.Join(dir, "x"), "")
+	steps := 0
+	for {
+		raw, truncated, err := c.ReadDir(t.Context(), dir)
+		assert.NilError(t, err, dir)
+		d := cc.BuildDir(dir, raw, true, truncated)
+		if d.Parent == "" {
+			break
+		}
+		assert.Assert(t, len(d.Parent) < len(dir), "%s -> %s climbs", dir, d.Parent)
+		dir = d.Parent
+		steps++
+	}
+	assert.Equal(t, dir, filepath.VolumeName(dir)+string(filepath.Separator), "the walk ends at the root of the disk")
+	assert.Assert(t, steps >= 3)
+}

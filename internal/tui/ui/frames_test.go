@@ -79,6 +79,9 @@ func frameScenario(t *testing.T, scr string) *harness {
 		f.SetEmpty()
 	}
 	h := newHarness(t, f, browseOpts)
+	if scr == "browse" {
+		h = newBrowseHarness(t)
+	}
 	h.listLoaded()
 	switch scr {
 	case "services", "logs", "help":

@@ -1,9 +1,11 @@
   ◆ compose  projects › open                                                                                                                                      context desktop-linux │ engine 29.0 ● 
 ╭─ open · ~/shop ─────────────────────────────────────────────────────────────────────────────────────────────────────────╮ ╭─ directory ────────────────────────────────────────── what compose sees ─╮
-│   NAME                                                                                                                  │ │  ✔ Compose project                                                       │
-│ ▸ ▶ open this directory  compose.yaml · .env                                                                            │ │                                                                          │
-│   src/                                                                                                                  │ │ Compose picks  compose.yaml                                              │
-│   compose.yaml           Compose file                                                                                   │ │ .env           yes                                                       │
+│  o  open this directory  compose.yaml · .env                                                                            │ │  ✔ Compose project                                                       │
+│ ▸ src                                                                                                                   │ │                                                                          │
+│   compose.yaml                                                                                                          │ │ Compose picks  compose.yaml                                              │
+│                                                                                                                         │ │ .env           yes                                                       │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │  o  open this directory                                                  │
 │                                                                                                                         │ │                                                                          │
 │                                                                                                                         │ │ Equivalent CLI                                                           │
 │                                                                                                                         │ │   $ docker compose --project-directory ~/shop                            │
@@ -43,8 +45,6 @@
 │                                                                                                                         │                                                                             
 │                                                                                                                         │                                                                             
 │                                                                                                                         │                                                                             
-│                                                                                                                         │                                                                             
-│                                                                                                                         │                                                                             
 ╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯                                                                             
                                                                                                                                                                                               2 entries 
-  ⏎  open   ⌫  up   ~  home   .  hidden  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                                                      
+  ⏎  open   ⌫  up   o  open dir   ~  home   /  root   .  hidden  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                              

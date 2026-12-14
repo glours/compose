@@ -45,6 +45,8 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onContainers(msg)
 	case dirMsg:
 		return m.onDir(msg)
+	case pickerMsg:
+		return m.onPicker(msg)
 	case pathOpenedMsg:
 		return m.onPathOpened(msg)
 	case refreshDueMsg:

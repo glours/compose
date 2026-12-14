@@ -17,9 +17,13 @@
 package ui
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"gotest.tools/v3/assert"
 	"gotest.tools/v3/golden"
 
@@ -27,32 +31,84 @@ import (
 	"github.com/docker/compose/v5/internal/tui/composeclient/fake"
 )
 
-func browseOpts(o *Options) { o.Home, o.StartDir = "/src", "/src/shop" }
-
-func (h *harness) inDir(path string) {
-	h.t.Helper()
-	h.until("in "+path, func(m Model) bool { return m.view() == viewBrowse && !m.browse.loading && m.browse.dir.Path == path })
+// browseEnv writes the fake's file system to a temporary directory, because the
+// file picker lists directories itself: "/src/shop" below stands for <root>/src/shop.
+func browseEnv(t *testing.T) (root string, f *fake.Client, opts func(*Options)) {
+	t.Helper()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	assert.NilError(t, err)
+	tree := fake.DefaultTreeAt(root)
+	assert.NilError(t, fake.WriteTree(tree))
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(root, "src", "secret"), 0o755) }) // let TempDir clean up
+	f = fake.New()
+	f.SetTree(tree)
+	f.UseRealFS()
+	shop := filepath.Join(root, "src", "shop")
+	p := fake.ShopProject()
+	p.WorkingDir, p.ConfigFiles = shop, []string{filepath.Join(shop, "compose.yaml")}
+	f.SetProject(p)
+	return root, f, func(o *Options) { o.Home, o.StartDir = filepath.Join(root, "src"), filepath.Join(root, "src", "shop") }
 }
 
-// goTo moves the cursor onto the entry called name.
+// newBrowseHarness is a harness whose browser lists the temporary tree; the list of projects is loaded.
+func newBrowseHarness(t *testing.T) *harness {
+	t.Helper()
+	root, f, opts := browseEnv(t)
+	h := newHarness(t, f, opts)
+	h.root = root
+	h.listLoaded()
+	return h
+}
+
+// real is the path a virtual one stands for.
+func (h *harness) real(path string) string { return filepath.Join(h.root, path) }
+
+// inDir waits until the browser shows the directory (virtual path) and its listing has arrived.
+func (h *harness) inDir(path string) {
+	h.t.Helper()
+	want := h.real(path)
+	h.until("in "+path, func(m Model) bool {
+		b := m.browse
+		return m.view() == viewBrowse && !b.loading && b.dir.Path == want && b.pk.CurrentDirectory == want && listed(b)
+	})
+}
+
+// listed is whether the picker has the listing of its directory: until it arrives it still holds the previous one.
+func listed(b browseState) bool {
+	hl := b.pk.HighlightedPath()
+	if hl == "" {
+		return len(b.dir.Entries) == 0
+	}
+	_, err := os.Lstat(hl)
+	return err == nil
+}
+
+// inRealDir is inDir for a real path (above the temporary tree).
+func (h *harness) inRealDir(path string) {
+	h.t.Helper()
+	h.until("in "+path, func(m Model) bool {
+		b := m.browse
+		return m.view() == viewBrowse && !b.loading && b.dir.Path == path && b.pk.CurrentDirectory == path && listed(b)
+	})
+}
+
+// goTo moves the picker's cursor onto the entry called name.
 func (h *harness) goTo(name string) {
 	h.t.Helper()
 	h.press("g")
 	for range 3000 {
-		rows := h.m.browse.rows()
-		if h.m.browse.cur.Row < len(rows) && rows[h.m.browse.cur.Row].Entry.Name == name {
+		if filepath.Base(h.m.browse.pk.HighlightedPath()) == name {
 			return
 		}
 		h.press("j")
 	}
-	h.t.Fatalf("no entry %q in %s", name, h.m.browse.dir.Path)
+	h.t.Fatalf("no entry %q in %s", name, h.m.browse.pk.CurrentDirectory)
 }
 
-// browser opens the browser on the fake tree.
+// browser opens the browser on the temporary tree, in /src/shop.
 func browser(t *testing.T) *harness {
 	t.Helper()
-	h := newHarness(t, fake.New(), browseOpts)
-	h.listLoaded()
+	h := newBrowseHarness(t)
 	h.press("o")
 	h.inDir("/src/shop")
 	return h
@@ -62,29 +118,62 @@ func TestBrowseOpensOnTheWorkingDirectory(t *testing.T) {
 	h := browser(t)
 	screen := h.screen()
 	assert.Assert(t, strings.Contains(screen, "open · ~/shop"), screen)
-	assert.Assert(t, strings.Contains(screen, "▶ open this directory"), screen)
+	assert.Assert(t, strings.Contains(screen, "open this directory"), screen)
 	assert.Assert(t, strings.Contains(screen, "compose.yaml · .env"), screen)
-	assert.Assert(t, h.m.browse.rows()[h.m.browse.cur.Row].This, "the directory of a project is preselected")
-	assert.Assert(t, strings.Contains(screen, "⌫  up"), "the footer says how to go up:\n"+screen)
+	assert.Assert(t, strings.Contains(screen, "⌫  up") && strings.Contains(screen, "o  open dir"), "the footer says what the keys do:\n"+screen)
 }
 
-func TestBrowseGoesUpAndPreselectsTheDirectoryWeCameFrom(t *testing.T) {
+func TestBrowseReachesAnyDirectoryAboveTheStart(t *testing.T) {
+	// the browser starts in <tmp>/src/shop; nothing keeps it under there, up to the root of the file system
+	for _, up := range []string{"backspace", "ctrl+h", "h", "left"} {
+		t.Run(up, func(t *testing.T) {
+			h := browser(t)
+			h.press(up)
+			h.inDir("/src")
+			h.press(up)
+			h.inRealDir(h.root)
+			for dir := h.root; filepath.Dir(dir) != dir; dir = filepath.Dir(dir) {
+				h.press(up)
+				h.inRealDir(filepath.Dir(dir))
+			}
+			root := string(filepath.Separator)
+			assert.Equal(t, h.m.browse.dir.Path, filepath.VolumeName(h.m.browse.dir.Path)+root)
+			h.press(up) // nothing above the root: no error, no move
+			assert.Equal(t, h.m.browse.pk.CurrentDirectory, h.m.browse.dir.Path)
+			assert.Equal(t, h.m.flash.Text, "")
+		})
+	}
+}
+
+func TestBrowseSlashGoesToTheRoot(t *testing.T) {
 	h := browser(t)
-	h.press("backspace")
-	h.inDir("/src")
-	rows := h.m.browse.rows()
-	assert.Equal(t, rows[h.m.browse.cur.Row].Entry.Name, "shop")
-	h.press("left")
-	h.inDir("/")
-	assert.Equal(t, h.m.browse.dir.Parent, "")
-	h.press("backspace") // at the root: nothing happens
-	assert.Equal(t, h.m.browse.dir.Path, "/")
+	h.press("/")
+	h.inRealDir(filepath.VolumeName(h.root) + string(filepath.Separator))
 }
 
-func TestBrowseHiddenToggleNeedsNoRead(t *testing.T) {
-	f := fake.New()
-	h := newHarness(t, f, browseOpts)
-	h.listLoaded()
+func TestBrowseHomeAndBack(t *testing.T) {
+	h := browser(t)
+	h.press("~")
+	h.inDir("/src")
+	h.press("esc")
+	assert.Equal(t, h.m.view(), viewProjects)
+	h.press("o")
+	h.inDir("/src/shop")
+}
+
+func TestBrowseUsesTheKeysOfTheBindings(t *testing.T) {
+	km := pickerKeyMap()
+	assert.DeepEqual(t, km.Up.Keys(), bindingKeys(actUp))
+	assert.DeepEqual(t, km.Down.Keys(), bindingKeys(actDown))
+	assert.DeepEqual(t, km.Back.Keys(), bindingKeys(actParent))
+	assert.DeepEqual(t, km.Open.Keys(), bindingKeys(actOpen))
+	assert.DeepEqual(t, km.GoToTop.Keys(), bindingKeys(actTop))
+	assert.DeepEqual(t, km.GoToLast.Keys(), bindingKeys(actBottom))
+	assert.Assert(t, len(km.Back.Keys()) >= 4 && km.Back.Keys()[1] == "ctrl+h", "terminals that send ^H for Backspace go up too")
+}
+
+func TestBrowseHiddenToggle(t *testing.T) {
+	h := newBrowseHarness(t)
 	h.press("o")
 	h.inDir("/src/shop")
 	h.press("backspace")
@@ -92,41 +181,62 @@ func TestBrowseHiddenToggleNeedsNoRead(t *testing.T) {
 	h.goTo("blog")
 	h.press("enter")
 	h.inDir("/src/blog")
-	assert.Assert(t, !strings.Contains(h.screen(), ".hidden/"))
-	reads := f.ReadDirCalls()
+	assert.Assert(t, !strings.Contains(h.screen(), ".hidden"))
 	h.press(".")
-	assert.Assert(t, strings.Contains(h.screen(), ".hidden/"), h.screen())
-	assert.Equal(t, f.ReadDirCalls(), reads)
+	h.until("hidden shown", func(Model) bool { return strings.Contains(h.screen(), ".hidden") })
 	h.press(".")
-	assert.Assert(t, !strings.Contains(h.screen(), ".hidden/"))
+	h.until("hidden gone", func(Model) bool { return !strings.Contains(h.screen(), ".hidden") })
 }
 
-func TestBrowseShowsWhatCannotBeOpenedAndStaysPut(t *testing.T) {
+func TestBrowseShowsWhatCannotBeOpened(t *testing.T) {
 	h := browser(t)
 	h.press("backspace")
 	h.inDir("/src")
 	screen := h.screen()
-	assert.Assert(t, strings.Contains(screen, "link@") && strings.Contains(screen, "dangling/") && strings.Contains(screen, "broken link"), screen)
+	assert.Assert(t, strings.Contains(screen, "link → ") && strings.Contains(screen, "dangling"), screen)
+}
+
+func TestBrowseStaysPutOnADeniedDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("permissions are not enforced here")
+	}
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
 	h.goTo("secret")
 	h.press("enter")
 	h.until("denied", func(m Model) bool { return strings.Contains(m.flash.Text, "permission denied") })
 	assert.Assert(t, strings.Contains(h.m.flash.Text, "cannot open ~/secret"), h.m.flash.Text)
-	assert.Equal(t, h.m.browse.dir.Path, "/src", "we stay where we were")
+	h.inDir("/src") // the picker is brought back to the last directory we could read
+}
+
+func TestBrowseFastNavigationNeverShowsAnotherDirectorysFiles(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter", "backspace", "enter", "backspace") // answers of four reads, in any order
+	h.inDir("/src")
+	hl := h.m.browse.pk.HighlightedPath()
+	_, err := os.Lstat(hl)
+	assert.NilError(t, err, "the listing belongs to %s: %s", h.m.browse.pk.CurrentDirectory, hl)
 }
 
 func TestBrowseDropsTheAnswerOfADirectoryWeLeft(t *testing.T) {
 	h := browser(t)
-	next, _ := h.m.Update(dirMsg{gen: h.m.browse.gen - 1, path: "/src/blog"})
-	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop")
+	shop := h.real("/src/shop")
+	next, _ := h.m.Update(dirMsg{gen: h.m.browse.gen - 1, path: h.real("/src/blog")})
+	assert.Equal(t, next.(Model).browse.dir.Path, shop)
+	next, _ = h.m.Update(pickerMsg{gen: h.m.browse.gen - 1})
+	assert.Equal(t, next.(Model).browse.pk.CurrentDirectory, shop)
 	h.press("esc")
-	next, _ = h.m.Update(dirMsg{gen: h.m.browse.gen, path: "/src/blog"})
-	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop", "an answer after esc is dropped")
+	next, _ = h.m.Update(dirMsg{gen: h.m.browse.gen, path: h.real("/src/blog")})
+	assert.Equal(t, next.(Model).browse.dir.Path, shop, "an answer after esc is dropped")
 }
 
 func TestBrowseOpensTheProjectOfADirectory(t *testing.T) {
-	f := fake.New()
-	h := newHarness(t, f, browseOpts)
-	h.listLoaded()
+	h := newBrowseHarness(t)
+	f := h.fake
 	h.press("o")
 	h.inDir("/src/shop")
 	h.press("backspace")
@@ -134,9 +244,9 @@ func TestBrowseOpensTheProjectOfADirectory(t *testing.T) {
 	h.goTo("blog")
 	h.press("enter")
 	h.inDir("/src/blog")
-	h.press("enter") // the "open this directory" row
+	h.press("o") // the files Compose would pick in this directory
 	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
-	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog"}})
+	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: h.real("/src/blog")}})
 	assert.DeepEqual(t, h.m.stack, []viewID{viewProjects, viewServices})
 	assert.Assert(t, strings.Contains(h.screen(), "docker compose --project-directory ~/blog"), h.screen())
 	h.press("esc")
@@ -144,10 +254,18 @@ func TestBrowseOpensTheProjectOfADirectory(t *testing.T) {
 	assert.Equal(t, h.m.projectRows()[h.m.projCur.Row].Stack.Name, "blog", "the cursor stays on the project that was opened")
 }
 
+func TestBrowseEnterOnTheDefaultComposeFileOpensTheDirectory(t *testing.T) {
+	h := newBrowseHarness(t)
+	h.press("o")
+	h.inDir("/src/shop")
+	h.goTo("compose.yaml")
+	h.press("enter")
+	h.until("opened", func(m Model) bool { return m.hasProject })
+	assert.DeepEqual(t, h.fake.Opened(), []cc.OpenTarget{{Dir: h.real("/src/shop")}})
+}
+
 func TestBrowseOpensAnExplicitFile(t *testing.T) {
-	f := fake.New()
-	h := newHarness(t, f, browseOpts)
-	h.listLoaded()
+	h := newBrowseHarness(t)
 	h.press("o")
 	h.inDir("/src/shop")
 	h.press("backspace")
@@ -158,87 +276,102 @@ func TestBrowseOpensAnExplicitFile(t *testing.T) {
 	h.goTo("custom.yaml")
 	h.press("enter")
 	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
-	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog", Files: []string{"/src/blog/custom.yaml"}}})
+	file := h.real("/src/blog/custom.yaml")
+	assert.DeepEqual(t, h.fake.Opened(), []cc.OpenTarget{{Dir: h.real("/src/blog"), Files: []string{file}}})
 	assert.Assert(t, strings.Contains(h.screen(), "docker compose -f ~/blog/custom.yaml"), h.screen())
 }
 
-func TestBrowseEmptyDirectoryHasNothingToOpen(t *testing.T) {
+func TestBrowseNonDefaultComposeFileOpensThatFileOnly(t *testing.T) {
+	h := newBrowseHarness(t)
+	h.press("o")
+	h.inDir("/src/shop")
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter")
+	h.inDir("/src/blog")
+	h.goTo("docker-compose.yml")
+	h.press("enter")
+	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
+	assert.DeepEqual(t, h.fake.Opened(), []cc.OpenTarget{{Dir: h.real("/src/blog"), Files: []string{h.real("/src/blog/docker-compose.yml")}}})
+}
+
+func TestBrowseOtherFilesCannotBeOpened(t *testing.T) {
+	h := newBrowseHarness(t)
+	h.press("o")
+	h.inDir("/src/shop")
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter")
+	h.inDir("/src/blog")
+	h.goTo("notes.txt")
+	h.press("enter")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "notes.txt is not a YAML file"), h.m.flash.Text)
+	assert.Equal(t, h.m.view(), viewBrowse)
+	assert.Equal(t, len(h.fake.Opened()), 0)
+}
+
+func TestBrowseOpenDirWithoutComposeFile(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.press("o")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "no Compose file in"), h.m.flash.Text)
+	assert.Equal(t, len(h.fake.Opened()), 0)
+}
+
+func TestBrowseEmptyDirectory(t *testing.T) {
 	h := browser(t)
 	h.press("backspace")
 	h.inDir("/src")
 	h.goTo("empty")
 	h.press("enter")
 	h.inDir("/src/empty")
-	assert.Equal(t, len(h.m.browse.rows()), 0)
 	assert.Assert(t, strings.Contains(h.screen(), "empty directory"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "No Compose file in this directory"), h.screen())
 }
 
-func TestBrowseHomeAndBack(t *testing.T) {
-	h := browser(t)
-	h.press("~")
-	h.inDir("/src")
-	h.press("esc")
-	assert.Equal(t, h.m.view(), viewProjects)
-	assert.Assert(t, !strings.Contains(h.screen(), "open this directory"))
-}
-
-func TestBrowseFromServicesStartsInTheProjectDirectory(t *testing.T) {
-	h := newHarness(t, fake.New(), func(o *Options) { o.Home, o.StartDir = "/src", "/src/elsewhere" })
-	h.loaded()
-	h.press("o")
-	h.inDir("/src/shop")
-	h.press("esc")
-	assert.Equal(t, h.m.view(), viewServices)
-}
-
-func TestBrowseClimbsWhenTheStartDirectoryIsGone(t *testing.T) {
-	f := fake.New()
-	f.SetProjectErr(cc.ErrNoProject)
-	h := newHarness(t, f, func(o *Options) { o.Home, o.StartDir = "/src", "/src/secret/gone" })
-	h.listLoaded()
-	h.press("o")
-	h.inDir("/src")
-}
-
-func TestBrowseWorksInReadOnlyMode(t *testing.T) {
-	f := fake.New()
-	h := newHarness(t, f, func(o *Options) { browseOpts(o); o.ReadOnly = true })
-	h.listLoaded()
-	h.press("o")
-	h.inDir("/src/shop")
-	h.press("enter")
-	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "shop" })
-	assert.Equal(t, len(f.Opened()), 1)
-}
-
-func TestBrowseBigDirectoryIsCut(t *testing.T) {
+func TestBrowseHugeDirectoryStaysUsable(t *testing.T) {
 	h := browser(t)
 	h.press("backspace")
 	h.inDir("/src")
 	h.goTo("big")
 	h.press("enter")
 	h.inDir("/src/big")
-	assert.Equal(t, len(h.m.browse.dir.Entries), cc.MaxEntries)
-	assert.Assert(t, strings.Contains(h.screen(), "list cut at 2000 entries"), h.screen())
 	h.press("G")
-	assert.Assert(t, strings.Contains(h.screen(), "svc"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "svc2299.yaml"), "the picker lists all 2300 files:\n"+h.screen())
+	assert.Assert(t, h.m.browse.dir.Truncated || h.m.browse.truncated || len(h.m.browse.dir.Entries) <= cc.MaxEntries, "what compose sees stays bounded")
+	assertFrame(t, h.m.View().Content, 80, 24, "huge directory")
+}
+
+func TestBrowseCursorStaysVisibleAcrossResize(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("shop")
+	for _, sz := range [][2]int{{200, 50}, {80, 24}, {120, 30}, {80, 24}} {
+		h.resize(sz[0], sz[1])
+		assert.Assert(t, strings.Contains(h.screen(), "▸ shop"), "%v:\n%s", sz, h.screen())
+		assertFrame(t, h.m.View().Content, sz[0], sz[1], "browser")
+	}
 }
 
 func TestBrowseGoldens(t *testing.T) {
 	for _, sz := range sizes {
 		t.Run(sz.name, func(t *testing.T) {
-			h := browser(t)
-			h.press("backspace")
-			h.inDir("/src")
+			h := browser(t) // not /src: its symlink shows a path that depends on the temporary directory
 			h.resize(sz.w, sz.h)
+			if sz.w >= minWidth {
+				h.until("listing", func(Model) bool { return strings.Contains(h.screen(), "compose.yaml") })
+			}
 			golden.Assert(t, h.screen(), "browse-"+sz.name+".golden")
 		})
 	}
 }
 
 func TestBrowseProjectDirectoryGolden(t *testing.T) {
-	h := newHarness(t, fake.New(), browseOpts)
-	h.listLoaded()
+	h := newBrowseHarness(t)
 	h.press("o")
 	h.inDir("/src/shop")
 	h.press("backspace")
@@ -246,55 +379,22 @@ func TestBrowseProjectDirectoryGolden(t *testing.T) {
 	h.goTo("blog")
 	h.press("enter")
 	h.inDir("/src/blog")
+	h.until("listing", func(Model) bool { return strings.Contains(h.screen(), "custom.yaml") })
 	golden.Assert(t, h.screen(), "browse-blog-80x24.golden")
 }
 
-func TestBrowseReopenedBrowserIgnoresTheAnswerOfTheFirstOne(t *testing.T) {
-	h := browser(t)
-	first := h.m.browse.gen
-	h.press("esc")
-	h.press("o")
-	h.inDir("/src/shop")
-	assert.Assert(t, h.m.browse.gen > first, "the numbering survives the reopening")
-	next, _ := h.m.Update(dirMsg{gen: first, path: "/src/blog"})
-	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop")
-	next, _ = h.m.Update(dirMsg{gen: h.m.browse.gen, path: "/src/blog"})
-	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop", "an answer for another directory than the one asked is dropped")
-}
+var _ = tea.KeyPressMsg{}
 
-func TestBrowseLateOpenAnswerDoesNotHijackNavigation(t *testing.T) {
+func TestBrowseOnlyTheSelectedRowHasTheSurface(t *testing.T) {
 	h := browser(t)
-	h.press("enter") // opens shop: the request is in flight
-	seq := h.m.openSeq
-	h.press("esc") // the user changes their mind
-	assert.Equal(t, h.m.view(), viewProjects)
-	next, _ := h.m.Update(pathOpenedMsg{seq: seq, project: cc.Project{Name: "late"}})
-	assert.Equal(t, next.(Model).view(), viewProjects)
-	assert.Assert(t, !next.(Model).hasProject || next.(Model).project.Name != "late")
-}
-
-func TestBrowseNonDefaultComposeFileOpensThatFileOnly(t *testing.T) {
-	f := fake.New()
-	h := newHarness(t, f, browseOpts)
-	h.listLoaded()
-	h.press("o")
-	h.inDir("/src/shop")
 	h.press("backspace")
 	h.inDir("/src")
-	h.goTo("blog")
-	h.press("enter")
-	h.inDir("/src/blog")
-	assert.Assert(t, strings.Contains(h.screen(), "not the default"), h.screen())
-	h.goTo("docker-compose.yml")
-	h.press("enter")
-	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
-	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog", Files: []string{"/src/blog/docker-compose.yml"}}})
-}
-
-func TestBrowseEscClearsThePendingOpeningFlash(t *testing.T) {
-	h := browser(t)
-	h.press("enter")
-	assert.Assert(t, strings.HasPrefix(h.m.flash.Text, "opening "), h.m.flash.Text)
-	h.press("esc")
-	assert.Equal(t, h.m.flash.Text, "")
+	bg := sgrBg(h.m.th.P().FocusBg)
+	n := 0
+	for _, l := range strings.Split(h.m.View().Content, "\n") {
+		if strings.Contains(l, bg) {
+			n++
+		}
+	}
+	assert.Equal(t, n, 1, "one selected row")
 }

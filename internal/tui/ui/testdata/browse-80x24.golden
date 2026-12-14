@@ -1,15 +1,15 @@
   ◆ compose  projects › open              context desktop-linux │ engine 29.0 ● 
-╭─ open · ~ ───────────────────────────────────────────────────────────────────╮
-│   NAME                                                                       │
-│   big/                                                                       │
-│   blog/                                                                      │
-│   dangling/  broken link                                                     │
-│   empty/                                                                     │
-│   infra/                                                                     │
-│   legacy/                                                                    │
-│   link@      link                                                            │
-│   secret/                                                                    │
-│ ▸ shop/                                                                      │
+╭─ open · ~/shop ──────────────────────────────────────────────────────────────╮
+│  o  open this directory  compose.yaml · .env                                 │
+│ ▸ src                                                                        │
+│   compose.yaml                                                               │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -19,6 +19,6 @@
 │                                                                              │
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
-                                                                      9 entries 
-  ⏎  open   ⌫  up   ~  home   .  hidden  │   j/k  move   G  end  │   esc  back  
-  ?  help   q  quit                                                             
+                                                                      2 entries 
+  ⏎  open   ⌫  up   o  open dir   ~  home   /  root   .  hidden  │   j/k  move  
+  G  end  │   esc  back   ?  help   q  quit                                     

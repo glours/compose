@@ -151,6 +151,7 @@ type Model struct {
 	quitArmed     bool
 	openSeq       uint64
 	help          bool
+	key           tea.KeyPressMsg // the key being handled: the browser gives it to the file picker
 	helpOff       int
 	psPending     bool
 	retrying      bool
@@ -219,7 +220,10 @@ func (m Model) normalized() Model {
 	h := m.tableHeight()
 	m.projCur = m.projCur.clamp(len(m.projectRows()), h)
 	m.svcCur = m.svcCur.clamp(len(m.serviceRows()), h)
-	m.browse.cur = m.browse.cur.clamp(len(m.browse.rows()), h)
+	if m.view() == viewBrowse && m.browse.pk.KeyMap.Open.Keys() != nil {
+		m.browse.pk.SetHeight(m.layout().tableRows(viewBrowse))
+		m.browse.pk, _ = m.browse.pk.Update(tea.WindowSizeMsg{}) // the picker recomputes its window
+	}
 	if m.logs.ring != nil {
 		m.logs.fromEnd = max(0, min(m.logs.fromEnd, max(0, m.logs.ring.Len()-1)))
 	}

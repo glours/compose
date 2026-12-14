@@ -19,6 +19,7 @@ package ui
 import (
 	"bytes"
 	"io"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -40,9 +41,12 @@ type program struct {
 	out bytes.Buffer
 }
 
-func startProgram(t *testing.T, f *fake.Client) *program {
+func startProgram(t *testing.T, f *fake.Client, mutate ...func(*Options)) *program {
 	t.Helper()
 	opts := testOptions(t.Context(), f)
+	for _, m := range mutate {
+		m(&opts)
+	}
 	tm := teatest.NewTestModel(t, New(opts),
 		teatest.WithInitialTermSize(80, 24),
 		teatest.WithProgramOptions(tea.WithColorProfile(colorprofile.Ascii)))
@@ -122,8 +126,8 @@ func TestProgramLeavesNoGoroutines(t *testing.T) {
 }
 
 func TestProgramBrowseAndOpen(t *testing.T) {
-	f := fake.New()
-	p := startProgram(t, f)
+	root, f, opts := browseEnv(t)
+	p := startProgram(t, f, opts)
 	p.waitFor("(cwd)")
 	p.key("o")
 	p.waitFor("open this directory")
@@ -132,7 +136,7 @@ func TestProgramBrowseAndOpen(t *testing.T) {
 	p.waitFor("79×24 — docker compose tui needs 80×24")
 	p.tm.Send(tea.WindowSizeMsg{Width: 80, Height: 24})
 	p.key("backspace")
-	p.waitFor("broken link")
+	p.waitFor("dangling")
 	p.key("?")
 	p.waitFor("keys · open a project")
 	p.key("esc")
@@ -140,9 +144,9 @@ func TestProgramBrowseAndOpen(t *testing.T) {
 		p.key(k)
 	}
 	p.waitFor("override")
-	p.key("enter")
+	p.key("o")
 	p.waitFor("web")
 	p.key("q")
 	p.tm.WaitFinished(t, teatest.WithFinalTimeout(5*time.Second))
-	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog"}})
+	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: filepath.Join(root, "src", "blog")}})
 }

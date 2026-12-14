@@ -49,6 +49,7 @@ type Client struct {
 
 	tree         map[string]Node
 	readDirCalls int
+	realFS       bool
 	opened       []cc.OpenTarget
 }
 

@@ -2,19 +2,19 @@
 ╭─ projects ───────────────────────────────────────────────────────────────────╮
 │  ╭─ keys · projects ──────────────────────────────────── ? or esc closes ─╮  │
 │ ▸│ Actions                                                                │  │
-│  │  ⏎          Open the project, directory or Compose file                │  │
-│  │  o          Browse the file system for a Compose file or project       │  │
+│  │  ⏎   l   right   Open the project, directory or Compose file           │  │
+│  │  o               Browse the file system for a Compose file or project  │  │
 │  │                                                                        │  │
 │  │ Move                                                                   │  │
-│  │  j   ↓      Move down (logs: towards newer lines)                      │  │
-│  │  G   end    Jump to the last row (logs: and follow)                    │  │
-│  │  k   ↑      Move up (logs: towards older lines)                        │  │
-│  │  g   home   Jump to the first row                                      │  │
-│  │  PgDn       Page down (PgUp: page up)                                  │  │
+│  │  j   ↓           Move down (logs: towards newer lines)                 │  │
+│  │  G   end         Jump to the last row (logs: and follow)               │  │
+│  │  k   ↑           Move up (logs: towards older lines)                   │  │
+│  │  g   home        Jump to the first row                                 │  │
+│  │  PgDn            Page down (PgUp: page up)                             │  │
 │  │                                                                        │  │
 │  │ Anywhere                                                               │  │
-│ ─│  ?          Show or hide this help                                     │─ │
-│ s│  q          Quit (ctrl+c quits at once)                                │  │
+│ ─│  ?               Show or hide this help                                │─ │
+│ s│  q               Quit (ctrl+c quits at once)                           │  │
 │ D│                                                                        │  │
 │ F│ Status                                                                 │  │
 │ S│ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │

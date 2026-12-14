@@ -45,6 +45,8 @@ const (
 	actParent
 	actHome
 	actHidden
+	actRoot
+	actOpenDir
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -80,10 +82,21 @@ var (
 )
 
 var bindings = []binding{
-	{ID: actOpen, Keys: []string{"enter"}, Cap: "enter", Label: "open", Help: "Open the project, directory or Compose file", Views: []viewID{viewProjects, viewBrowse}, Group: groupAct, Prio: 1},
+	{
+		ID: actOpen, Keys: []string{"enter", "l", "right"}, Cap: "enter", Label: "open",
+		Help: "Open the project, directory or Compose file", Views: []viewID{viewProjects, viewBrowse}, Group: groupAct, Prio: 1,
+	},
 	{ID: actBrowse, Keys: []string{"o"}, Cap: "o", Label: "browse", Help: "Browse the file system for a Compose file or project", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 1},
-	{ID: actParent, Keys: []string{"backspace", "h", "left"}, Cap: "backspace", Label: "up", Help: "Go to the parent directory", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 1},
+	{
+		ID: actParent, Keys: []string{"backspace", "ctrl+h", "h", "left"}, Cap: "backspace", Label: "up",
+		Help: "Go to the parent directory (up to the root of the disk)", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 1,
+	},
 	{ID: actHome, Keys: []string{"~"}, Cap: "~", Label: "home", Help: "Go to your home directory", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
+	{
+		ID: actOpenDir, Keys: []string{"o"}, Cap: "o", Label: "open dir", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 1,
+		Help: "Open the Compose project of this directory (the files Compose would pick there)",
+	},
+	{ID: actRoot, Keys: []string{"/"}, Cap: "/", Label: "root", Help: "Go to the root of the file system (the drive root on Windows)", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
 	{ID: actHidden, Keys: []string{"."}, Cap: ".", Label: "hidden", Help: "Show or hide hidden entries", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
 	{ID: actRestart, Keys: []string{"r"}, Cap: "r", Label: "restart", Help: "Restart the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1, Mutating: true},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
@@ -155,6 +168,7 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	if b.Mutating && m.opts.ReadOnly {
 		return m.setFlash(flashWarn, "read-only mode: "+b.Label+" is disabled", ""), nil
 	}
+	m.key = k
 	next, cmd, _ := m.dispatch(b.ID)
 	return next, cmd
 }

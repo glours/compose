@@ -82,8 +82,7 @@ func scenarios() []scenario {
 			return h
 		}},
 		{"browse", func(t *testing.T) *harness {
-			h := newHarness(t, fake.New(), browseOpts)
-			h.listLoaded()
+			h := newBrowseHarness(t)
 			h.press("o")
 			h.inDir("/src/shop")
 			return h
