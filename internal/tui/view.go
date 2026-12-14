@@ -18,6 +18,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/key"
@@ -236,6 +237,9 @@ func (m *Model) headerView() string {
 	if m.project.LabelOnly {
 		left += "  " + m.th.Warn.Render("label-only")
 	}
+	if m.opts.ReadOnly {
+		left += "  " + m.th.Warn.Render("READ-ONLY")
+	}
 	right := m.engineBadge()
 	if !m.now.IsZero() {
 		right += "  " + m.now.Format("15:04")
@@ -252,6 +256,8 @@ func (m *Model) engineBadge() string {
 	switch {
 	case m.phase == phaseEngineDown:
 		return m.th.Error.Render(m.th.Glyph(client.Failed) + " engine unreachable")
+	case m.engineLost:
+		return m.th.Error.Render(m.th.Glyph(client.Failed) + " engine lost")
 	case m.stale:
 		return m.th.Warn.Render(m.th.Glyph(client.Starting) + " stale")
 	case m.phase == phaseLoading || !m.loaded:
@@ -276,7 +282,23 @@ func (m *Model) footerView() string {
 	case m.focus == paneLogs:
 		bindings = []key.Binding{k.Up, k.Follow, k.Top, k.Back, k.Restart, k.Help, k.Quit}
 	}
-	return m.hints(bindings)
+	return m.hints(m.visible(bindings))
+}
+
+// visible drops the bindings of the actions that read-only mode disables.
+func (m *Model) visible(bindings []key.Binding) []key.Binding {
+	if !m.opts.ReadOnly {
+		return bindings
+	}
+	k := m.keys
+	out := make([]key.Binding, 0, len(bindings))
+	for _, b := range bindings {
+		if slices.Equal(b.Keys(), k.UpAll.Keys()) || slices.Equal(b.Keys(), k.Restart.Keys()) || slices.Equal(b.Keys(), k.DownAll.Keys()) || slices.Equal(b.Keys(), k.Watch.Keys()) {
+			continue
+		}
+		out = append(out, b)
+	}
+	return out
 }
 
 // hints renders key bindings as the footer line, keeping as many as fit.
@@ -409,6 +431,9 @@ func (m *Model) serviceLine(i, nameW, inner int, lay layout) string {
 	line = m.trunc(line, inner)
 	if i == m.cursor && m.focus == paneServices {
 		return m.th.Selected.Render(padTo(ansi.Strip(line), inner))
+	}
+	if m.engineLost { // last known state, greyed
+		return m.th.Muted.Render(ansi.Strip(line))
 	}
 	return line
 }

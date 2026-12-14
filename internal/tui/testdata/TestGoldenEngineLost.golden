@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                 ✗ engine lost  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] Health api ──────────────────────────────────┐
+│> ✗ api    unhealthy   ││api-1 │ INFO  http: GET /orders/9912 200 14ms        │
+│  ✔ cache  healthy     ││api-1 │ ERROR pool: timeout acquiring connection (ma…│
+│  ✔ db     healthy     ││                                                     │
+│  ● mail   running     ││                                                     │
+│  ✔ proxy  healthy     ││                                                     │
+│  ✔ queue  healthy     ││                                                     │
+│  ✔ web    healthy     ││                                                     │
+│  ● worker running     ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
+ ✗ engine unreachable, retrying: cannot connect to the Docker daemon at unix:/… 
+ jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

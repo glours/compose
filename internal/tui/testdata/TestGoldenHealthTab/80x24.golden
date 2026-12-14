@@ -4,19 +4,19 @@
 │  ✔ cache  healthy     ││test  curl -fsS http://localhost:8080/health         │
 │  ✔ db     healthy     ││every 10s · timeout 3s · retries 3 · start 20s       │
 │  ● mail   running     ││── last probes ──                                    │
-│  ✔ proxy  healthy     ││14:02:21 exit 22 curl: (22) The requested URL return…│
-│  ✔ queue  healthy     ││14:02:11 exit 22 curl: (22) The requested URL return…│
-│  ✔ web    healthy     ││14:02:01 exit 22 curl: (22) The requested URL return…│
-│  ● worker running     ││14:01:51 exit 0 {"status":"ok"}                      │
+│  ✔ proxy  healthy     ││14:02:21 exit 22 curl: (22) The requested URL        │
+│  ✔ queue  healthy     ││returned error: 503                                  │
+│  ✔ web    healthy     ││14:02:11 exit 22 curl: (22) The requested URL        │
+│  ● worker running     ││returned error: 503                                  │
+│                       ││14:02:01 exit 22 curl: (22) The requested URL        │
+│                       ││returned error: 503                                  │
+│                       ││14:01:51 exit 0 {"status":"ok"}                      │
 │                       ││── context ──                                        │
 │                       ││depends_on  cache ✔ healthy · db ✔ healthy           │
 │                       ││restarts 0 · OOM no · exit 0                         │
 │                       ││── recent errors in api logs ──                      │
-│                       ││ERROR pool: timeout acquiring connection (max=10, wa…│
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
+│                       ││ERROR pool: timeout acquiring connection (max=10,    │
+│                       ││waited=5s)                                           │
 │                       ││                                                     │
 │                       ││                                                     │
 └───────────────────────┘└─────────────────────────────────────────────────────┘

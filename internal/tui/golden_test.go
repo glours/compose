@@ -170,3 +170,9 @@ func TestGoldenNoticeOnTheProjectList(t *testing.T) {
 	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, tickMsg(t0), projectsMsg{list: hub.Projects})
 	goldenFrame(t, m)
 }
+
+func TestGoldenEngineLost(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, pingMsg{err: errTest, at: t0})
+	goldenFrame(t, m)
+}

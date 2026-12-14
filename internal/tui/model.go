@@ -41,6 +41,8 @@ type Options struct {
 	// Hub gives access to the engine's projects and to the file system. With
 	// it, the user can switch project (P) and open a Compose file.
 	Hub client.Hub
+	// ReadOnly hides and disables every action that changes the project.
+	ReadOnly bool
 	// Notice is shown on the projects screen, e.g. why no project was opened.
 	Notice string
 }
@@ -160,6 +162,11 @@ type Model struct {
 	lastLog       time.Time
 	lastEvent     time.Time
 	psPending     bool
+	pingBusy      bool
+	engineLost    bool
+	tickN         int
+	evPump        *pump[client.Event]
+	logPump       *pump[client.LogLine]
 	pingTimer     bool
 
 	ops        map[int]*op

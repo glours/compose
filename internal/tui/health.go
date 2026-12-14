@@ -25,6 +25,7 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/docker/compose/v5/internal/tui/client"
 )
@@ -244,12 +245,15 @@ func (m *Model) healthPanel(w, h int) string {
 	inner := w - 2
 	lines := m.healthLines()
 	rows := h - 2
-	if len(lines) > rows {
-		lines = lines[:rows]
+	wrapped := make([]string, 0, len(lines))
+	for _, l := range lines {
+		// probe output and errors are the point of this tab: wrap, don't cut
+		wrapped = append(wrapped, strings.Split(ansi.Wrap(l, inner, ""), "\n")...)
 	}
-	for i, l := range lines {
-		lines[i] = m.trunc(l, inner)
+	if len(wrapped) > rows {
+		wrapped = wrapped[:rows]
 	}
+	lines = wrapped
 	return m.box(m.tabTitle()+m.selectedTitle(), "", lines, w, h, m.focus == paneLogs)
 }
 

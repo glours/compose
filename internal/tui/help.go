@@ -41,8 +41,11 @@ func (m *Model) helpSections() []helpSection {
 	}
 	secs := []helpSection{
 		{"Services", []key.Binding{k.Up, k.Top, k.Mark, k.Enter, k.Problem}},
-		{"Actions", []key.Binding{k.UpAll, k.Restart, k.Watch, k.DownAll}},
+		{"Actions", m.visible([]key.Binding{k.UpAll, k.Restart, k.Watch, k.DownAll})},
 		{"Main panel", []key.Binding{k.TabNext, k.LogsTab, k.Follow, k.Back}},
+	}
+	if m.opts.ReadOnly {
+		secs = append(secs[:1:1], secs[2:]...)
 	}
 	other := []key.Binding{k.Quit}
 	if m.hub != nil {

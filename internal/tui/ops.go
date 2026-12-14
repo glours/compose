@@ -39,6 +39,9 @@ type action struct {
 
 // startAction records the operation and returns the command that runs it.
 func (m *Model) startAction(a action) tea.Cmd {
+	if m.blocked(a.verb) {
+		return nil
+	}
 	m.opSeq++
 	id := m.opSeq
 	m.ops[id] = &op{id: id, verb: a.verb, services: a.services, busy: a.busy}

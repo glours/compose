@@ -32,8 +32,10 @@ func (m *Model) pingCmd() tea.Cmd {
 	if m.c == nil {
 		return nil
 	}
-	c, ctx := m.c, m.sup.ctx
+	c, parent := m.c, m.sup.ctx
 	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(parent, pingTimeout)
+		defer cancel()
 		err := c.Ping(ctx)
 		return pingMsg{err: err, at: time.Now()}
 	}
@@ -49,6 +51,9 @@ func (m *Model) psCmd() tea.Cmd {
 		return psMsg{cs: cs, err: err, at: time.Now()}
 	}
 }
+
+// pingTimeout bounds a probe: a hanging endpoint is an unreachable engine.
+const pingTimeout = 3 * time.Second
 
 func tickCmd() tea.Cmd {
 	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })

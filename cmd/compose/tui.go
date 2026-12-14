@@ -44,17 +44,20 @@ import (
 // resolves the project like every other command, builds the SDK-backed
 // client and hands over to the TUI.
 func tuiCommand(p *ProjectOptions, dockerCli command.Cli, backendOptions *BackendOptions) *cobra.Command {
-	return &cobra.Command{
+	var readOnly bool
+	cmd := &cobra.Command{
 		Use:   "tui",
 		Short: "Interactive terminal UI for the project (experimental)",
 		Args:  cobra.NoArgs,
 		RunE: AdaptCmd(func(ctx context.Context, cmd *cobra.Command, _ []string) error {
-			return runTUI(ctx, cmd, dockerCli, backendOptions, p)
+			return runTUI(ctx, cmd, dockerCli, backendOptions, p, readOnly)
 		}),
 	}
+	cmd.Flags().BoolVar(&readOnly, "read-only", false, "Hide and disable every action that changes the project")
+	return cmd
 }
 
-func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, backendOptions *BackendOptions, p *ProjectOptions) error {
+func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, backendOptions *BackendOptions, p *ProjectOptions, readOnly bool) error {
 	if err := tui.CheckTTY(dockerCli.In().IsTerminal(), dockerCli.Out().IsTerminal()); err != nil {
 		return err
 	}
@@ -110,12 +113,13 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 	return tui.Run(ctx, c, tui.Options{
 		// Bubble Tea needs the real terminal files (raw mode, size), which the
 		// CLI's stream wrappers don't expose.
-		In:      os.Stdin,
-		Out:     os.Stdout,
-		NoColor: ansi == "never" || os.Getenv("NO_COLOR") != "",
-		ASCII:   !utf8Locale(),
-		Hub:     hub,
-		Notice:  notice,
+		In:       os.Stdin,
+		Out:      os.Stdout,
+		NoColor:  ansi == "never" || os.Getenv("NO_COLOR") != "",
+		ASCII:    !utf8Locale(),
+		Hub:      hub,
+		Notice:   notice,
+		ReadOnly: readOnly,
 	})
 }
 

@@ -40,6 +40,9 @@ func (m *Model) toggleWatch() tea.Cmd {
 		m.pushActivity(activity{At: m.now, Verb: "watch", Status: client.OpError, Text: "needs a compose file (label-only mode)"})
 		return nil
 	}
+	if m.blocked("watch") {
+		return nil
+	}
 	m.watching = true
 	m.watchGen++
 	m.pushActivity(activity{At: m.now, Verb: "watch", Status: client.OpWorking, Text: "starting", Cmd: "docker compose watch"})

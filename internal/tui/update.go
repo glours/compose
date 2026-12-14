@@ -50,7 +50,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.onKey(msg)
 	case tickMsg:
 		m.now = time.Time(msg)
-		cmd = tickCmd()
+		cmd = m.onTick()
 	case pingMsg:
 		cmd = m.onPing(msg)
 	case retryPingMsg:
@@ -81,8 +81,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) onPing(msg pingMsg) tea.Cmd {
 	m.now = msg.at
-	if m.phase == phaseDashboard { // a late answer of an old probe
-		return nil
+	if m.phase == phaseDashboard { // the periodic probe of a running session
+		return m.onProbe(msg)
 	}
 	if msg.err != nil {
 		m.phase, m.engineErr = phaseEngineDown, msg.err
@@ -97,6 +97,67 @@ func (m *Model) onPing(msg pingMsg) tea.Cmd {
 	m.evGen++
 	m.logGen++
 	return tea.Batch(m.psCmd(), m.startEvents(m.evGen, time.Time{}), m.startLogs(m.logGen, "200", time.Time{}))
+}
+
+// probeEvery is the number of ticks (seconds) between two engine probes.
+const probeEvery = 5
+
+func (m *Model) onTick() tea.Cmd {
+	m.tickN++
+	if m.c == nil || m.phase != phaseDashboard || m.pingBusy || m.tickN%probeEvery != 0 {
+		return tickCmd()
+	}
+	m.pingBusy = true
+	return tea.Batch(tickCmd(), m.pingCmd())
+}
+
+// onProbe handles the answer of a periodic probe: the engine going away
+// freezes the screen in a stale state and disables the actions; its return
+// re-subscribes the streams from where they stopped (gaps G10, G13).
+func (m *Model) onProbe(msg pingMsg) tea.Cmd {
+	m.pingBusy = false
+	switch {
+	case msg.err != nil && !m.engineLost:
+		m.engineLost, m.stale, m.lastLog = true, true, msg.at
+		m.pushActivity(activity{At: msg.at, Verb: "engine", Status: client.OpError, Text: "unreachable, retrying: " + msg.err.Error()})
+	case msg.err == nil && m.engineLost:
+		m.engineLost, m.stale = false, false
+		m.pushActivity(activity{At: msg.at, Verb: "engine", Status: client.OpDone, Text: "reachable again, streams re-subscribed"})
+		return m.resubscribe()
+	}
+	return nil
+}
+
+// resubscribe replaces both streams, from the last event and the moment the
+// logs stopped, and reconciles the table with Ps.
+func (m *Model) resubscribe() tea.Cmd {
+	if m.evPump != nil {
+		m.evPump.stop()
+	}
+	if m.logPump != nil {
+		m.logPump.stop()
+	}
+	m.evPump, m.logPump = nil, nil
+	m.evGen++
+	m.logGen++
+	since := m.lastEvent
+	if !since.IsZero() {
+		since = since.Add(time.Nanosecond)
+	}
+	return tea.Batch(m.psCmd(), m.startEvents(m.evGen, since), m.startLogs(m.logGen, "all", m.lastLog))
+}
+
+// blocked reports whether actions are disabled, and says why.
+func (m *Model) blocked(verb string) bool {
+	if m.opts.ReadOnly {
+		m.pushActivity(activity{At: m.now, Verb: verb, Status: client.OpWarning, Text: "disabled: read-only mode"})
+		return true
+	}
+	if !m.engineLost {
+		return false
+	}
+	m.pushActivity(activity{At: m.now, Verb: verb, Status: client.OpWarning, Text: "disabled while the engine is unreachable"})
+	return true
 }
 
 func backoffFor(tries int) time.Duration {
@@ -137,12 +198,14 @@ func (m *Model) onStream(msg tea.Msg) tea.Cmd {
 			msg.p.stop()
 			return nil
 		}
+		m.evPump = msg.p
 		return m.nextEvents(msg.gen, msg.p)
 	case logsStartedMsg:
 		if msg.gen != m.logGen {
 			msg.p.stop()
 			return nil
 		}
+		m.logPump = msg.p
 		return m.nextLogs(msg.gen, msg.p)
 	case eventsMsg:
 		if msg.gen != m.evGen {

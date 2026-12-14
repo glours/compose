@@ -127,27 +127,35 @@ func TestJourneys(t *testing.T) {
 				t.Skip(j.pending)
 			}
 			for _, size := range [][2]int{{80, 24}, {200, 50}} {
-				m, f := shopModel(t, size[0], size[1])
-				if j.setup != nil {
-					j.setup(m, f)
-				}
-				var cmd tea.Cmd
-				for _, k := range j.keys {
-					cmd = press(m, k)
-				}
-				switch {
-				case m.running("up") || m.running("down"):
-					cmd = step(m, cmd) // the operation starts
-					step(m, cmd)       // its first progress
-				case cmd != nil:
-					for range max(j.steps, 1) { // e.g. the engine inspect behind the Health tab
-						cmd = step(m, cmd)
-					}
-				}
+				m := runJourney(t, j, size[0], size[1])
 				assert.Assert(t, j.done(m), "%dx%d:\n%s", size[0], size[1], frame(m))
 			}
 		})
 	}
+}
+
+// runJourney plays a journey's keys on the fixture and lets the commands they
+// start deliver their first messages.
+func runJourney(t *testing.T, j journey, w, h int) *Model {
+	t.Helper()
+	m, f := shopModel(t, w, h)
+	if j.setup != nil {
+		j.setup(m, f)
+	}
+	var cmd tea.Cmd
+	for _, k := range j.keys {
+		cmd = press(m, k)
+	}
+	switch {
+	case m.running("up") || m.running("down"):
+		cmd = step(m, cmd) // the operation starts
+		step(m, cmd)       // its first progress
+	case cmd != nil:
+		for range max(j.steps, 1) { // e.g. the engine inspect behind the Health tab
+			cmd = step(m, cmd)
+		}
+	}
+	return m
 }
 
 // probe exposes the last frame of a program run by teatest: teatest's output

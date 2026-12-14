@@ -476,3 +476,75 @@ func TestWatchInLabelOnlyMode(t *testing.T) {
 	assert.Assert(t, press(m, "W") == nil)
 	assert.Assert(t, !m.watching)
 }
+
+func TestEngineLostMidSession(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	// the periodic probe: every fifth tick
+	var probe tea.Cmd
+	for range probeEvery {
+		_, probe = m.Update(tickMsg(t0))
+	}
+	assert.Assert(t, probe != nil)
+	assert.Assert(t, m.pingBusy)
+	_, again := m.Update(tickMsg(t0))
+	assert.Assert(t, again != nil)
+	assert.Assert(t, m.pingBusy, "one probe at a time")
+
+	send(m, pingMsg{err: errTest, at: t0})
+	assert.Assert(t, m.engineLost && m.stale)
+	assert.Equal(t, m.phase, phaseDashboard, "the last known state stays on screen")
+	f := frame(m)
+	assert.Assert(t, strings.Contains(f, "engine unreachable"), f)
+	assert.Assert(t, strings.Contains(f, "api"), "the rows are still there")
+
+	// the actions are disabled, with the reason
+	for _, k := range []string{"U", "r", "D", "W"} {
+		assert.Assert(t, press(m, k) == nil, k)
+	}
+	assert.Assert(t, m.dialog == nil && !m.watching && !m.running("restart"))
+	last, _ := m.lastActivity()
+	assert.Assert(t, strings.Contains(last.Text, "disabled while the engine is unreachable"))
+
+	// it comes back: streams are re-subscribed from where they stopped
+	m.lastEvent = t0
+	oldGen := m.evGen
+	m.pingBusy = true
+	_, cmd := m.Update(pingMsg{at: t0.Add(time.Second)})
+	assert.Assert(t, cmd != nil)
+	assert.Assert(t, !m.engineLost && !m.stale)
+	assert.Assert(t, m.evGen > oldGen)
+	assert.Assert(t, strings.Contains(frame(m), "engine"))
+	assert.Assert(t, press(m, "D") == nil && m.dialog != nil, "actions work again")
+}
+
+func TestStreamsKeepWorkingAfterAFailedProbeOnly(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, pingMsg{err: errTest, at: t0}, pingMsg{err: errTest, at: t0})
+	assert.Equal(t, len(m.activity), 1, "the loss is reported once")
+}
+
+func TestReadOnlyHidesAndDisablesActions(t *testing.T) {
+	m, f := shopModelOpts(t, 80, 24, Options{ReadOnly: true})
+	fr := frame(m)
+	assert.Assert(t, strings.Contains(fr, "READ-ONLY"))
+	footer := strings.Split(fr, "\n")[23]
+	for _, hidden := range []string{"U up", "r restart", "D down", "W watch"} {
+		assert.Assert(t, !strings.Contains(footer, hidden), "%q in %q", hidden, footer)
+	}
+	assert.Assert(t, strings.Contains(footer, "jk move") && strings.Contains(footer, "! issue"))
+	for _, k := range []string{"U", "r", "D", "W"} {
+		assert.Assert(t, press(m, k) == nil, k)
+	}
+	assert.Assert(t, m.dialog == nil && !m.watching && !m.running("restart") && !m.running("up"))
+	assert.Equal(t, len(f.Calls()), 0)
+	last, _ := m.lastActivity()
+	assert.Assert(t, strings.Contains(last.Text, "read-only"))
+	press(m, "?")
+	assert.Assert(t, !strings.Contains(frame(m), "Actions"))
+}
+
+func TestHealthProbeOutputIsWrappedNotCut(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	step(m, press(m, "!"))
+	assert.Assert(t, strings.Contains(frame(m), "error: 503"), frame(m))
+}

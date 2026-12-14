@@ -54,6 +54,9 @@ type armMsg struct{ seq int }
 
 // openDown opens the confirmation of `down`.
 func (m *Model) openDown() tea.Cmd {
+	if m.blocked("down") {
+		return nil
+	}
 	m.dialogSeq++
 	m.dialog = &confirmDialog{seq: m.dialogSeq, armed: true}
 	return nil
