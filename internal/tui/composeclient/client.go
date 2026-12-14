@@ -1,0 +1,194 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+// Package composeclient is the only view the TUI has of Compose. It is made of
+// plain domain types and one interface, so that every screen can be tested
+// against the in-memory fake without a daemon.
+package composeclient
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+)
+
+// ErrNoProject is returned by CurrentProject when the working directory holds
+// no Compose project and none was named: the TUI then opens on the projects view.
+var ErrNoProject = errors.New("no compose project found")
+
+// AllProjects, used as a project name, asks for every Compose project of the engine.
+const AllProjects = ""
+
+// Container states, as the engine reports them.
+const (
+	StateCreated    = "created"
+	StateRunning    = "running"
+	StatePaused     = "paused"
+	StateRestarting = "restarting"
+	StateExited     = "exited"
+	StateDead       = "dead"
+	StateRemoving   = "removing"
+)
+
+// Health states, as the engine reports them. Empty means no healthcheck.
+const (
+	HealthNone      = ""
+	HealthStarting  = "starting"
+	HealthHealthy   = "healthy"
+	HealthUnhealthy = "unhealthy"
+)
+
+// ComposeClient is everything the TUI asks of Compose.
+type ComposeClient interface {
+	// Ping reports on the engine; an error means it is unreachable.
+	Ping(ctx context.Context) (EngineInfo, error)
+	// CurrentProject resolves the project of the working directory, like any
+	// other command. It returns ErrNoProject when there is none.
+	CurrentProject(ctx context.Context) (Project, error)
+	// Projects lists the projects known to the engine.
+	Projects(ctx context.Context) ([]Stack, error)
+	// OpenProject loads another project from its recorded configuration files.
+	// When they are gone it returns a label-only project (Project.FileMissing).
+	OpenProject(ctx context.Context, s Stack) (Project, error)
+	// Containers lists the containers (one-offs included) of a project.
+	Containers(ctx context.Context, project string) ([]Container, error)
+	// Events streams container events from since (zero: now). The channels are
+	// closed when ctx is done or the stream ends; a terminal error, if any, is
+	// sent on the second one first.
+	Events(ctx context.Context, project string, since time.Time) (<-chan Event, <-chan error)
+	// Logs streams log lines under the same channel contract as Events.
+	Logs(ctx context.Context, project string, req LogRequest) (<-chan LogLine, <-chan error)
+	// Run performs a mutation. Progress is streamed; the channel is closed after
+	// a final OpEvent with Done set.
+	Run(ctx context.Context, a Action) <-chan OpEvent
+}
+
+// EngineInfo describes the engine the TUI is connected to.
+type EngineInfo struct {
+	Context string
+	Host    string
+	Version string
+	Desktop bool
+}
+
+// Stack is a project known to the engine.
+type Stack struct {
+	Name        string
+	Status      string
+	ConfigFiles []string
+}
+
+// ServiceSpec is a service as the Compose model declares it.
+type ServiceSpec struct {
+	Name           string
+	Replicas       int
+	HasHealthcheck bool
+	HasWatch       bool
+	Ports          []string
+	DependsOn      []string
+}
+
+// Project is the Compose model the TUI works on.
+type Project struct {
+	Name        string
+	ConfigFiles []string
+	WorkingDir  string
+	Services    []ServiceSpec
+	// LabelOnly means there is no model: services come from the containers.
+	LabelOnly bool
+	// FileMissing means the model was recorded on containers but its files are gone.
+	FileMissing bool
+}
+
+// Container is a container of a project.
+type Container struct {
+	ID       string
+	Name     string
+	Project  string
+	Service  string
+	OneOff   bool
+	State    string
+	Health   string
+	ExitCode int
+	Image    string
+	Ports    []string
+	Created  time.Time
+}
+
+// Event is a container event of a project.
+type Event struct {
+	Time        time.Time
+	Service     string
+	ContainerID string
+	Name        string
+	// Action is the raw engine action, e.g. "die" or "health_status: unhealthy".
+	Action   string
+	ExitCode int
+}
+
+// LogRequest selects the logs to stream.
+type LogRequest struct {
+	Services []string
+	// Tail is the number of lines to start from; 0 means the default (200).
+	Tail   int
+	Follow bool
+	Since  time.Duration
+}
+
+// LogLine is one line of a container's logs.
+type LogLine struct {
+	Time      time.Time
+	Container string
+	Service   string
+	Text      string
+}
+
+// Verb is a mutation of a project.
+type Verb string
+
+// The verbs the TUI knows.
+const (
+	VerbRestart Verb = "restart"
+)
+
+// Action is a mutation to perform.
+type Action struct {
+	Verb     Verb
+	Project  string
+	Services []string
+}
+
+// CLI renders the exact command line equivalent to the action.
+func (a Action) CLI() string {
+	parts := []string{"docker compose"}
+	if a.Project != "" {
+		parts = append(parts, "-p", a.Project)
+	}
+	parts = append(parts, string(a.Verb))
+	parts = append(parts, a.Services...)
+	return strings.Join(parts, " ")
+}
+
+// OpEvent reports the progress of an Action.
+type OpEvent struct {
+	Resource string
+	Text     string
+	Failed   bool
+	// Done marks the final event; Err is set when the action failed.
+	Done bool
+	Err  error
+}
