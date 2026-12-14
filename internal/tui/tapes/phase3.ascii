@@ -1,0 +1,738 @@
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ dc -f internal/tui/testdata/shop/compose.yaml tui
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ dc -f internal/tui/testdata/shop/compose.yaml tui
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE HEALTH REPL PORTS      IMAGE                                                            │
+│>· api    …     -      0/1  18080→8080 -                                                                │
+│ · cache  …     -      0/1  -          -                                                                │
+│ · db     …     -      0/1  -          -                                                                │
+│ · mail   …     -      0/1  18025→8025 -                                                                │
+│ · proxy  …     -      0/1  18081→80   -                                                                │
+│ · queue  …     -      0/1  -          -                                                                │
+│ · web    …     -      0/1  13000→3000 -                                                                │
+│ · worker …     -      0/2  -          -                                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│>✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│ ● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│ ✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│>● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│ ✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│>● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+ ↻ restart worker…  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│ ✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│>● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+ ↻ restart worker…  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│ ✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│>● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <s>follow <G>end <esc>back <q>quit
+ compose.yaml
+
+┌─logs(worker) ──────────────────────────────────────────────────────────────────────────────── follow ● ┐
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services> <logs>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <s>follow <G>end <esc>back <q>quit
+ compose.yaml
+
+┌─logs(worker) ──────────────────────────────────────────────────────────────────────────────── follow ● ┐
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services> <logs>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <s>follow <G>end <esc>back <q>quit
+ compose.yaml
+
+┌─logs(worker) ──────────────────────────────────────────────────────────────────────────────── follow ● ┐
+│worker-1  job=466 picked from queue=emails                                                              │
+│worker-1  job=467 picked from queue=emails                                                              │
+│worker-1  job=468 picked from queue=emails                                                              │
+│worker-1  job=469 picked from queue=emails                                                              │
+│worker-1  job=470 picked from queue=emails                                                              │
+│worker-1  job=471 picked from queue=emails                                                              │
+│worker-1  job=472 picked from queue=emails                                                              │
+│worker-1  job=473 picked from queue=emails                                                              │
+│worker-1  job=474 picked from queue=emails                                                              │
+│worker-1  job=475 picked from queue=emails                                                              │
+│worker-1  job=476 picked from queue=emails                                                              │
+│worker-1  job=477 picked from queue=emails                                                              │
+│worker-1  job=478 picked from queue=emails                                                              │
+│worker-1  job=479 picked from queue=emails                                                              │
+│worker-1  job=480 picked from queue=emails                                                              │
+│worker-2  job=481 picked from queue=emails                                                              │
+│worker-1  job=481 picked from queue=emails                                                              │
+│worker-2  job=482 picked from queue=emails                                                              │
+│worker-1  job=482 picked from queue=emails                                                              │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services> <logs>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <s>follow <G>end <esc>back <q>quit
+ compose.yaml
+
+┌─logs(worker) ──────────────────────────────────────────────────────────────────────────────── follow ● ┐
+│worker-1  job=466 picked from queue=emails                                                              │
+│worker-1  job=467 picked from queue=emails                                                              │
+│worker-1  job=468 picked from queue=emails                                                              │
+│worker-1  job=469 picked from queue=emails                                                              │
+│worker-1  job=470 picked from queue=emails                                                              │
+│worker-1  job=471 picked from queue=emails                                                              │
+│worker-1  job=472 picked from queue=emails                                                              │
+│worker-1  job=473 picked from queue=emails                                                              │
+│worker-1  job=474 picked from queue=emails                                                              │
+│worker-1  job=475 picked from queue=emails                                                              │
+│worker-1  job=476 picked from queue=emails                                                              │
+│worker-1  job=477 picked from queue=emails                                                              │
+│worker-1  job=478 picked from queue=emails                                                              │
+│worker-1  job=479 picked from queue=emails                                                              │
+│worker-1  job=480 picked from queue=emails                                                              │
+│worker-2  job=481 picked from queue=emails                                                              │
+│worker-1  job=481 picked from queue=emails                                                              │
+│worker-2  job=482 picked from queue=emails                                                              │
+│worker-1  job=482 picked from queue=emails                                                              │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services> <logs>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+ shop-lite · default · ● engine   <enter>open <r>restart <l>logs <esc>back <q>quit
+ compose.yaml
+
+┌─services(shop-lite)[8] ────────────────────────────────────────────────────────────────────────────────┐
+│ SERVICE  STATE   HEALTH    REPL PORTS      IMAGE                                                       │
+│ ✗ api    running unhealthy 1/1  18080→8080 busybox:1.37                                                │
+│ ✔ cache  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ db     running healthy   1/1  -          busybox:1.37                                                │
+│ ● mail   running -         1/1  18025→8025 busybox:1.37                                                │
+│ ✔ proxy  running healthy   1/1  18081→80   busybox:1.37                                                │
+│ ✔ queue  running healthy   1/1  -          busybox:1.37                                                │
+│ ✔ web    running healthy   1/1  13000→3000 busybox:1.37                                                │
+│>● worker running -         2/2  -          busybox:1.37                                                │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+│                                                                                                        │
+└────────────────────────────────────────────────────────────────────────────────────────────────────────┘
+ <shop-lite> <services>
+ ↻ restart worker… Container shop-lite-worker-1 Restarting  $ docker compose -p shop-lite restart worker
+────────────────────────────────────────────────────────────────────────────────
+$ dc -f internal/tui/testdata/shop/compose.yaml tui
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
+$ dc -f internal/tui/testdata/shop/compose.yaml tui
+$
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+────────────────────────────────────────────────────────────────────────────────
