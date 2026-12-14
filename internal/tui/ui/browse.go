@@ -162,6 +162,10 @@ func (m Model) onPicker(msg pickerMsg) (Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.browse.pk, cmd = m.browse.pk.Update(msg.inner)
 	m.browse.waiting = false
+	if m.browse.pk.HighlightedPath() == "" && len(m.browse.dir.Entries) > 0 && len(m.browse.pk.KeyMap.GoToLast.Keys()) > 0 {
+		// the listing got shorter than the picker's cursor: bring the cursor back onto the last entry
+		m.browse.pk, _ = m.browse.pk.Update(keyMsg(m.browse.pk.KeyMap.GoToLast.Keys()[0]))
+	}
 	return m, m.browse.tag(cmd)
 }
 

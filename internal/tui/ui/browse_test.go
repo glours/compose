@@ -463,3 +463,20 @@ func TestBrowseCursorStaysVisibleWhenTheScreenShrinks(t *testing.T) {
 	h.press("k")
 	assert.Assert(t, strings.Contains(h.screen(), "▸ svc2298.yaml"), h.screen())
 }
+
+func TestBrowseCursorIsClampedWhenTheListingGetsShorter(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter")
+	h.inDir("/src/blog")
+	h.press(".")
+	h.until("hidden shown", func(Model) bool { return strings.Contains(h.screen(), ".hidden") })
+	h.press("G")
+	h.press(".")
+	h.until("hidden gone", func(Model) bool {
+		return !strings.Contains(h.screen(), ".hidden") && h.m.browse.pk.HighlightedPath() != ""
+	})
+	assert.Assert(t, strings.Contains(h.screen(), "▸ "), "a row has the cursor:\n"+h.screen())
+}
