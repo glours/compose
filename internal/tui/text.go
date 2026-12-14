@@ -26,7 +26,7 @@ import (
 // to draw in a single row: escape sequences are dropped, newlines and tabs
 // become spaces and other control characters disappear.
 func oneLine(s string) string {
-	if strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || r == 0x7f }) < 0 {
+	if strings.IndexFunc(s, func(r rune) bool { return r < 0x20 || (r >= 0x7f && r < 0xa0) }) < 0 {
 		return s
 	}
 	s = ansi.Strip(s)
@@ -34,7 +34,7 @@ func oneLine(s string) string {
 		switch {
 		case r == '\n' || r == '\r' || r == '\t':
 			return ' '
-		case r < 0x20 || r == 0x7f:
+		case r < 0x20 || (r >= 0x7f && r < 0xa0): // C0, DEL and C1 (a UTF-8 CSI is U+009B)
 			return -1
 		}
 		return r

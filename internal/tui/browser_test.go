@@ -382,3 +382,23 @@ func send2(m *Model, msg tea.Msg) tea.Cmd {
 	_, cmd := m.Update(msg)
 	return cmd
 }
+
+func TestOneLineDropsEveryControlCharacter(t *testing.T) {
+	assert.Equal(t, oneLine("a\u009b2Jb\u009d0;x\u0007"), "a2Jb0;x")
+	assert.Equal(t, oneLine("tab\there\nnext\x1b[31m!"), "tab here next!")
+	assert.Equal(t, oneLine("日本語🙂"), "日本語🙂")
+}
+
+func TestAHostileDirectoryNameDoesNotReachTheTitle(t *testing.T) {
+	tr := makeTree(t)
+	dir := tr.src + string(filepath.Separator) + "evil\u009b2J\u009d0;x"
+	assert.NilError(t, os.Mkdir(dir, 0o755))
+	m, _ := browserModel(t, tr, 200, 30) // wide: the title is not cut before the name
+	drive(m, press(m, "o"))
+	highlight(t, m, filepath.Base(dir))
+	nav(m, "enter")
+	assert.Equal(t, m.proj.fp.CurrentDirectory, dir)
+	for _, r := range sgrSeq.ReplaceAllString(m.View().Content, "") {
+		assert.Assert(t, r == '\n' || r >= 0x20 && (r < 0x7f || r >= 0xa0), "control character %q in the frame", r)
+	}
+}
