@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  watch: off                             connecting…  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] api ─────────────────────────────────────────┐
+│> · api    loading     ││ waiting for log lines…                              │
+│  · cache  loading     ││                                                     │
+│  · db     loading     ││                                                     │
+│  · mail   loading     ││                                                     │
+│  · proxy  loading     ││                                                     │
+│  · queue  loading     ││                                                     │
+│  · web    loading     ││                                                     │
+│  · worker loading     ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└───────────────────────────────────follow · 0 lines──┘
+ no operation yet                                                               
+ jk move  ␣ mark  ⏎ logs  r restart  q quit                                     

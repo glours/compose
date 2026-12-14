@@ -1,0 +1,259 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+// Package sdk implements client.Client on top of the public Compose SDK
+// (pkg/api). It is the only place of the TUI that knows about pkg/api.
+package sdk
+
+import (
+	"context"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/compose-spec/compose-go/v2/types"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/pkg/api"
+)
+
+// Config wires the client to a Compose backend.
+type Config struct {
+	// Project is the loaded model; nil in label-only mode.
+	Project *types.Project
+	// Name is the project name.
+	Name string
+	// NewBackend returns a Compose service reporting its progress to ep.
+	// Every mutating operation gets its own (gap G4: events carry no
+	// operation identity), and it must not write to stdout or stderr.
+	NewBackend func(ep api.EventProcessor) (api.Compose, error)
+	// Ping checks the engine.
+	Ping func(ctx context.Context) error
+	// Context and Host describe the engine endpoint.
+	Context, Host string
+	// ConfigFiles are shown in the header.
+	ConfigFiles []string
+}
+
+// Client is the SDK-backed client.Client.
+type Client struct {
+	cfg  Config
+	once sync.Once
+	read api.Compose
+	err  error
+}
+
+var _ client.Client = (*Client)(nil)
+
+// New returns a Client for cfg.
+func New(cfg Config) *Client { return &Client{cfg: cfg} }
+
+// nopProcessor ignores progress: the read-only calls never report any.
+type nopProcessor struct{}
+
+func (nopProcessor) Start(context.Context, string) {}
+func (nopProcessor) On(...api.Resource)            {}
+func (nopProcessor) Done(string, bool)             {}
+
+func (c *Client) reader() (api.Compose, error) {
+	c.once.Do(func() { c.read, c.err = c.cfg.NewBackend(nopProcessor{}) })
+	return c.read, c.err
+}
+
+// Project implements client.Client.
+func (c *Client) Project() client.Project {
+	p := client.Project{
+		Name:        c.cfg.Name,
+		LabelOnly:   c.cfg.Project == nil,
+		Context:     c.cfg.Context,
+		Host:        c.cfg.Host,
+		ConfigFiles: c.cfg.ConfigFiles,
+	}
+	if c.cfg.Project == nil {
+		return p
+	}
+	p.WorkingDir = c.cfg.Project.WorkingDir
+	for _, name := range c.cfg.Project.ServiceNames() {
+		s := c.cfg.Project.Services[name]
+		p.Services = append(p.Services, client.ServiceSpec{
+			Name:        name,
+			Replicas:    s.GetScale(),
+			Healthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
+		})
+	}
+	return p
+}
+
+// Ping implements client.Client.
+func (c *Client) Ping(ctx context.Context) error {
+	if c.cfg.Ping == nil {
+		return nil
+	}
+	return c.cfg.Ping(ctx)
+}
+
+// Ps implements client.Client.
+func (c *Client) Ps(ctx context.Context) ([]client.Container, error) {
+	b, err := c.reader()
+	if err != nil {
+		return nil, err
+	}
+	list, err := b.Ps(ctx, c.cfg.Name, api.PsOptions{Project: c.cfg.Project, All: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]client.Container, 0, len(list))
+	for _, s := range list {
+		out = append(out, convertContainer(s))
+	}
+	return out, nil
+}
+
+func convertContainer(s api.ContainerSummary) client.Container {
+	n := 0
+	if v, ok := s.Labels[api.ContainerNumberLabel]; ok {
+		n = atoi(v)
+	}
+	health := string(s.Health)
+	if health == "none" {
+		health = ""
+	}
+	ct := client.Container{
+		ID:       s.ID,
+		Name:     s.Name,
+		Service:  s.Service,
+		Number:   n,
+		OneOff:   s.Labels[api.OneoffLabel] == "True",
+		State:    string(s.State),
+		Health:   health,
+		ExitCode: s.ExitCode,
+		Created:  time.Unix(s.Created, 0),
+	}
+	for _, p := range s.Publishers {
+		if p.PublishedPort > 0 {
+			ct.Ports = append(ct.Ports, client.Port{Host: p.PublishedPort, Container: p.TargetPort, Protocol: p.Protocol})
+		}
+	}
+	return ct
+}
+
+func atoi(s string) int {
+	n := 0
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return 0
+		}
+		n = n*10 + int(r-'0')
+	}
+	return n
+}
+
+// Events implements client.Client.
+func (c *Client) Events(ctx context.Context, since time.Time, sink func(client.Event)) error {
+	b, err := c.reader()
+	if err != nil {
+		return err
+	}
+	opts := api.EventsOptions{
+		Consumer: func(e api.Event) error {
+			sink(client.Event{
+				Time:          e.Timestamp,
+				Service:       e.Service,
+				ContainerID:   e.Container,
+				ContainerName: e.Attributes["name"],
+				Action:        e.Status,
+				Attrs:         e.Attributes,
+			})
+			return nil
+		},
+	}
+	if !since.IsZero() {
+		opts.Since = since.Format(time.RFC3339Nano)
+	}
+	return b.Events(ctx, c.cfg.Name, opts)
+}
+
+// logConsumer adapts api.LogConsumer. stdout and stderr arrive merged
+// (gap G6), and the consumer only gets the short container name (gap G14).
+type logConsumer struct{ sink func(client.LogLine) }
+
+var numberSuffix = regexp.MustCompile(`-\d+$`)
+
+func (l logConsumer) line(container, text string, kind client.LogKind) {
+	l.sink(client.LogLine{
+		Service:   numberSuffix.ReplaceAllString(container, ""),
+		Container: container,
+		Text:      strings.TrimRight(text, "\r\n"),
+		Kind:      kind,
+	})
+}
+
+func (l logConsumer) Log(container, message string)    { l.line(container, message, client.LogOut) }
+func (l logConsumer) Err(container, message string)    { l.line(container, message, client.LogOut) }
+func (l logConsumer) Status(container, message string) { l.line(container, message, client.LogStatus) }
+
+// Logs implements client.Client.
+func (c *Client) Logs(ctx context.Context, q client.LogQuery, sink func(client.LogLine)) error {
+	b, err := c.reader()
+	if err != nil {
+		return err
+	}
+	opts := api.LogOptions{Project: c.cfg.Project, Services: q.Services, Tail: q.Tail, Follow: q.Follow}
+	if !q.Since.IsZero() {
+		opts.Since = q.Since.Format(time.RFC3339Nano)
+	}
+	return b.Logs(ctx, c.cfg.Name, logConsumer{sink: sink}, opts)
+}
+
+// recorder turns the progress of one operation into client.OpEvents.
+type recorder struct{ sink func(client.OpEvent) }
+
+func (recorder) Start(context.Context, string) {}
+func (recorder) Done(string, bool)             {}
+
+func (r recorder) On(events ...api.Resource) {
+	for _, e := range events {
+		st := client.OpWorking
+		switch e.Status {
+		case api.Done:
+			st = client.OpDone
+		case api.Warning:
+			st = client.OpWarning
+		case api.Error:
+			st = client.OpError
+		case api.Working:
+		}
+		r.sink(client.OpEvent{Resource: e.ID, Text: e.Text, Status: st})
+	}
+}
+
+// Restart implements client.Client. It uses a backend of its own so that
+// the progress events are those of this operation only.
+func (c *Client) Restart(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	b, err := c.cfg.NewBackend(recorder{sink: sink})
+	if err != nil {
+		return err
+	}
+	project := c.cfg.Project
+	if project != nil && len(services) > 0 {
+		if project, err = project.WithServicesEnabled(services...); err != nil {
+			return err
+		}
+	}
+	return b.Restart(ctx, c.cfg.Name, api.RestartOptions{Services: slices.Clone(services), Project: project})
+}

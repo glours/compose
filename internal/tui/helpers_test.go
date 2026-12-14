@@ -1,0 +1,111 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import (
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"go.uber.org/goleak"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/client/fake"
+)
+
+var t0 = time.Date(2026, 12, 14, 14, 2, 31, 0, time.UTC)
+
+func keyMsg(s string) tea.KeyPressMsg {
+	switch s {
+	case "space":
+		return tea.KeyPressMsg{Code: tea.KeySpace, Text: " "}
+	case "enter":
+		return tea.KeyPressMsg{Code: tea.KeyEnter}
+	case "esc":
+		return tea.KeyPressMsg{Code: tea.KeyEscape}
+	case "ctrl+c":
+		return tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	}
+	r := []rune(s)[0]
+	return tea.KeyPressMsg{Code: r, Text: s}
+}
+
+// shopModel returns a dashboard model on the fixture at the given size,
+// with a handful of log lines.
+func shopModel(t *testing.T, w, h int) (*Model, *fake.Fake) {
+	t.Helper()
+	p, cs := fake.Shop()
+	f := fake.New(p, cs)
+	sup := newSupervisor(t.Context())
+	t.Cleanup(func() { sup.Stop(time.Second) })
+	m := New(f, sup, Options{})
+	send(m, tea.WindowSizeMsg{Width: w, Height: h}, tickMsg(t0), pingMsg{at: t0}, psMsg{cs: cs, at: t0})
+	var lines []client.LogLine
+	for i, l := range []struct{ svc, ctr, txt string }{
+		{"api", "api-1", "INFO  http: GET /orders/9912 200 14ms"},
+		{"db", "db-1", "LOG:  duration: 3.812 ms  statement: SELECT * FROM orders WHERE id=$1"},
+		{"worker", "worker-2", "job=4410 sending confirmation email"},
+		{"worker", "worker-1", "job=4411 picked from queue=emails"},
+		{"api", "api-1", "ERROR pool: timeout acquiring connection (max=10, waited=5s)"},
+		{"web", "web-1", "listening on :3000"},
+	} {
+		_ = i
+		lines = append(lines, client.LogLine{Service: l.svc, Container: l.ctr, Text: l.txt})
+	}
+	send(m, logsMsg{gen: 1, batch: lines})
+	return m, f
+}
+
+// send feeds messages through Update, discarding commands.
+func send(m *Model, msgs ...tea.Msg) {
+	for _, msg := range msgs {
+		m.Update(msg)
+	}
+}
+
+// press feeds key presses and returns the commands issued by the last one.
+func press(m *Model, keys ...string) tea.Cmd {
+	var cmd tea.Cmd
+	for _, k := range keys {
+		_, cmd = m.Update(keyMsg(k))
+	}
+	return cmd
+}
+
+// frame is the screen as plain text.
+func frame(m *Model) string { return ansi.Strip(m.View().Content) }
+
+func rowOf(m *Model, name string) row {
+	for _, r := range m.rows {
+		if r.Name == name {
+			return r
+		}
+	}
+	panic(fmt.Sprint("no row ", name))
+}
+
+var errTest = errors.New("cannot connect to the Docker daemon at unix:///var/run/docker.sock")
+
+// verifyNoLeaks fails the test when goroutines outlive it. teatest's own
+// signal goroutine never exits, so it is ignored.
+func verifyNoLeaks(t *testing.T) {
+	t.Helper()
+	goleak.VerifyNone(t, goleak.IgnoreAnyFunction("github.com/charmbracelet/x/exp/teatest/v2.NewTestModel.func2"))
+}

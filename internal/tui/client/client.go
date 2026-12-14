@@ -1,0 +1,145 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+// Package client defines the narrow view of Compose that the TUI needs. It
+// has no dependency on Compose internals or on pkg/api, so every screen can be
+// exercised with the fake in the fake sub-package, without a daemon.
+package client
+
+import (
+	"context"
+	"time"
+)
+
+// Client is everything the TUI asks of Compose.
+//
+// The streaming methods block until the context is done or the stream
+// fails, and deliver items through a callback that must not block.
+type Client interface {
+	// Project is a static snapshot of the project, resolved by the adapter.
+	Project() Project
+	// Ping reports whether the engine is reachable.
+	Ping(ctx context.Context) error
+	// Ps lists the project's containers, including stopped and one-off ones.
+	Ps(ctx context.Context) ([]Container, error)
+	// Events streams container events of the project from since (zero: now).
+	Events(ctx context.Context, since time.Time, sink func(Event)) error
+	// Logs streams log lines of the project's services.
+	Logs(ctx context.Context, q LogQuery, sink func(LogLine)) error
+	// Restart restarts services (nil: all) and blocks until it is done.
+	Restart(ctx context.Context, services []string, sink func(OpEvent)) error
+}
+
+// Project is the static description of the project shown by the TUI.
+type Project struct {
+	Name        string
+	Services    []ServiceSpec
+	ConfigFiles []string
+	WorkingDir  string
+	// LabelOnly is true when no compose model could be loaded and the project
+	// is known by its name (and the containers' labels) only.
+	LabelOnly bool
+	// Context and Host describe the engine endpoint, for the error screens.
+	Context string
+	Host    string
+}
+
+// ServiceSpec is what the model says about a service.
+type ServiceSpec struct {
+	Name        string
+	Replicas    int
+	Healthcheck bool
+}
+
+// Port is a published port.
+type Port struct {
+	Host      int
+	Container int
+	Protocol  string
+}
+
+// Container is a project container as reported by the engine.
+type Container struct {
+	ID       string
+	Name     string
+	Service  string
+	Number   int
+	OneOff   bool
+	State    string // engine state: running, exited, restarting, paused, created...
+	Health   string // healthy, unhealthy, starting or empty
+	ExitCode int
+	Ports    []Port
+	Created  time.Time
+}
+
+// Event is a container event.
+type Event struct {
+	Time          time.Time
+	Service       string
+	ContainerID   string
+	ContainerName string
+	Action        string // raw engine action: start, die, health_status: unhealthy...
+	Attrs         map[string]string
+}
+
+// LogQuery selects the log lines to stream.
+type LogQuery struct {
+	Services []string // nil: all
+	Tail     string   // "all" or a number; empty: engine default
+	Since    time.Time
+	Follow   bool
+}
+
+// LogKind distinguishes payload lines from status markers.
+type LogKind int
+
+const (
+	// LogOut is a line written by a container.
+	LogOut LogKind = iota
+	// LogStatus is a marker such as "exited" or "recreated".
+	LogStatus
+)
+
+// LogLine is one line of container output. stdout and stderr are merged
+// upstream (gap G6).
+type LogLine struct {
+	Service   string
+	Container string
+	Text      string
+	Kind      LogKind
+}
+
+// OpStatus is the state of one resource within an operation.
+type OpStatus int
+
+// Operation statuses.
+const (
+	OpWorking OpStatus = iota
+	OpDone
+	OpWarning
+	OpError
+)
+
+// OpEvent reports progress of a running operation.
+type OpEvent struct {
+	Resource string
+	Text     string
+	Status   OpStatus
+	// Final is set on the last event, after the operation completed. Err is
+	// the operation's error when it failed.
+	Final bool
+	Err   error
+}

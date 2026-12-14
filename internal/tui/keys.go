@@ -1,0 +1,44 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import "charm.land/bubbles/v2/key"
+
+type keymap struct {
+	Up, Down, Top, Bottom key.Binding
+	Mark, Enter, Back     key.Binding
+	Follow                key.Binding
+	Restart               key.Binding
+	Retry                 key.Binding
+	Quit                  key.Binding
+}
+
+func newKeymap() keymap {
+	return keymap{
+		Up:      key.NewBinding(key.WithKeys("k", "up"), key.WithHelp("jk", "move")),
+		Down:    key.NewBinding(key.WithKeys("j", "down")),
+		Top:     key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/bottom")),
+		Bottom:  key.NewBinding(key.WithKeys("G", "end")),
+		Mark:    key.NewBinding(key.WithKeys("space"), key.WithHelp("␣", "mark")),
+		Enter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp("⏎", "logs")),
+		Back:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
+		Follow:  key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
+		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
+		Retry:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "retry")),
+		Quit:    key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
+	}
+}

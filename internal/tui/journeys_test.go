@@ -1,0 +1,156 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import (
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/exp/teatest/v2"
+	"gotest.tools/v3/assert"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/client/fake"
+)
+
+// journey is one of the six journeys of UX_PROPOSALS.md §1.5, with the keys
+// that do it on the fixture. Budget rules (§1.6): every journey <= 6 keys,
+// 20 keys for all of them.
+type journey struct {
+	id      string
+	keys    []string
+	pending string // reason, when the journey is not implemented yet
+	done    func(m *Model) bool
+}
+
+var journeys = []journey{
+	{id: "J1 start the stack", keys: []string{"U"}, pending: "iteration I2"},
+	{id: "J2 why is api unhealthy", keys: []string{"!"}, pending: "iteration I4"},
+	{
+		id:   "J3 follow logs of 3 services",
+		keys: []string{"space", "j", "j", "space", "G", "space"},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return strings.Contains(f, "api + db + worker (marked)") && strings.Contains(f, "ERROR pool") &&
+				strings.Contains(f, "LOG:  duration") && strings.Contains(f, "job=4411")
+		},
+	},
+	{
+		id:   "J4 restart worker",
+		keys: []string{"G", "r"},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return rowOf(m, "worker").State == client.Restarting && strings.Contains(f, "restart worker")
+		},
+	},
+	{id: "J5 watch mode", keys: []string{"W"}, pending: "iteration I5"},
+	{id: "J6 clean up", keys: []string{"D", "y"}, pending: "iteration I3"},
+}
+
+func TestJourneyBudget(t *testing.T) {
+	total := 0
+	for _, j := range journeys {
+		assert.Assert(t, len(j.keys) <= 6, "%s uses %d keys", j.id, len(j.keys))
+		total += len(j.keys)
+	}
+	assert.Assert(t, total <= 20, "journeys use %d keys", total)
+}
+
+func TestJourneys(t *testing.T) {
+	for _, j := range journeys {
+		t.Run(j.id, func(t *testing.T) {
+			if j.pending != "" {
+				t.Skip(j.pending)
+			}
+			for _, size := range [][2]int{{80, 24}, {200, 50}} {
+				m, _ := shopModel(t, size[0], size[1])
+				press(m, j.keys...)
+				assert.Assert(t, j.done(m), "%dx%d:\n%s", size[0], size[1], frame(m))
+			}
+		})
+	}
+}
+
+// probe exposes the last frame of a program run by teatest: teatest's output
+// is a stream of renderer diffs, which is not something to assert on.
+type probe struct {
+	*Model
+	frame *atomic.Pointer[string]
+}
+
+func (p probe) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	_, cmd := p.Model.Update(msg)
+	return p, cmd
+}
+
+func (p probe) View() tea.View {
+	v := p.Model.View()
+	s := ansi.Strip(v.Content)
+	p.frame.Store(&s)
+	return v
+}
+
+func waitFrame(t *testing.T, p probe, cond func(string) bool) {
+	t.Helper()
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		if f := p.frame.Load(); f != nil && cond(*f) {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	f := ""
+	if s := p.frame.Load(); s != nil {
+		f = *s
+	}
+	t.Fatalf("condition not reached; last frame:\n%s", f)
+}
+
+// TestProgramRestartJourney runs the real Bubble Tea program against the
+// fake client: events and logs go through the pumps, the restart through an
+// operation, and nothing leaks on exit.
+func TestProgramRestartJourney(t *testing.T) {
+	defer verifyNoLeaks(t)
+	p, cs := fake.Shop()
+	f := fake.New(p, cs)
+	f.RestartScript([]client.OpEvent{{Resource: "Container shop-worker-1", Text: "Restarting"}, {Resource: "Container shop-worker-1", Text: "Started", Status: client.OpDone}}, 200*time.Millisecond, nil)
+	sup := newSupervisor(t.Context())
+	pr := probe{Model: New(f, sup, Options{}), frame: &atomic.Pointer[string]{}}
+	tm := teatest.NewTestModel(t, pr, teatest.WithInitialTermSize(80, 24))
+
+	waitFrame(t, pr, func(s string) bool { return strings.Contains(s, "✗ api") && strings.Contains(s, "unhealthy") })
+
+	f.Log(client.LogLine{Service: "worker", Container: "worker-1", Text: "job=1 picked"})
+	tm.Type("G")
+	tm.Type("r")
+	waitFrame(t, pr, func(s string) bool { return strings.Contains(s, "↻ worker") && strings.Contains(s, "restart worker") })
+	waitFrame(t, pr, func(s string) bool { return strings.Contains(s, "worker done in") })
+	waitFrame(t, pr, func(s string) bool { return strings.Contains(s, "job=1 picked") })
+
+	// engine events flip a row without any key press
+	f.Emit(client.Event{Time: time.Now(), Service: "cache", ContainerID: "cache1-id", Action: "health_status: unhealthy"})
+	waitFrame(t, pr, func(s string) bool { return strings.Contains(s, "✗ cache") })
+
+	tm.Type("q")
+	tm.WaitFinished(t, teatest.WithFinalTimeout(3*time.Second))
+	sup.Stop(2 * time.Second)
+	assert.Assert(t, len(f.Calls()) > 0)
+}

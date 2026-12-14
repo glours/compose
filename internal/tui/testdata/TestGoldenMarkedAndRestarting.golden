@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  2↻ 5✔ 1●  watch: off                      ● engine  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] api + worker (marked) ───────────────────────┐
+│ +↻ api    restarting  ││api-1    │ INFO  http: GET /orders/9912 200 14ms     │
+│  ✔ cache  healthy     ││worker-2 │ job=4410 sending confirmation email       │
+│  ✔ db     healthy     ││worker-1 │ job=4411 picked from queue=emails         │
+│  ● mail   running     ││api-1    │ ERROR pool: timeout acquiring connection …│
+│  ✔ proxy  healthy     ││                                                     │
+│  ✔ queue  healthy     ││                                                     │
+│  ✔ web    healthy     ││                                                     │
+│>+↻ worker restarting  ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└─────────────2 marked──┘└───────────────────────────────────follow · 4 lines──┘
+ ✗ event shop-worker-1 exited (137)                                             
+ jk move  ␣ mark  ⏎ logs  r restart  q quit                                     

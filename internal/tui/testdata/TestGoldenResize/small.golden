@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                      ● engine  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] api ─────────────────────────────────────────┐
+│> ✗ api    unhealthy   ││api-1 │ INFO  http: GET /orders/9912 200 14ms        │
+│  ✔ cache  healthy     ││api-1 │ ERROR pool: timeout acquiring connection (ma…│
+│  ✔ db     healthy     ││                                                     │
+│  ● mail   running     ││                                                     │
+│  ✔ proxy  healthy     ││                                                     │
+│  ✔ queue  healthy     ││                                                     │
+│  ✔ web    healthy     ││                                                     │
+│  ● worker running     ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
+ no operation yet                                                               
+ jk move  ␣ mark  ⏎ logs  r restart  q quit                                     

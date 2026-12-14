@@ -1,0 +1,161 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package sdk
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/compose-spec/compose-go/v2/types"
+	"go.uber.org/goleak"
+	"go.uber.org/mock/gomock"
+	"gotest.tools/v3/assert"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/pkg/api"
+	"github.com/docker/compose/v5/pkg/mocks"
+)
+
+func newClient(t *testing.T, project *types.Project, backends ...api.Compose) (*Client, *[]api.EventProcessor) {
+	t.Helper()
+	var eps []api.EventProcessor
+	i := 0
+	return New(Config{
+		Project: project,
+		Name:    "shop",
+		NewBackend: func(ep api.EventProcessor) (api.Compose, error) {
+			eps = append(eps, ep)
+			b := backends[min(i, len(backends)-1)]
+			i++
+			return b, nil
+		},
+	}), &eps
+}
+
+func TestProjectSpecs(t *testing.T) {
+	two := 2
+	apiSvc := types.ServiceConfig{Name: "api"}
+	apiSvc.HealthCheck = &types.HealthCheckConfig{Test: []string{"CMD", "true"}}
+	p := &types.Project{Name: "shop", Services: types.Services{
+		"worker": {Name: "worker", Scale: &two},
+		"api":    apiSvc,
+	}}
+	c, _ := newClient(t, p, nil)
+	got := c.Project()
+	assert.Equal(t, got.LabelOnly, false)
+	assert.DeepEqual(t, got.Services, []client.ServiceSpec{
+		{Name: "api", Replicas: 1, Healthcheck: true},
+		{Name: "worker", Replicas: 2},
+	})
+	c, _ = newClient(t, nil, nil)
+	assert.Assert(t, c.Project().LabelOnly)
+}
+
+func TestPsConversion(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	b.EXPECT().Ps(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.PsOptions) ([]api.ContainerSummary, error) {
+		assert.Assert(t, o.All)
+		return []api.ContainerSummary{{
+			ID: "abc", Name: "shop-worker-2", Service: "worker", State: "running", Health: "none",
+			Labels:     map[string]string{api.ContainerNumberLabel: "2", api.OneoffLabel: "False"},
+			Publishers: api.PortPublishers{{PublishedPort: 8080, TargetPort: 80, Protocol: "tcp"}, {TargetPort: 9}},
+		}, {ID: "def", Name: "shop-api-run-1", Service: "api", State: "exited", ExitCode: 3, Health: "unhealthy", Labels: map[string]string{api.OneoffLabel: "True"}}}, nil
+	})
+	c, _ := newClient(t, nil, b)
+	got, err := c.Ps(t.Context())
+	assert.NilError(t, err)
+	assert.Equal(t, len(got), 2)
+	assert.Equal(t, got[0].Number, 2)
+	assert.Equal(t, got[0].Health, "")
+	assert.Assert(t, !got[0].OneOff)
+	assert.DeepEqual(t, got[0].Ports, []client.Port{{Host: 8080, Container: 80, Protocol: "tcp"}})
+	assert.Assert(t, got[1].OneOff)
+	assert.Equal(t, got[1].ExitCode, 3)
+}
+
+func TestEventsForward(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	ts := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	b.EXPECT().Events(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.EventsOptions) error {
+		assert.Equal(t, o.Since, ts.Format(time.RFC3339Nano))
+		return o.Consumer(api.Event{Timestamp: ts, Service: "api", Container: "c1", Status: "health_status: unhealthy", Attributes: map[string]string{"name": "shop-api-1"}})
+	})
+	c, _ := newClient(t, nil, b)
+	var got []client.Event
+	assert.NilError(t, c.Events(t.Context(), ts, func(e client.Event) { got = append(got, e) }))
+	assert.Equal(t, len(got), 1)
+	assert.Equal(t, got[0].ContainerName, "shop-api-1")
+	assert.Equal(t, got[0].Action, "health_status: unhealthy")
+}
+
+func TestLogsConsumerMapping(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	b.EXPECT().Logs(gomock.Any(), "shop", gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _ string, lc api.LogConsumer, o api.LogOptions) error {
+		assert.Assert(t, o.Follow)
+		assert.Equal(t, o.Tail, "200")
+		lc.Log("my-svc-12", "hello\r\n")
+		lc.Err("db-1", "oops\n")
+		lc.Status("db-1", "exited")
+		return nil
+	})
+	c, _ := newClient(t, nil, b)
+	var got []client.LogLine
+	assert.NilError(t, c.Logs(t.Context(), client.LogQuery{Tail: "200", Follow: true}, func(l client.LogLine) { got = append(got, l) }))
+	assert.DeepEqual(t, got, []client.LogLine{
+		{Service: "my-svc", Container: "my-svc-12", Text: "hello"},
+		{Service: "db", Container: "db-1", Text: "oops"},
+		{Service: "db", Container: "db-1", Text: "exited", Kind: client.LogStatus},
+	})
+}
+
+func TestRestartUsesFreshBackendAndRecorder(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b1 := mocks.NewMockCompose(ctrl)
+	p := &types.Project{Name: "shop", Services: types.Services{"worker": {Name: "worker"}, "api": {Name: "api"}}}
+	b1.EXPECT().Restart(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.RestartOptions) error {
+		assert.DeepEqual(t, o.Services, []string{"worker"})
+		assert.Assert(t, o.Project != nil)
+		return nil
+	})
+	c, eps := newClient(t, p, b1)
+	var got []client.OpEvent
+	assert.NilError(t, c.Restart(t.Context(), []string{"worker"}, func(e client.OpEvent) { got = append(got, e) }))
+	assert.Equal(t, len(*eps), 1, "the read backend is not created until needed; restart has its own")
+	(*eps)[0].On(api.Resource{ID: "Container shop-worker-1", Text: "Restarting", Status: api.Working}, api.Resource{ID: "Container shop-worker-1", Text: "Started", Status: api.Done})
+	assert.Equal(t, len(got), 2)
+	assert.Equal(t, got[1].Status, client.OpDone)
+}
+
+func TestStreamsReturnOnCancel(t *testing.T) {
+	defer goleak.VerifyNone(t)
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	b.EXPECT().Events(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(ctx context.Context, _ string, _ api.EventsOptions) error {
+		<-ctx.Done()
+		return ctx.Err()
+	})
+	c, _ := newClient(t, nil, b)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- c.Events(ctx, time.Time{}, func(client.Event) {}) }()
+	cancel()
+	assert.ErrorIs(t, <-done, context.Canceled)
+}

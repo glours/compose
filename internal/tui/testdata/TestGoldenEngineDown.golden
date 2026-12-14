@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  watch: off                    ✗ engine unreachable  14:02 
+                                                                                
+  ✗ Cannot reach the Docker engine                                              
+                                                                                
+  context: default                                                              
+  host:    unix:///var/run/docker.sock                                          
+  error:   cannot connect to the Docker daemon at unix:///var/run/docker.sock   
+                                                                                
+  retrying in up to 1s · r retry now · q quit                                   
+  check: docker context ls · docker info                                        
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                

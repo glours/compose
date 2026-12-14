@@ -1,0 +1,92 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import (
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/exp/golden"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/client/fake"
+)
+
+func goldenFrame(t *testing.T, m *Model) {
+	t.Helper()
+	golden.RequireEqual(t, []byte(frame(m)))
+}
+
+func TestGoldenLoading80x24(t *testing.T) {
+	p, cs := fake.Shop()
+	m := New(fake.New(p, cs), newSupervisor(t.Context()), Options{})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, tickMsg(t0))
+	goldenFrame(t, m)
+}
+
+func TestGoldenDashboard80x24(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	goldenFrame(t, m)
+}
+
+func TestGoldenDashboard200x50(t *testing.T) {
+	m, _ := shopModel(t, 200, 50)
+	goldenFrame(t, m)
+}
+
+func TestGoldenDashboard120x30(t *testing.T) {
+	m, _ := shopModel(t, 120, 30)
+	goldenFrame(t, m)
+}
+
+func TestGoldenResize(t *testing.T) {
+	m, _ := shopModel(t, 200, 50)
+	t.Run("small", func(t *testing.T) {
+		send(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+		goldenFrame(t, m)
+	})
+	t.Run("back", func(t *testing.T) {
+		send(m, tea.WindowSizeMsg{Width: 200, Height: 50})
+		goldenFrame(t, m)
+	})
+}
+
+func TestGoldenTooSmall(t *testing.T) {
+	m, _ := shopModel(t, 79, 23)
+	goldenFrame(t, m)
+}
+
+func TestGoldenEngineDown(t *testing.T) {
+	p, cs := fake.Shop()
+	m := New(fake.New(p, cs), newSupervisor(t.Context()), Options{})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, tickMsg(t0), pingMsg{err: errTest, at: t0})
+	goldenFrame(t, m)
+}
+
+func TestGoldenMarkedAndRestarting(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "space", "G", "j", "space", "r")
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "worker", ContainerID: "worker1-id", Action: "die", Attrs: map[string]string{"exitCode": "137"}}}})
+	goldenFrame(t, m)
+}
+
+func TestGoldenASCII(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.opts.ASCII = true
+	m.th.ASCII = true
+	goldenFrame(t, m)
+}

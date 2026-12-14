@@ -1,0 +1,242 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import (
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"gotest.tools/v3/assert"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/client/fake"
+)
+
+func TestPsBuildsRowsInProjectOrder(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	var names []string
+	for _, r := range m.rows {
+		names = append(names, r.Name)
+	}
+	assert.DeepEqual(t, names, []string{"api", "cache", "db", "mail", "proxy", "queue", "web", "worker"})
+	assert.Equal(t, rowOf(m, "api").State, client.Unhealthy)
+	assert.Equal(t, rowOf(m, "worker").Total, 2)
+}
+
+func TestLabelOnlyRowsFromPs(t *testing.T) {
+	_, cs := fake.Shop()
+	f := fake.New(client.Project{Name: "shop", LabelOnly: true}, cs)
+	m := New(f, newSupervisor(t.Context()), Options{})
+	send(m, psMsg{cs: cs, at: t0})
+	assert.Equal(t, len(m.rows), 8)
+	assert.Equal(t, m.rows[0].Name, "api")
+}
+
+func TestHealthEventFlipsRow(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	_, cmd := m.Update(eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "cache", ContainerID: "cache1-id", Action: "health_status: unhealthy"}}})
+	assert.Equal(t, rowOf(m, "cache").State, client.Unhealthy)
+	assert.Assert(t, cmd != nil, "a reconciliation is scheduled")
+	last, _ := m.lastActivity()
+	assert.Equal(t, last.Status, client.OpError)
+}
+
+func TestDieAndStartEvents(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "mail", ContainerID: "mail1-id", Action: "die", Attrs: map[string]string{"exitCode": "137"}}}})
+	assert.Equal(t, rowOf(m, "mail").State, client.Failed)
+	assert.Equal(t, rowOf(m, "mail").Detail, "exited (137)")
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "mail", ContainerID: "mail1-id", Action: "start"}}})
+	assert.Equal(t, rowOf(m, "mail").State, client.Running)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "web", ContainerID: "web1-id", Action: "start"}}})
+	assert.Equal(t, rowOf(m, "web").State, client.Starting, "a healthcheck makes a fresh container start in starting")
+}
+
+func TestNewContainerFromEvent(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "worker", ContainerID: "w3", ContainerName: "shop-worker-3", Action: "start"}}})
+	assert.Equal(t, rowOf(m, "worker").Total, 3)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "worker", ContainerID: "w3", Action: "destroy"}}})
+	assert.Equal(t, rowOf(m, "worker").Total, 2)
+}
+
+func TestStaleGenerationIgnored(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, eventsMsg{gen: 0, batch: []client.Event{{ContainerID: "mail1-id", Action: "die"}}})
+	assert.Equal(t, rowOf(m, "mail").State, client.Running)
+}
+
+func TestCursorBoundsAndMarks(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "k")
+	assert.Equal(t, m.cursor, 0)
+	press(m, "G")
+	assert.Equal(t, m.cursor, 7)
+	press(m, "j")
+	assert.Equal(t, m.cursor, 7)
+	press(m, "g", "space", "space")
+	assert.Equal(t, len(m.marked), 0)
+}
+
+func TestMarkFiltersLogs(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	assert.Assert(t, strings.Contains(frame(m), "ERROR pool"))
+	assert.Assert(t, !strings.Contains(frame(m), "listening on :3000"), "only the selection's logs are shown")
+	press(m, "space", "G", "j", "space")
+	assert.DeepEqual(t, m.targets(), []string{"api", "worker"})
+	f := frame(m)
+	assert.Assert(t, strings.Contains(f, "ERROR pool") && strings.Contains(f, "job=4411"))
+	assert.Assert(t, !strings.Contains(f, "SELECT * FROM orders"))
+}
+
+func TestFollowToggle(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "enter")
+	assert.Equal(t, m.focus, paneLogs)
+	press(m, "k")
+	assert.Assert(t, !m.follow)
+	assert.Equal(t, m.scroll, 1)
+	press(m, "G")
+	assert.Assert(t, m.follow)
+	assert.Equal(t, m.scroll, 0)
+	press(m, "f")
+	assert.Assert(t, !m.follow)
+	press(m, "esc")
+	assert.Equal(t, m.focus, paneServices)
+}
+
+func TestRestartKeyIssuesOp(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	f.RestartScript([]client.OpEvent{{Resource: "Container shop-worker-1", Text: "Restarting"}}, 0, nil)
+	press(m, "G")
+	cmd := press(m, "r")
+	assert.Assert(t, cmd != nil)
+	assert.Equal(t, rowOf(m, "worker").State, client.Restarting)
+	assert.Assert(t, rowOf(m, "worker").Busy)
+	last, _ := m.lastActivity()
+	assert.Equal(t, last.Cmd, "docker compose restart worker")
+	msg := cmd()
+	started, ok := msg.(opStartedMsg)
+	assert.Assert(t, ok, "%T", msg)
+	_, cmd = m.Update(started)
+	prog := cmd().(opProgressMsg)
+	assert.Equal(t, prog.events[0].Text, "Restarting")
+	_, cmd = m.Update(prog)
+	done := cmd().(opDoneMsg)
+	assert.NilError(t, done.err)
+	done.at = started.at.Add(3100 * time.Millisecond)
+	m.Update(done)
+	assert.Assert(t, !rowOf(m, "worker").Busy)
+	last, _ = m.lastActivity()
+	assert.Equal(t, last.Status, client.OpDone)
+	assert.Assert(t, strings.Contains(last.Text, "worker done in 3.1s"), last.Text)
+}
+
+func TestOpFailureIsShown(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "r")
+	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
+	m.Update(opDoneMsg{id: 1, err: errors.New("boom"), at: t0.Add(time.Second)})
+	last, _ := m.lastActivity()
+	assert.Equal(t, last.Status, client.OpError)
+	assert.Assert(t, strings.Contains(last.Text, "boom"))
+}
+
+func TestStreamEndedReArms(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	_, cmd := m.Update(streamEndedMsg{kind: kindLogs, gen: 1, at: t0})
+	assert.Assert(t, cmd != nil)
+	assert.Equal(t, m.backoff[kindLogs], time.Second)
+	m.Update(streamEndedMsg{kind: kindLogs, gen: 1, at: t0})
+	assert.Equal(t, m.backoff[kindLogs], 2*time.Second)
+	_, cmd = m.Update(retryMsg{kind: kindLogs, gen: 1})
+	assert.Equal(t, m.logGen, 2)
+	assert.Assert(t, cmd != nil)
+	// an end message of the superseded stream is ignored
+	_, cmd = m.Update(streamEndedMsg{kind: kindLogs, gen: 1, at: t0})
+	assert.Assert(t, cmd == nil)
+}
+
+func TestEventsStreamErrorMarksStale(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, streamEndedMsg{kind: kindEvents, gen: 1, err: errors.New("EOF"), at: t0})
+	assert.Assert(t, m.stale)
+	assert.Assert(t, strings.Contains(frame(m), "stale"))
+	send(m, eventsMsg{gen: 1})
+	assert.Assert(t, !m.stale)
+}
+
+func TestEngineDownScreen(t *testing.T) {
+	p, cs := fake.Shop()
+	f := fake.New(p, cs)
+	f.SetPingErr(errors.New("connection refused"))
+	m := New(f, newSupervisor(t.Context()), Options{})
+	_, cmd := m.Update(pingMsg{err: errors.New("connection refused"), at: t0})
+	assert.Assert(t, cmd != nil)
+	assert.Equal(t, m.phase, phaseEngineDown)
+	assert.Assert(t, strings.Contains(frame(m), "Cannot reach the Docker engine"))
+	// r retries now; recovery loads the dashboard
+	assert.Assert(t, press(m, "r") != nil)
+	_, cmd = m.Update(pingMsg{at: t0})
+	assert.Equal(t, m.phase, phaseDashboard)
+	assert.Assert(t, cmd != nil)
+}
+
+func TestQuit(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	cmd := press(m, "q")
+	_, isQuit := cmd().(tea.QuitMsg)
+	assert.Assert(t, isQuit)
+}
+
+func TestLogCapsBoundMemory(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	batch := make([]client.LogLine, 5000)
+	for i := range batch {
+		batch[i] = client.LogLine{Service: "worker", Container: "worker-1", Text: "x"}
+	}
+	send(m, logsMsg{gen: 1, batch: batch}, logsMsg{gen: 1, batch: batch})
+	assert.Assert(t, m.logs.Len(nil) <= 2000+10)
+}
+
+func TestTooSmall(t *testing.T) {
+	m, _ := shopModel(t, 79, 23)
+	assert.Assert(t, strings.Contains(frame(m), "terminal too small (needs 80x24, have 79x23)"))
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24})
+	assert.Assert(t, strings.Contains(frame(m), "Svc"))
+}
+
+func TestFrameFitsTerminal(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {120, 30}, {200, 50}, {79, 23}, {100, 40}} {
+		m, _ := shopModel(t, sz[0], sz[1])
+		lines := strings.Split(frame(m), "\n")
+		assert.Equal(t, len(lines), sz[1], "%v", sz)
+		for _, l := range lines {
+			assert.Equal(t, len([]rune(l)), sz[0], "%v: %q", sz, l)
+		}
+	}
+}
+
+func TestCheckTTY(t *testing.T) {
+	assert.NilError(t, CheckTTY(true, true))
+	for _, c := range [][2]bool{{false, true}, {true, false}, {false, false}} {
+		assert.Error(t, CheckTTY(c[0], c[1]), NonTTYMessage)
+	}
+}

@@ -1,0 +1,262 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package tui
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/logbuf"
+	"github.com/docker/compose/v5/internal/tui/theme"
+)
+
+// Options configure the TUI.
+type Options struct {
+	In  io.Reader
+	Out io.Writer
+	// NoColor drops every colour; bold, reverse, faint and the glyphs remain.
+	NoColor bool
+	// ASCII selects ASCII glyphs and borders (non-UTF-8 locales).
+	ASCII bool
+}
+
+type phase int
+
+const (
+	phaseLoading phase = iota
+	phaseEngineDown
+	phaseDashboard
+)
+
+type pane int
+
+const (
+	paneServices pane = iota
+	paneLogs
+)
+
+// Tunables, with the reasoning in docs/tui/ARCHITECTURE.md.
+const (
+	logsInterval   = 50 * time.Millisecond
+	eventsInterval = 100 * time.Millisecond
+	opsInterval    = 100 * time.Millisecond
+	psDebounce     = 300 * time.Millisecond
+	pumpCap        = 4096
+	maxActivity    = 200
+	maxBackoff     = 10 * time.Second
+)
+
+type row struct {
+	Name    string
+	Index   int
+	Spec    client.ServiceSpec
+	State   client.State
+	Detail  string
+	Running int
+	Total   int
+	Ports   string
+	Busy    bool
+}
+
+type activity struct {
+	At     time.Time
+	OpID   int // 0 for notable events
+	Verb   string
+	Status client.OpStatus
+	Text   string
+	Cmd    string
+}
+
+type op struct {
+	id       int
+	verb     string
+	services []string
+	started  time.Time
+	last     string
+}
+
+// Model is the Bubble Tea model of the Deck. Update is the only place that
+// changes it, and it performs no I/O: side effects are tea.Cmds.
+type Model struct {
+	c    client.Client
+	sup  *supervisor
+	opts Options
+	th   theme.Styles
+	keys keymap
+
+	now     time.Time
+	w, h    int
+	phase   phase
+	loaded  bool
+	dark    bool
+	project client.Project
+
+	engineErr error
+	pingTries int
+	stale     bool
+
+	containers map[string]client.Container
+	rows       []row
+	cursor     int
+	marked     map[string]bool
+	focus      pane
+
+	logs   *logbuf.Buffer
+	follow bool
+	scroll int
+
+	evGen, logGen int
+	backoff       map[streamKind]time.Duration
+	lastLog       time.Time
+	lastEvent     time.Time
+	psPending     bool
+
+	ops      map[int]*op
+	opSeq    int
+	busy     map[string]int
+	activity []activity
+}
+
+// New returns the initial model.
+func New(c client.Client, sup *supervisor, o Options) *Model {
+	m := &Model{
+		c:          c,
+		sup:        sup,
+		opts:       o,
+		keys:       newKeymap(),
+		dark:       true,
+		project:    c.Project(),
+		containers: map[string]client.Container{},
+		marked:     map[string]bool{},
+		logs:       logbuf.New(logbuf.DefaultPerService),
+		follow:     true,
+		backoff:    map[streamKind]time.Duration{},
+		ops:        map[int]*op{},
+		busy:       map[string]int{},
+		w:          80,
+		h:          24,
+	}
+	m.th = theme.New(theme.Options{Dark: m.dark, ASCII: o.ASCII})
+	m.rebuild()
+	return m
+}
+
+// rebuild recomputes the service rows from the project and the containers.
+func (m *Model) rebuild() {
+	specs := m.project.Services
+	if len(specs) == 0 { // label-only: the containers are the model
+		seen := map[string]bool{}
+		for _, c := range m.containers {
+			if !c.OneOff && c.Service != "" && !seen[c.Service] {
+				seen[c.Service] = true
+				specs = append(specs, client.ServiceSpec{Name: c.Service, Replicas: 1})
+			}
+		}
+		sort.Slice(specs, func(i, j int) bool { return specs[i].Name < specs[j].Name })
+	}
+	byService := map[string][]client.Container{}
+	for _, c := range m.containers {
+		byService[c.Service] = append(byService[c.Service], c)
+	}
+	rows := make([]row, 0, len(specs))
+	for i, s := range specs {
+		cs := byService[s.Name]
+		r := row{Name: s.Name, Index: i, Spec: s, State: client.ServiceState(s, cs)}
+		r.Running, r.Total = client.Replicas(s, cs)
+		r.Detail = r.State.String()
+		var ports []client.Port
+		for _, c := range cs {
+			if c.OneOff {
+				continue
+			}
+			ports = append(ports, c.Ports...)
+			if r.State == client.Failed && client.ContainerState(c) == client.Failed {
+				r.Detail = fmt.Sprintf("exited (%d)", c.ExitCode)
+			}
+		}
+		sort.Slice(ports, func(i, j int) bool { return ports[i].Host < ports[j].Host })
+		r.Ports = client.FormatPorts(ports)
+		if m.busy[s.Name] > 0 {
+			r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
+		}
+		rows = append(rows, r)
+	}
+	m.rows = rows
+	if m.cursor >= len(rows) {
+		m.cursor = max(len(rows)-1, 0)
+	}
+}
+
+// selected returns the service under the cursor ("" when there is none).
+func (m *Model) selected() string {
+	if m.cursor < len(m.rows) {
+		return m.rows[m.cursor].Name
+	}
+	return ""
+}
+
+// targets are the services an action applies to: the marked ones, or the
+// service under the cursor.
+func (m *Model) targets() []string {
+	var out []string
+	for _, r := range m.rows {
+		if m.marked[r.Name] {
+			out = append(out, r.Name)
+		}
+	}
+	if len(out) == 0 && m.selected() != "" {
+		out = []string{m.selected()}
+	}
+	return out
+}
+
+// logFilter is the set of services whose logs are shown (nil: all).
+func (m *Model) logFilter() map[string]bool {
+	ts := m.targets()
+	if len(ts) == 0 {
+		return nil
+	}
+	f := make(map[string]bool, len(ts))
+	for _, t := range ts {
+		f[t] = true
+	}
+	return f
+}
+
+func (m *Model) pushActivity(a activity) {
+	m.activity = append(m.activity, a)
+	if len(m.activity) > maxActivity {
+		m.activity = append(m.activity[:0], m.activity[len(m.activity)-maxActivity:]...)
+	}
+}
+
+func (m *Model) lastActivity() (activity, bool) {
+	if len(m.activity) == 0 {
+		return activity{}, false
+	}
+	return m.activity[len(m.activity)-1], true
+}
+
+func joinNames(ns []string) string { return strings.Join(ns, " ") }
+
+var _ tea.Model = (*Model)(nil)
