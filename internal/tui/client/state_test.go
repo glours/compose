@@ -73,6 +73,6 @@ func TestServiceState(t *testing.T) {
 }
 
 func TestFormatPorts(t *testing.T) {
-	got := FormatPorts([]Port{{Host: 8080, Container: 80}, {Host: 8080, Container: 80}, {Host: 443, Container: 443}, {Container: 9}})
+	got := FormatPorts([]Port{{Host: 8080, Container: 80}, {Host: 8080, Container: 80}, {Host: 443, Container: 443}, {Container: 9}}, "→")
 	assert.Equal(t, got, "8080→80, 443")
 }

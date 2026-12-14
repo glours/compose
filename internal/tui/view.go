@@ -108,21 +108,29 @@ func padTo(s string, w int) string {
 	return s
 }
 
-func trunc(s string, w int) string {
+// ell, dot and rule are the punctuation of the frame, with ASCII fallbacks.
+func (m *Model) ell() string  { return m.pick("…", "~") }
+func (m *Model) dot() string  { return m.pick("·", "-") }
+func (m *Model) rule() string { return m.pick("──", "--") }
+
+func (m *Model) pick(unicode, ascii string) string {
+	if m.opts.ASCII {
+		return ascii
+	}
+	return unicode
+}
+
+func (m *Model) trunc(s string, w int) string {
 	if w <= 0 {
 		return ""
 	}
 	if lipgloss.Width(s) <= w {
 		return s
 	}
-	return ansi.Truncate(s, w, m0Ellipsis(w))
-}
-
-func m0Ellipsis(w int) string {
 	if w < 2 {
-		return ""
+		return ansi.Truncate(s, w, "")
 	}
-	return "…"
+	return ansi.Truncate(s, w, m.ell())
 }
 
 func (m *Model) compactBody(h int) string {
@@ -201,10 +209,7 @@ func (m *Model) headerView() string {
 	for _, g := range order {
 		counts = append(counts, fmt.Sprintf("%d%s", n[g], g))
 	}
-	left := m.th.Header.Render(" Compose Deck ") + "▸ " + m.project.Name
-	if m.opts.ASCII {
-		left = m.th.Header.Render(" Compose Deck ") + "> " + m.project.Name
-	}
+	left := m.th.Header.Render(" Compose Deck ") + m.pick("▸", ">") + " " + m.trunc(oneLine(m.project.Name), 24)
 	if len(counts) > 0 {
 		left += "  " + strings.Join(counts, " ")
 	}
@@ -216,10 +221,11 @@ func (m *Model) headerView() string {
 	if !m.now.IsZero() {
 		right += "  " + m.now.Format("15:04")
 	}
-	gap := m.w - lipgloss.Width(left) - lipgloss.Width(right) - 1
-	if gap < 1 {
-		gap = 1
+	// the engine badge and the clock win over the rest of the header
+	if room := m.w - lipgloss.Width(right) - 2; lipgloss.Width(left) > room {
+		left = ansi.Truncate(left, max(room, 0), "")
 	}
+	gap := max(m.w-lipgloss.Width(left)-lipgloss.Width(right)-1, 1)
 	return left + strings.Repeat(" ", gap) + right
 }
 
@@ -230,7 +236,7 @@ func (m *Model) engineBadge() string {
 	case m.stale:
 		return m.th.Warn.Render(m.th.Glyph(client.Starting) + " stale")
 	case m.phase == phaseLoading || !m.loaded:
-		return m.th.Muted.Render("connecting…")
+		return m.th.Muted.Render("connecting" + m.ell())
 	default:
 		return m.th.OK.Render(m.th.Glyph(client.Running) + " engine")
 	}
@@ -259,7 +265,7 @@ func (m *Model) statusLine() string {
 }
 
 func (m *Model) activityLine(a activity, w int, withCmd bool) string {
-	g, st := "…", m.th.Warn
+	g, st := m.ell(), m.th.Warn
 	switch a.Status {
 	case client.OpDone:
 		g, st = m.th.Glyph(client.Healthy), m.th.OK
@@ -277,7 +283,7 @@ func (m *Model) activityLine(a activity, w int, withCmd bool) string {
 			line = padTo(line, w-cmdW) + m.th.Muted.Render("$ "+a.Cmd)
 		}
 	}
-	return trunc(line, w)
+	return m.trunc(line, w)
 }
 
 func (m *Model) servicesPanel(w, h int, lay layout) string {
@@ -293,7 +299,7 @@ func (m *Model) servicesPanel(w, h int, lay layout) string {
 	lines := make([]string, 0, h)
 	if lay != layoutCompact {
 		hdr := "    " + padTo("SERVICE", nameW) + " " + padTo("STATE", 16) + " " + padTo("REPL", 5) + " PORTS"
-		lines = append(lines, m.th.Muted.Render(trunc(hdr, inner)))
+		lines = append(lines, m.th.Muted.Render(m.trunc(hdr, inner)))
 	}
 	// keep the cursor visible
 	avail := h - 2 - len(lines)
@@ -336,15 +342,15 @@ func (m *Model) serviceLine(i, nameW, inner int, lay layout) string {
 	if !m.loaded {
 		detail = "loading"
 	}
-	name := padTo(trunc(r.Name, nameW), nameW)
+	name := padTo(m.trunc(r.Name, nameW), nameW)
 	var line string
 	if lay == layoutCompact {
 		line = cur + mark + glyph + " " + name + " " + m.th.ForState(state).Render(detail)
 	} else {
 		repl := fmt.Sprintf("%d/%d", r.Running, max(r.Total, r.Spec.Replicas))
-		line = cur + mark + glyph + " " + name + " " + padTo(m.th.ForState(state).Render(trunc(detail, 16)), 16) + " " + padTo(repl, 5) + " " + r.Ports
+		line = cur + mark + glyph + " " + name + " " + padTo(m.th.ForState(state).Render(m.trunc(detail, 16)), 16) + " " + padTo(repl, 5) + " " + r.Ports
 	}
-	line = trunc(line, inner)
+	line = m.trunc(line, inner)
 	if i == m.cursor && m.focus == paneServices {
 		return m.th.Selected.Render(padTo(ansi.Strip(line), inner))
 	}
@@ -355,7 +361,8 @@ func (m *Model) logsPanel(w, h int) string {
 	inner := w - 2
 	rows := h - 2
 	filter := m.logFilter()
-	lines := m.logs.Tail(filter, rows, m.scroll)
+	scroll := min(m.scroll, max(m.logs.Len(filter)-1, 0))
+	lines := m.logs.Tail(filter, rows, scroll)
 	prefixW := 0
 	for _, l := range lines {
 		prefixW = max(prefixW, lipgloss.Width(l.Container))
@@ -368,14 +375,14 @@ func (m *Model) logsPanel(w, h int) string {
 	}
 	for _, l := range lines {
 		if l.Kind == client.LogStatus {
-			out = append(out, m.th.Muted.Render(trunc("── "+l.Text+" ──", inner)))
+			out = append(out, m.th.Muted.Render(m.trunc(m.rule()+" "+l.Text+" "+m.rule(), inner)))
 			continue
 		}
 		style := m.th.ServiceStyle(m.serviceIndex(l.Service))
-		out = append(out, style.Render(padTo(trunc(l.Container, prefixW), prefixW))+" "+sep+" "+trunc(l.Text, inner-prefixW-3))
+		out = append(out, style.Render(padTo(m.trunc(l.Container, prefixW), prefixW))+" "+sep+" "+m.trunc(l.Text, inner-prefixW-3))
 	}
 	if len(out) == 0 {
-		out = append(out, m.th.Muted.Render(" waiting for log lines…"))
+		out = append(out, m.th.Muted.Render(" waiting for log lines"+m.ell()))
 	}
 	title := "[Logs] "
 	if names := m.targets(); len(names) > 0 {
@@ -385,10 +392,10 @@ func (m *Model) logsPanel(w, h int) string {
 	if !m.follow {
 		state = "paused"
 		if m.scroll > 0 {
-			state = fmt.Sprintf("paused -%d", m.scroll)
+			state = fmt.Sprintf("paused -%d", scroll)
 		}
 	}
-	footer := fmt.Sprintf("%s · %d lines", state, m.logs.Len(filter))
+	footer := fmt.Sprintf("%s %s %d lines", state, m.dot(), m.logs.Len(filter))
 	return m.box(title+" ", footer, out, w, h, m.focus == paneLogs)
 }
 
@@ -448,8 +455,8 @@ func (m *Model) engineDownView() string {
 		"  host:    " + host,
 	}
 	if m.engineErr != nil {
-		lines = append(lines, "  error:   "+trunc(m.engineErr.Error(), m.w-12))
+		lines = append(lines, "  error:   "+m.trunc(oneLine(m.engineErr.Error()), m.w-12))
 	}
-	lines = append(lines, "", fmt.Sprintf("  retrying in up to %s · r retry now · q quit", retry), "  check: docker context ls · docker info")
+	lines = append(lines, "", fmt.Sprintf("  retrying in up to %s %s r retry now %s q quit", retry, m.dot(), m.dot()), "  check: docker context ls "+m.dot()+" docker info")
 	return m.headerView() + "\n" + strings.Join(lines, "\n")
 }

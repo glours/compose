@@ -130,6 +130,7 @@ type Model struct {
 	lastLog       time.Time
 	lastEvent     time.Time
 	psPending     bool
+	pingTimer     bool
 
 	ops      map[int]*op
 	opSeq    int
@@ -143,7 +144,7 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		c:          c,
 		sup:        sup,
 		opts:       o,
-		keys:       newKeymap(),
+		keys:       newKeymap(o.ASCII),
 		dark:       true,
 		project:    c.Project(),
 		containers: map[string]client.Container{},
@@ -195,7 +196,7 @@ func (m *Model) rebuild() {
 			}
 		}
 		sort.Slice(ports, func(i, j int) bool { return ports[i].Host < ports[j].Host })
-		r.Ports = client.FormatPorts(ports)
+		r.Ports = client.FormatPorts(ports, m.pick("→", "->"))
 		if m.busy[s.Name] > 0 {
 			r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
 		}
@@ -244,6 +245,7 @@ func (m *Model) logFilter() map[string]bool {
 }
 
 func (m *Model) pushActivity(a activity) {
+	a.Text, a.Verb, a.Cmd = oneLine(a.Text), oneLine(a.Verb), oneLine(a.Cmd)
 	m.activity = append(m.activity, a)
 	if len(m.activity) > maxActivity {
 		m.activity = append(m.activity[:0], m.activity[len(m.activity)-maxActivity:]...)

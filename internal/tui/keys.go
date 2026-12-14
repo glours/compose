@@ -27,14 +27,18 @@ type keymap struct {
 	Quit                  key.Binding
 }
 
-func newKeymap() keymap {
+func newKeymap(ascii bool) keymap {
+	space, enter := "␣", "⏎"
+	if ascii {
+		space, enter = "spc", "ret"
+	}
 	return keymap{
 		Up:      key.NewBinding(key.WithKeys("k", "up"), key.WithHelp("jk", "move")),
 		Down:    key.NewBinding(key.WithKeys("j", "down")),
 		Top:     key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/bottom")),
 		Bottom:  key.NewBinding(key.WithKeys("G", "end")),
-		Mark:    key.NewBinding(key.WithKeys("space"), key.WithHelp("␣", "mark")),
-		Enter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp("⏎", "logs")),
+		Mark:    key.NewBinding(key.WithKeys("space"), key.WithHelp(space, "mark")),
+		Enter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "logs")),
 		Back:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 		Follow:  key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
 		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),

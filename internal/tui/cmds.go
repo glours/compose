@@ -52,7 +52,10 @@ func (m *Model) startEvents(gen int, since time.Time) tea.Cmd {
 	c, sup := m.c, m.sup
 	return func() tea.Msg {
 		p := newPump[client.Event](pumpCap)
-		sup.Go(func(ctx context.Context) {
+		ctx, cancel := context.WithCancel(sup.ctx)
+		p.cancel = cancel
+		sup.Go(func(context.Context) {
+			defer cancel()
 			p.finish(c.Events(ctx, since, p.push))
 		})
 		return eventsStartedMsg{gen: gen, p: p}
@@ -63,7 +66,10 @@ func (m *Model) startLogs(gen int, tail string, since time.Time) tea.Cmd {
 	c, sup := m.c, m.sup
 	return func() tea.Msg {
 		p := newPump[client.LogLine](pumpCap)
-		sup.Go(func(ctx context.Context) {
+		ctx, cancel := context.WithCancel(sup.ctx)
+		p.cancel = cancel
+		sup.Go(func(context.Context) {
+			defer cancel()
 			p.finish(c.Logs(ctx, client.LogQuery{Tail: tail, Since: since, Follow: true}, p.push))
 		})
 		return logsStartedMsg{gen: gen, p: p}
@@ -74,7 +80,10 @@ func (m *Model) startRestart(id int, services []string) tea.Cmd {
 	c, sup := m.c, m.sup
 	return func() tea.Msg {
 		p := newPump[client.OpEvent](256)
-		sup.Go(func(ctx context.Context) {
+		ctx, cancel := context.WithCancel(sup.ctx)
+		p.cancel = cancel
+		sup.Go(func(context.Context) {
+			defer cancel()
 			p.finish(c.Restart(ctx, services, p.push))
 		})
 		return opStartedMsg{id: id, p: p, at: time.Now()}

@@ -51,11 +51,16 @@ func keyMsg(s string) tea.KeyPressMsg {
 // with a handful of log lines.
 func shopModel(t *testing.T, w, h int) (*Model, *fake.Fake) {
 	t.Helper()
+	return shopModelOpts(t, w, h, Options{})
+}
+
+func shopModelOpts(t *testing.T, w, h int, o Options) (*Model, *fake.Fake) {
+	t.Helper()
 	p, cs := fake.Shop()
 	f := fake.New(p, cs)
 	sup := newSupervisor(t.Context())
 	t.Cleanup(func() { sup.Stop(time.Second) })
-	m := New(f, sup, Options{})
+	m := New(f, sup, o)
 	send(m, tea.WindowSizeMsg{Width: w, Height: h}, tickMsg(t0), pingMsg{at: t0}, psMsg{cs: cs, at: t0})
 	var lines []client.LogLine
 	for i, l := range []struct{ svc, ctr, txt string }{

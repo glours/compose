@@ -79,3 +79,40 @@ func TestSupervisorStopWaits(t *testing.T) {
 	s.Go(func(ctx context.Context) { <-ctx.Done() })
 	s.Stop(time.Second)
 }
+
+func TestPumpDoesNotLoseItemsPushedBeforeFinish(t *testing.T) {
+	p := newPump[int](10)
+	p.push(1)
+	cmd := p.next(t.Context(), time.Millisecond, batch, end)
+	p.finish(nil)
+	p.push(2) // too late for the producer contract, but still delivered when done wins the race
+	got := cmd().(batchMsg)
+	assert.Assert(t, len(got.items) >= 1)
+	rest := p.next(t.Context(), time.Millisecond, batch, end)()
+	if b, ok := rest.(batchMsg); ok {
+		rest = p.next(t.Context(), time.Millisecond, batch, end)()
+		assert.Equal(t, len(b.items)+len(got.items), 2)
+	}
+	_, ended := rest.(endMsg)
+	assert.Assert(t, ended)
+}
+
+func TestSupervisorRefusesAfterStop(t *testing.T) {
+	s := newSupervisor(t.Context())
+	s.Stop(time.Second)
+	ran := false
+	s.Go(func(context.Context) { ran = true })
+	s.Stop(time.Second)
+	assert.Assert(t, !ran)
+}
+
+func TestStopCancelsTheProducer(t *testing.T) {
+	defer verifyNoLeaks(t)
+	s := newSupervisor(t.Context())
+	p := newPump[int](1)
+	ctx, cancel := context.WithCancel(s.ctx)
+	p.cancel = cancel
+	s.Go(func(context.Context) { <-ctx.Done(); p.finish(ctx.Err()) })
+	p.stop()
+	s.Stop(time.Second)
+}

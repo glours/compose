@@ -25,9 +25,11 @@ import (
 // supervisor owns every goroutine the TUI starts, so that exiting waits for
 // them. Goroutines are only started from tea.Cmds, never from Update.
 type supervisor struct {
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	ctx     context.Context
+	cancel  context.CancelFunc
+	mu      sync.Mutex
+	stopped bool
+	wg      sync.WaitGroup
 }
 
 func newSupervisor(parent context.Context) *supervisor {
@@ -37,7 +39,13 @@ func newSupervisor(parent context.Context) *supervisor {
 
 // Go runs f in a tracked goroutine.
 func (s *supervisor) Go(f func(ctx context.Context)) {
+	s.mu.Lock()
+	if s.stopped { // a Cmd that outlived Run: nothing may start any more
+		s.mu.Unlock()
+		return
+	}
 	s.wg.Add(1)
+	s.mu.Unlock()
 	go func() {
 		defer s.wg.Done()
 		f(s.ctx)
@@ -46,6 +54,9 @@ func (s *supervisor) Go(f func(ctx context.Context)) {
 
 // Stop cancels everything and waits up to timeout for the goroutines to end.
 func (s *supervisor) Stop(timeout time.Duration) {
+	s.mu.Lock()
+	s.stopped = true
+	s.mu.Unlock()
 	s.cancel()
 	done := make(chan struct{})
 	go func() {

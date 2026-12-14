@@ -64,6 +64,7 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 	if err != nil {
 		return err
 	}
+	// the deprecated --no-ansi is not honoured: use --ansi never or NO_COLOR
 	ansi, err = resolveAnsiMode(cmd, ansi, false)
 	if err != nil {
 		return err

@@ -240,3 +240,69 @@ func TestCheckTTY(t *testing.T) {
 		assert.Error(t, CheckTTY(c[0], c[1]), NonTTYMessage)
 	}
 }
+
+func TestOpErrorTextCannotBreakTheFrame(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "r")
+	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
+	m.Update(opDoneMsg{id: 1, err: errors.New("line1\nline2\tx\x1b[31mred"), at: t0.Add(time.Second)})
+	lines := strings.Split(frame(m), "\n")
+	assert.Equal(t, len(lines), 24)
+	for _, l := range lines {
+		assert.Equal(t, len([]rune(l)), 80, "%q", l)
+		assert.Assert(t, !strings.ContainsAny(l, "\t\x1b"))
+	}
+	assert.Assert(t, strings.Contains(frame(m), "line1 line2 xred"))
+}
+
+func TestPausedScrollStaysWithinTheBuffer(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "enter", "k") // pause the api logs
+	batch := make([]client.LogLine, 3000)
+	for i := range batch {
+		batch[i] = client.LogLine{Service: "worker", Container: "worker-1", Text: "x"}
+	}
+	send(m, logsMsg{gen: 1, batch: batch})
+	assert.Equal(t, m.scroll, 1, "lines of hidden services do not move the viewport")
+	press(m, "G", "g")
+	send(m, logsMsg{gen: 1, batch: []client.LogLine{{Service: "api", Container: "api-1", Text: "y"}}})
+	assert.Assert(t, m.scroll < m.logs.Len(m.logFilter()))
+	assert.Assert(t, !strings.Contains(frame(m), "waiting for log lines"))
+}
+
+func TestOnePingRetryChain(t *testing.T) {
+	p, cs := fake.Shop()
+	m := New(fake.New(p, cs), newSupervisor(t.Context()), Options{})
+	_, first := m.Update(pingMsg{err: errTest, at: t0})
+	assert.Assert(t, first != nil)
+	_, second := m.Update(pingMsg{err: errTest, at: t0}) // e.g. after pressing r
+	assert.Assert(t, second == nil, "a retry is already scheduled")
+	m.Update(retryPingMsg{})
+	_, third := m.Update(pingMsg{err: errTest, at: t0})
+	assert.Assert(t, third != nil)
+	// once up, a late failing probe does not take the dashboard down
+	m.Update(pingMsg{at: t0})
+	m.Update(pingMsg{err: errTest, at: t0})
+	assert.Equal(t, m.phase, phaseDashboard)
+}
+
+func TestFirstPsFailureRetries(t *testing.T) {
+	p, cs := fake.Shop()
+	m := New(fake.New(p, cs), newSupervisor(t.Context()), Options{})
+	_, cmd := m.Update(psMsg{err: errTest, at: t0})
+	assert.Assert(t, cmd != nil)
+	assert.Assert(t, !m.loaded)
+}
+
+func TestDroppedEventsTriggerReconcile(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	_, cmd := m.Update(eventsMsg{gen: 1, dropped: 5})
+	assert.Assert(t, cmd != nil)
+	assert.Assert(t, m.psPending)
+}
+
+func TestLongProjectNameKeepsEngineBadge(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.project.Name = strings.Repeat("very-long-project-name-", 5)
+	assert.Assert(t, strings.Contains(strings.Split(frame(m), "\n")[0], "engine  14:02"))
+}

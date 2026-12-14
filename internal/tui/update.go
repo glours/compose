@@ -51,9 +51,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pingMsg:
 		cmd = m.onPing(msg)
 	case retryPingMsg:
+		m.pingTimer = false
 		cmd = m.pingCmd()
 	case psMsg:
-		m.onPs(msg)
+		cmd = m.onPs(msg)
 	case psRequestMsg:
 		cmd = m.psCmd()
 	case eventsStartedMsg, logsStartedMsg, eventsMsg, logsMsg, streamEndedMsg, retryMsg:
@@ -66,16 +67,19 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 func (m *Model) onPing(msg pingMsg) tea.Cmd {
 	m.now = msg.at
+	if m.phase == phaseDashboard { // a late answer of an old probe
+		return nil
+	}
 	if msg.err != nil {
 		m.phase, m.engineErr = phaseEngineDown, msg.err
 		m.pingTries++
+		if m.pingTimer { // one retry chain at a time
+			return nil
+		}
+		m.pingTimer = true
 		return retryAfter(backoffFor(m.pingTries), retryPingMsg{})
 	}
-	wasDashboard := m.phase == phaseDashboard
 	m.phase, m.engineErr, m.pingTries, m.stale = phaseDashboard, nil, 0, false
-	if wasDashboard {
-		return nil
-	}
 	m.evGen++
 	m.logGen++
 	return tea.Batch(m.psCmd(), m.startEvents(m.evGen, time.Time{}), m.startLogs(m.logGen, "200", time.Time{}))
@@ -86,12 +90,16 @@ func backoffFor(tries int) time.Duration {
 	return min(d, maxBackoff)
 }
 
-func (m *Model) onPs(msg psMsg) {
+func (m *Model) onPs(msg psMsg) tea.Cmd {
 	m.now = msg.at
 	m.psPending = false
 	if msg.err != nil {
 		m.noteError("ps", msg.err)
-		return
+		if !m.loaded { // the table is blank until a Ps succeeds
+			m.psPending = true
+			return retryAfter(2*time.Second, psRequestMsg{})
+		}
+		return nil
 	}
 	m.containers = make(map[string]client.Container, len(msg.cs))
 	for _, c := range msg.cs {
@@ -99,6 +107,7 @@ func (m *Model) onPs(msg psMsg) {
 	}
 	m.loaded = true
 	m.rebuild()
+	return nil
 }
 
 func (m *Model) noteError(verb string, err error) {
@@ -111,13 +120,13 @@ func (m *Model) onStream(msg tea.Msg) tea.Cmd {
 	switch msg := msg.(type) {
 	case eventsStartedMsg:
 		if msg.gen != m.evGen {
-			msg.p.finish(nil)
+			msg.p.stop()
 			return nil
 		}
 		return m.nextEvents(msg.gen, msg.p)
 	case logsStartedMsg:
 		if msg.gen != m.logGen {
-			msg.p.finish(nil)
+			msg.p.stop()
 			return nil
 		}
 		return m.nextLogs(msg.gen, msg.p)
@@ -127,13 +136,16 @@ func (m *Model) onStream(msg tea.Msg) tea.Cmd {
 		}
 		m.backoff[kindEvents] = 0
 		m.stale = false
-		return tea.Batch(m.applyEvents(msg.batch), m.nextEvents(msg.gen, msg.p))
+		return tea.Batch(m.applyEvents(msg.batch, msg.dropped > 0), m.nextEvents(msg.gen, msg.p))
 	case logsMsg:
 		if msg.gen != m.logGen {
 			return nil
 		}
 		m.backoff[kindLogs] = 0
 		m.applyLogs(msg.batch)
+		if msg.dropped > 0 {
+			m.pushActivity(activity{At: m.now, Verb: "logs", Status: client.OpWarning, Text: strconv.Itoa(msg.dropped) + " lines dropped (slow terminal)"})
+		}
 		return m.nextLogs(msg.gen, msg.p)
 	case streamEndedMsg:
 		return m.onStreamEnded(msg)
@@ -171,7 +183,11 @@ func (m *Model) onRetry(msg retryMsg) tea.Cmd {
 			return nil
 		}
 		m.evGen++
-		return m.startEvents(m.evGen, m.lastEvent)
+		since := m.lastEvent
+		if !since.IsZero() {
+			since = since.Add(time.Nanosecond) // the last event was applied already
+		}
+		return tea.Batch(m.startEvents(m.evGen, since), m.psCmd())
 	}
 	if msg.gen != m.logGen {
 		return nil
@@ -181,18 +197,24 @@ func (m *Model) onRetry(msg retryMsg) tea.Cmd {
 }
 
 func (m *Model) applyLogs(batch []client.LogLine) {
+	filter := m.logFilter()
+	shown := 0
 	for _, l := range batch {
 		m.logs.Append(l)
+		if filter == nil || filter[l.Service] {
+			shown++
+		}
 	}
 	if m.scroll > 0 && !m.follow {
-		m.scroll += len(batch) // keep the viewport anchored while paused
+		// keep the viewport anchored while paused, within what is stored
+		m.scroll = min(m.scroll+shown, max(m.logs.Len(filter)-1, 0))
 	}
 }
 
 // applyEvents folds raw engine events into the container table and returns
 // the command that reconciles with Ps after a quiet period.
-func (m *Model) applyEvents(batch []client.Event) tea.Cmd {
-	changed := false
+func (m *Model) applyEvents(batch []client.Event, dropped bool) tea.Cmd {
+	changed := dropped // lost events: let Ps say what the state is
 	for _, e := range batch {
 		if e.Time.After(m.lastEvent) {
 			m.lastEvent = e.Time
@@ -292,7 +314,7 @@ func (m *Model) onOp(msg tea.Msg) tea.Cmd {
 	case opStartedMsg:
 		o := m.ops[msg.id]
 		if o == nil {
-			msg.p.finish(nil)
+			msg.p.stop()
 			return nil
 		}
 		o.started = msg.at
@@ -305,7 +327,7 @@ func (m *Model) onOp(msg tea.Msg) tea.Cmd {
 		}
 		for _, e := range msg.events {
 			if e.Text != "" {
-				o.last = strings.TrimSpace(e.Resource + " " + e.Text)
+				o.last = oneLine(strings.TrimSpace(e.Resource + " " + e.Text))
 			}
 		}
 		m.refreshOpEntry(o, client.OpWorking)
@@ -336,7 +358,7 @@ func (m *Model) onOpDone(msg opDoneMsg) tea.Cmd {
 			continue
 		}
 		if msg.err != nil {
-			a.Status, a.Text = client.OpError, fmt.Sprintf("%s failed after %s: %v", joinNames(o.services), elapsed, msg.err)
+			a.Status, a.Text = client.OpError, oneLine(fmt.Sprintf("%s failed after %s: %v", joinNames(o.services), elapsed, msg.err))
 		} else {
 			a.Status, a.Text = client.OpDone, fmt.Sprintf("%s done in %s", joinNames(o.services), elapsed)
 		}
@@ -351,7 +373,7 @@ func (m *Model) refreshOpEntry(o *op, st client.OpStatus) {
 			a.Status = st
 			a.Text = joinNames(o.services)
 			if o.last != "" {
-				a.Text += " · " + o.last
+				a.Text += " " + m.dot() + " " + o.last
 			}
 		}
 	}

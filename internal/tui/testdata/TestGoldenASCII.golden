@@ -1,13 +1,13 @@
- Compose Deck > shop  1x 5+ 2*  watch: off                      * engine  14:02 
-+-[1]Svc ---------------++-[Logs] api -----------------------------------------+
-|> x api    unhealthy   ||api-1 | INFO  http: GET /orders/9912 200 14ms        |
-|  + cache  healthy     ||api-1 | ERROR pool: timeout acquiring connection (ma…|
+ Compose Deck > shop  1@ 5+ 2*  watch: off                      * engine  14:02 
++-[1]Svc ---------------++-[Logs] api (marked) --------------------------------+
+| +@ api    restarting  ||api-1 | INFO  http: GET /orders/9912 200 14ms        |
+|  + cache  healthy     ||api-1 | ERROR pool: timeout acquiring connection (ma~|
 |  + db     healthy     ||                                                     |
 |  * mail   running     ||                                                     |
 |  + proxy  healthy     ||                                                     |
 |  + queue  healthy     ||                                                     |
 |  + web    healthy     ||                                                     |
-|  * worker running     ||                                                     |
+|> * worker running     ||                                                     |
 |                       ||                                                     |
 |                       ||                                                     |
 |                       ||                                                     |
@@ -19,6 +19,6 @@
 |                       ||                                                     |
 |                       ||                                                     |
 |                       ||                                                     |
-+-----------------------++-----------------------------------follow · 2 lines--+
- no operation yet                                                               
- jk move  ␣ mark  ⏎ logs  r restart  q quit                                     
++-------------1 marked--++-----------------------------------follow - 2 lines--+
+ ~ restart api                                                                  
+ jk move  spc mark  ret logs  r restart  q quit                                 

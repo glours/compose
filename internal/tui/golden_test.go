@@ -85,8 +85,12 @@ func TestGoldenMarkedAndRestarting(t *testing.T) {
 }
 
 func TestGoldenASCII(t *testing.T) {
-	m, _ := shopModel(t, 80, 24)
-	m.opts.ASCII = true
-	m.th.ASCII = true
+	m, _ := shopModelOpts(t, 80, 24, Options{ASCII: true})
+	press(m, "space", "G", "r")
+	for _, b := range []byte(frame(m)) {
+		if b >= 0x80 {
+			t.Fatalf("non-ASCII byte in the ASCII frame:\n%s", frame(m))
+		}
+	}
 	goldenFrame(t, m)
 }

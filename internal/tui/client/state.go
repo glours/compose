@@ -150,8 +150,8 @@ func Replicas(spec ServiceSpec, cs []Container) (running, total int) {
 	return running, total
 }
 
-// FormatPorts renders published ports compactly: "8080→80, 443".
-func FormatPorts(ports []Port) string {
+// FormatPorts renders published ports compactly: "8080→80, 443" (with arrow "→").
+func FormatPorts(ports []Port, arrow string) string {
 	var parts []string
 	seen := map[string]bool{}
 	for _, p := range ports {
@@ -160,7 +160,7 @@ func FormatPorts(ports []Port) string {
 		}
 		s := strconv.Itoa(p.Host)
 		if p.Container != 0 && p.Container != p.Host {
-			s = fmt.Sprintf("%d→%d", p.Host, p.Container)
+			s = fmt.Sprintf("%d%s%d", p.Host, arrow, p.Container)
 		}
 		if !seen[s] {
 			seen[s] = true

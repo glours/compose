@@ -34,6 +34,7 @@ type pump[T any] struct {
 	buf     []T
 	max     int
 	dropped int
+	cancel  context.CancelFunc
 	err     error
 	notify  chan struct{}
 	done    chan struct{}
@@ -79,6 +80,14 @@ func (p *pump[T]) drain() ([]T, int) {
 	return b, d
 }
 
+// stop cancels the producer, if it has a context of its own, and ends the pump.
+func (p *pump[T]) stop() {
+	if p.cancel != nil {
+		p.cancel()
+	}
+	p.finish(nil)
+}
+
 func (p *pump[T]) result() error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -107,6 +116,10 @@ func (p *pump[T]) next(ctx context.Context, interval time.Duration, batch func([
 		}
 		select {
 		case <-p.done:
+			// the producer may have pushed its last items after the drain above
+			if items, dropped := p.drain(); len(items) > 0 || dropped > 0 {
+				return batch(items, dropped)
+			}
 			return end(p.result())
 		default:
 			// woken by a stale notification: wait again
