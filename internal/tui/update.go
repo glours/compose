@@ -48,7 +48,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case tea.BackgroundColorMsg:
 		m.dark = msg.IsDark()
-		m.th = theme.New(theme.Options{Dark: m.dark, ASCII: m.opts.ASCII})
+		m.th = theme.New(theme.Options{Dark: m.dark, ASCII: m.opts.ASCII, NoColor: m.opts.NoColor})
 	case tea.KeyPressMsg:
 		cmd = m.onKey(msg)
 	case tickMsg:

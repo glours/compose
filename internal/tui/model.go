@@ -210,7 +210,7 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		w:          80,
 		h:          24,
 	}
-	m.th = theme.New(theme.Options{Dark: m.dark, ASCII: o.ASCII})
+	m.th = theme.New(theme.Options{Dark: m.dark, ASCII: o.ASCII, NoColor: o.NoColor})
 	if c != nil {
 		m.project = c.Project()
 	} else {

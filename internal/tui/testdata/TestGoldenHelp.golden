@@ -1,24 +1,24 @@
- Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                      ● engine  14:02 
-┌─ Help ───────────────────────────────────────────────────────────────────────┐
-│ Services                                                                     │
-│  jk     move the cursor (or scroll the logs)                                 │
-│  g/G    jump to the top / bottom                                             │
-│  ␣      mark a service: logs and actions then apply to the marked ones       │
-│  ⏎      open: focus the logs, a project or a directory                       │
-│  !      jump to the next service in trouble and open its Health tab          │
-│ Actions                                                                      │
-│  U      up: create and start the whole project                               │
-│  r      restart the marked services (or the one under the cursor)            │
-│  W      start / stop watching files (docker compose watch)                   │
-│  D      down: stop and remove the project, with a confirmation               │
-│ Main panel                                                                   │
-│  [ ]    switch the main panel between Logs and Health                        │
-│  l      back to the Logs tab                                                 │
-│  f      follow / pause the logs                                              │
-│  esc    go back                                                              │
-│ Other                                                                        │
-│  q      quit                                                                 │
-│ any key closes this help                                                     │
-└──────────────────────────────────────────────────────────────────────────────┘
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                    watch: off   ● engine  14:02 
+▌ ╭─ Help ───────────────────────────────────────────────────────────────────╮t 
+╭─│ Services                                                                 │─╮
+│▌│   jk    move the cursor (or scroll the logs)                             │ │
+│ │   g/G   jump to the top / bottom                                         │ │
+│ │   ␣     mark a service: logs and actions then apply to the marked ones   │ │
+│ │   ⏎     open: focus the logs, a project or a directory                   │ │
+│ │   !     jump to the next service in trouble and open its Health tab      │ │
+│ │ Actions                                                                  │ │
+│ │   U     up: create and start the whole project                           │ │
+│ │   r     restart the marked services (or the one under the cursor)        │ │
+╰─│   W     start / stop watching files (docker compose watch)               │ │
+╭─│   D     down: stop and remove the project, with a confirmation           │ │
+│ │ Main panel                                                               │ │
+│ │   [ ]   switch the main panel between Logs and Health                    │ │
+│ │   l     back to the Logs tab                                             │ │
+│ │   f     follow / pause the logs                                          │ │
+│ │   esc   go back                                                          │ │
+│ │ Other                                                                    │ │
+│ │   q     quit                                                             │ │
+│ │ any key closes this help                                                 │ │
+╰─╰──────────────────────────────────────────────────────────────────────────╯─╯
  no operation yet                                                               
  jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

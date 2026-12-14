@@ -1,6 +1,6 @@
- Compose Deck ▸ shop  watch: off                             connecting…  14:02 
-┌─[1]Svc ───────────────┐┌─[Logs] Health api ──────────────────────────────────┐
-│> · api    loading     ││ waiting for log lines…                              │
+ ◆ Compose Deck  shop                           watch: off   connecting…  14:02 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  api ─────────── ● follow · 0 lines ─╮
+│▌ · api    loading     ││ waiting for log lines…                              │
 │  · cache  loading     ││                                                     │
 │  · db     loading     ││                                                     │
 │  · mail   loading     ││                                                     │
@@ -8,17 +8,17 @@
 │  · queue  loading     ││                                                     │
 │  · web    loading     ││                                                     │
 │  · worker loading     ││                                                     │
+╰───────────────────────╯│                                                     │
+╭─ · api ───────────────╮│                                                     │
+│ not created           ││                                                     │
+│ 0/1 replicas          ││                                                     │
+│ ports none            ││                                                     │
+│ needs · cache · db    ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-└───────────────────────┘└───────────────────────────────────follow · 0 lines──┘
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
  jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

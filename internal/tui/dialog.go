@@ -27,6 +27,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/theme"
 )
 
 // armDelay is how long a confirmation ignores the confirm key after it opens
@@ -114,69 +115,98 @@ func (m *Model) rearm() tea.Cmd {
 	return nil // a non-destructive dialog keeps waiting for its timer
 }
 
-// dialogView renders the dialog as a box of at most w columns.
+// dialogView renders the dialog as a panel of at most w columns.
 func (m *Model) dialogView(w int) []string {
 	d := m.dialog
 	width := min(w-4, 66)
-	check := func(on bool) string {
-		if on {
-			return "[x]"
+	pen := m.th.On(theme.Raised)
+	destructive := d.destructive()
+	check := func(on, risky bool) string {
+		role := theme.Muted
+		switch {
+		case on && risky:
+			role = theme.Err
+		case on:
+			role = theme.Accent
 		}
-		return "[ ]"
+		if on {
+			return pen.Bold(role, "[x]")
+		}
+		return pen.Text(role, "[ ]")
 	}
+	opt := func(k string) string { return m.th.Keycap(k) + pen.Sp(1) }
 	count := "its containers"
 	if m.loaded {
 		count = fmt.Sprintf("%d containers", len(m.containers))
 	}
-	vols := "none declared"
-	if len(m.project.Volumes) > 0 {
-		vols = strings.Join(m.project.Volumes, " "+m.dot()+" ")
+	volRole := theme.Sub
+	if d.volumes {
+		volRole = theme.Err
 	}
 	imgs := "none"
 	if d.images != "" {
 		imgs = d.images
 	}
-	confirm := "[ Down y ]"
-	if !d.armed {
-		confirm = "[ Down y ] (armed in 1s)"
+	imgRole := theme.Sub
+	if d.images != "" {
+		imgRole = theme.Err
+	}
+	cancel := m.th.On(theme.Key).Bold(theme.Fg, "[ Cancel esc ]")
+	var confirm string
+	switch {
+	case !d.armed:
+		confirm = m.th.On(theme.Key).Text(theme.Muted, "[ Down y ]") + pen.Text(theme.Muted, " (armed in 1s)")
+	case destructive:
+		confirm = m.th.On(theme.Danger).Bold(theme.Err, "[ Down y ]")
+	default:
+		confirm = m.th.On(theme.AccentFill).Bold(theme.OnAccent, "[ Down y ]")
 	}
 	lines := []string{
 		"",
-		fmt.Sprintf(" Stops and removes %s and the project's networks.", count),
+		pen.Text(theme.Fg, fmt.Sprintf("Stops and removes %s and the project's networks.", count)),
 		"",
-		fmt.Sprintf(" %s v  remove named volumes %s data cannot be recovered:", check(d.volumes), m.dot()),
-		"        " + vols,
-		fmt.Sprintf(" %s i  remove images: %s (none %s local %s all)", check(d.images != ""), imgs, m.pick("▸", ">"), m.pick("▸", ">")),
-		fmt.Sprintf(" %s o  remove orphans", check(d.orphans)),
+		check(d.volumes, true) + pen.Sp(1) + opt("v") + pen.Text(theme.Fg, "remove named volumes ") + pen.Text(theme.Muted, m.dot()+" ") + pen.Text(volRole, "data cannot be recovered:"),
+		pen.Sp(8) + m.volumeList(width-6, volRole),
+		check(d.images != "", true) + pen.Sp(1) + opt("i") + pen.Text(theme.Fg, "remove images: ") + pen.Bold(imgRole, imgs) +
+			pen.Text(theme.Muted, fmt.Sprintf(" (none %s local %s all)", m.pick("▸", ">"), m.pick("▸", ">"))),
+		check(d.orphans, false) + pen.Sp(1) + opt("o") + pen.Text(theme.Fg, "remove orphans"),
 		"",
-		" $ " + downCmdline(d.request()),
+		m.th.On(theme.Key).Text(theme.Sub, " $ "+downCmdline(d.request())+" "),
 		"",
-		"   [ Cancel esc ]    " + confirm,
+		pen.Sp(1) + cancel + pen.Sp(4) + confirm,
 	}
-	title := "Down project \"" + m.trunc(oneLine(m.project.Name), 20) + "\""
-	if d.destructive() {
-		title += " " + m.dash() + " DESTROYS DATA"
+	spec := panelSpec{
+		title: pen.Bold(theme.Fg, "Down project \""+m.trunc(oneLine(m.project.Name), 20)+"\""),
+		lines: lines, w: width, h: len(lines) + 2, pad: 1, focus: !destructive, danger: destructive, surface: theme.Raised,
 	}
-	style := m.th.BorderFocus
-	if d.destructive() {
-		style = m.th.Error
+	if destructive {
+		spec.right = m.th.On(theme.Danger).Bold(theme.Err, " DESTROYS DATA ")
 	}
-	hz, vt, tl, tr, bl, br := "─", "│", "┌", "┐", "└", "┘"
-	if m.opts.ASCII {
-		hz, vt, tl, tr, bl, br = "-", "|", "+", "+", "+", "+"
-	}
-	inner := width - 2
-	top := tl + hz + title + " "
-	top += strings.Repeat(hz, max(inner+1-lipgloss.Width(top), 0)) + tr
-	out := []string{style.Render(ansi.Truncate(top, width, ""))}
-	for _, l := range lines {
-		out = append(out, style.Render(vt)+padTo(ansi.Truncate(l, inner, ""), inner)+style.Render(vt))
-	}
-	out = append(out, style.Render(bl+strings.Repeat(hz, inner)+br))
-	return out
+	return strings.Split(m.panel(spec), "\n")
 }
 
-func (m *Model) dash() string { return m.pick("—", "-") }
+// volumeList names the volumes `down --volumes` would remove, as many as fit
+// followed by how many more there are.
+func (m *Model) volumeList(w int, role theme.Role) string {
+	pen := m.th.On(theme.Raised)
+	vols := m.project.Volumes
+	if len(vols) == 0 {
+		return pen.Text(theme.Muted, "none declared")
+	}
+	sep := " " + m.dot() + " "
+	var out []string
+	used := 0
+	for i, v := range vols {
+		v = oneLine(v)
+		more := fmt.Sprintf(" +%d more", len(vols)-i-1)
+		if need := plainWidth(v) + plainWidth(sep) + plainWidth(more); i > 0 && used+need > w {
+			return strings.Join(out, pen.Text(theme.Muted, sep)) + pen.Text(theme.Muted, fmt.Sprintf(" +%d more", len(vols)-i))
+		}
+		out = append(out, pen.Text(role, v))
+		used += plainWidth(v) + plainWidth(sep)
+	}
+	return strings.Join(out, pen.Text(theme.Muted, sep))
+}
 
 // overlay draws box lines over the middle of the frame lines.
 func overlay(frame []string, box []string, w int) []string {
@@ -194,7 +224,7 @@ func overlay(frame []string, box []string, w int) []string {
 		left := ansi.Truncate(frame[r], x, "")
 		right := ansi.TruncateLeft(frame[r], x+bw, "")
 		// a wide rune cut by the box edge must not widen the line
-		frame[r] = padTo(ansi.Truncate(padTo(left, x)+b+right, w, ""), w)
+		frame[r] = padTo(ansi.Truncate(padTo(left, x)+ansi.ResetStyle+b+ansi.ResetStyle+right, w, ""), w)
 	}
 	return frame
 }

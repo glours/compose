@@ -24,9 +24,11 @@ import (
 
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/docker/compose/v5/internal/tui/client"
+	"github.com/docker/compose/v5/internal/tui/theme"
 )
 
 // projectsState is the state of the projects screen and of the file browser.
@@ -338,87 +340,169 @@ func (m *Model) openEntry(entries []client.Entry) tea.Cmd {
 // --- views -------------------------------------------------------------------
 
 func (m *Model) projectsBody(h int) string {
-	w := m.w
-	items := m.projectItems()
-	inner := w - 2
-	lines := []string{m.th.Muted.Render(m.trunc("    NAME                  STATUS                        CONFIG", inner))}
-	rows := h - 2 - 1
-	start := max(m.proj.cursor-rows+1, 0)
-	for i := start; i < len(items) && len(lines) < h-2; i++ {
-		it := items[i]
-		cur := " "
-		if i == m.proj.cursor {
-			cur = ">"
-		}
-		var line string
-		switch {
-		case it.browse:
-			line = cur + "  " + m.th.Accent.Render(it.label)
-		case it.target.Name == "":
-			line = cur + "  " + padTo(m.trunc(oneLine(it.label), 21), 21) + " " + padTo("", 29) + " " + oneLine(it.detail)
-		default:
-			cfg := oneLine(strings.Join(it.target.ConfigFiles, ", "))
-			line = cur + "  " + padTo(m.trunc(oneLine(it.label), 21), 21) + " " + padTo(m.trunc(oneLine(it.detail), 29), 29) + " " + cfg
-		}
-		line = m.trunc(line, inner)
-		if i == m.proj.cursor {
-			line = m.th.Selected.Render(padTo(ansi.Strip(line), inner))
-		}
-		lines = append(lines, line)
-	}
-	lines = append(lines, "")
-	switch {
-	case m.proj.opening != "":
-		lines = append(lines, m.th.Warn.Render(" opening "+m.proj.opening+m.ell()))
-	case m.proj.err != "":
-		lines = append(lines, m.th.Error.Render(" "+m.proj.err))
-	case m.proj.notice != "":
-		wrapped := strings.Split(ansi.Wrap(oneLine(m.proj.notice), max(w-4, 10), ""), "\n")
-		for _, l := range wrapped[:min(len(wrapped), 3)] {
-			lines = append(lines, m.th.Warn.Render(" "+l))
-		}
-	case !m.proj.loaded:
-		lines = append(lines, m.th.Muted.Render(" loading projects"+m.ell()))
-	case len(m.proj.list) == 0 && m.proj.here == nil:
-		lines = append(lines, m.th.Muted.Render(" no Compose project is running on this engine: open a Compose file below"))
-	}
-	title := "Projects "
-	return m.box(title, fmt.Sprintf("%d on the engine", len(m.proj.list)), lines, w, h, true)
+	return center(m.projectsPanels(min(m.w, 140), h), m.w, h)
 }
 
+func (m *Model) projectsPanels(w, h int) string {
+	listW := w
+	if w >= 120 {
+		listW = w - 52
+	}
+	pen := m.th.Plain()
+	items := m.projectItems()
+	inner := listW - 4
+	lines := []string{pen.Text(theme.Muted, "  NAME                  STATUS                        CONFIG")}
+	var notes []string
+	switch {
+	case m.proj.opening != "":
+		notes = []string{pen.Text(theme.Warn, "opening "+m.proj.opening+m.ell())}
+	case m.proj.err != "":
+		notes = []string{pen.Text(theme.Err, m.proj.err)}
+	case m.proj.notice != "":
+		wrapped := strings.Split(ansi.Wrap(oneLine(m.proj.notice), max(inner, 10), ""), "\n")
+		for _, l := range wrapped[:min(len(wrapped), 3)] {
+			notes = append(notes, pen.Text(theme.Warn, l))
+		}
+	case !m.proj.loaded:
+		notes = []string{pen.Text(theme.Muted, "loading projects"+m.ell())}
+	case len(m.proj.list) == 0 && m.proj.here == nil:
+		notes = []string{pen.Text(theme.Muted, "no Compose project is running on this engine: open a Compose file below")}
+	}
+	panelH := min(h, 2+1+len(items)+1+len(notes))
+	rows := panelH - 2 - 1 - 1 - len(notes)
+	start := max(m.proj.cursor-rows+1, 0)
+	for i := start; i < len(items) && len(lines) < 1+rows; i++ {
+		lines = append(lines, m.projectLine(i, items[i], inner))
+	}
+	lines = append(lines, "")
+	lines = append(lines, notes...)
+	list := m.panel(panelSpec{title: m.title(true, "Projects"), right: pen.Text(theme.Muted, fmt.Sprintf("%d on the engine", len(m.proj.list))), lines: lines, w: listW, h: panelH, pad: 1, focus: true})
+	if listW == w {
+		return list
+	}
+	cardH := max(panelH, 12)
+	return lipgloss.JoinHorizontal(lipgloss.Top, list, m.projectCardOf(items, w-listW, min(cardH, h)))
+}
+
+// projectLine draws a row of the projects list.
+func (m *Model) projectLine(i int, it projectItem, inner int) string {
+	pen := m.th.Plain()
+	sel := i == m.proj.cursor
+	if sel {
+		pen = m.th.On(theme.Focus)
+	}
+	cur := pen.Sp(1)
+	if sel {
+		cur = pen.Bold(theme.Accent, m.pick("▌", ">"))
+	}
+	var line string
+	switch {
+	case it.browse:
+		line = cur + pen.Sp(1) + pen.Bold(theme.Accent, it.label)
+	default:
+		name := pen.Bold(theme.Fg, pen.Pad(oneLine(it.label), 21))
+		if it.target.Name != "" {
+			name = pen.Svc(theme.HashIndex(it.label), pen.Pad(oneLine(it.label), 21))
+		}
+		detail := oneLine(it.detail)
+		role := theme.Muted
+		switch {
+		case strings.Contains(detail, "exited") || strings.Contains(detail, "dead") || strings.Contains(detail, "restarting"):
+			role = theme.Warn
+		case strings.Contains(detail, "running"):
+			role = theme.OK
+		}
+		cfg := oneLine(strings.Join(it.target.ConfigFiles, ", "))
+		if it.target.Name == "" {
+			detail, cfg = "", ""
+		}
+		line = cur + pen.Sp(1) + name + pen.Sp(1) + pen.Text(role, pen.Pad(detail, 29)) + pen.Sp(1) + pen.Text(theme.Sub, cfg)
+		if it.target.Name == "" {
+			line = cur + pen.Sp(1) + name + pen.Sp(1) + pen.Text(theme.Sub, pen.Pad("", 29)+" "+oneLine(it.detail))
+		}
+	}
+	return pen.Pad(line, inner)
+}
+
+// projectCardOf describes the selected project next to the list.
+func (m *Model) projectCardOf(items []projectItem, w, h int) string {
+	pen := m.th.Plain()
+	var lines []string
+	title := "Selected"
+	if m.proj.cursor >= 0 && m.proj.cursor < len(items) {
+		it := items[m.proj.cursor]
+		label := func(s string) string { return pen.Text(theme.Muted, fmt.Sprintf("%-8s", s)) }
+		switch {
+		case it.browse:
+			lines = []string{
+				pen.Text(theme.Fg, "Browse the file system for a"), pen.Text(theme.Fg, "Compose file."), "",
+				pen.Text(theme.Sub, "Press ") + m.th.Keycap(m.enterKey()) + pen.Text(theme.Sub, "to browse"),
+			}
+		default:
+			title = it.label
+			if it.detail != "" && it.target.Name != "" {
+				lines = append(lines, label("status")+pen.Text(theme.Sub, oneLine(it.detail)))
+			}
+			for i, f := range it.target.ConfigFiles {
+				k := ""
+				if i == 0 {
+					k = "files"
+				}
+				lines = append(lines, label(k)+pen.Text(theme.Sub, oneLine(f)))
+			}
+			if it.target.WorkingDir != "" {
+				lines = append(lines, label("dir")+pen.Text(theme.Sub, oneLine(it.target.WorkingDir)))
+			}
+			lines = append(lines, "", pen.Text(theme.Sub, "Press ")+m.th.Keycap(m.enterKey())+pen.Text(theme.Sub, "to open"))
+		}
+	}
+	return m.panel(panelSpec{title: m.title(false, oneLine(title)), lines: lines, w: w, h: h, pad: 1})
+}
+
+func (m *Model) enterKey() string { return m.keys.Select.Help().Key }
+
 func (m *Model) browserBody(h int) string {
-	w := m.w
-	inner := w - 2
+	return center(m.browserPanel(min(m.w, 140), h), m.w, h)
+}
+
+func (m *Model) browserPanel(w, h int) string {
+	pen := m.th.Plain()
+	inner := w - 4
 	l := m.proj.listing
+	var notes []string
+	switch {
+	case m.proj.berr != "":
+		notes = []string{pen.Text(theme.Err, m.trunc(m.proj.berr, inner))}
+	case len(l.Entries) == 0:
+		notes = []string{pen.Text(theme.Muted, "no sub-directory or Compose file here")}
+	}
+	panelH := min(h, len(l.Entries)+len(notes)+2)
+	rows := panelH - 2 - len(notes)
 	lines := make([]string, 0, h)
-	rows := h - 2
 	start := max(m.proj.bcursor-rows+1, 0)
 	for i := start; i < len(l.Entries) && len(lines) < rows; i++ {
 		e := l.Entries[i]
-		cur, name := " ", oneLine(e.Name)
-		if i == m.proj.bcursor {
-			cur = ">"
+		sel := i == m.proj.bcursor
+		p := pen
+		if sel {
+			p = m.th.On(theme.Focus)
 		}
+		cur := p.Sp(1)
+		if sel {
+			cur = p.Bold(theme.Accent, m.pick("▌", ">"))
+		}
+		name := oneLine(e.Name)
 		var line string
-		switch {
-		case e.IsDir:
-			line = cur + " " + m.th.Accent.Render(name+"/")
-		default:
-			line = cur + " " + m.th.OK.Render(name) + m.th.Muted.Render("  "+m.dot()+" Compose file")
+		if e.IsDir {
+			line = cur + p.Sp(1) + p.Bold(theme.Accent, m.pick("▸ ", "> ")+name+"/")
+		} else {
+			line = cur + p.Sp(1) + p.Bold(theme.OK, m.pick("◆ ", "* ")+name) + p.Text(theme.Muted, "  "+m.dot()+" Compose file")
 		}
-		line = m.trunc(line, inner)
-		if i == m.proj.bcursor {
-			line = m.th.Selected.Render(padTo(ansi.Strip(line), inner))
-		}
-		lines = append(lines, line)
+		lines = append(lines, p.Pad(line, inner))
 	}
-	switch {
-	case m.proj.berr != "":
-		lines = append(lines, m.th.Error.Render(" "+m.trunc(m.proj.berr, inner-2)))
-	case len(l.Entries) == 0:
-		lines = append(lines, m.th.Muted.Render(" no sub-directory or Compose file here"))
-	}
-	return m.box("Open a Compose file "+m.dot()+" "+m.trunc(l.Dir, max(w-30, 10))+" ", "", lines, w, h, true)
+	lines = append(lines, notes...)
+	title := m.title(true, "Open a Compose file") + pen.Text(theme.Muted, " "+m.dot()+" ") + pen.Text(theme.Sub, m.trunc(l.Dir, max(w-30, 10)))
+	return m.panel(panelSpec{title: title, lines: lines, w: w, h: panelH, pad: 1, focus: true})
 }
 
 // screenFooterKeys are the hints of the projects screen and of the browser.

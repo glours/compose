@@ -1,24 +1,24 @@
- Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                      ● engine  14:02 
-┌─[1]Svc ───────────────┐┌─Logs [Health] api ──────────────────────────────────┐
-│> ✗ api    unhealthy   ││api · ✗ unhealthy · failing streak 3                 │
-│  ✔ cache  healthy     ││test  curl -fsS http://localhost:8080/health         │
-│  ✔ db     healthy     ││every 10s · timeout 3s · retries 3 · start 20s       │
-│  ● mail   running     ││── last probes ──                                    │
-│  ✔ proxy  healthy     ││14:02:21 exit 22 curl: (22) The requested URL        │
-│  ✔ queue  healthy     ││returned error: 503                                  │
-│  ✔ web    healthy     ││14:02:11 exit 22 curl: (22) The requested URL        │
-│  ● worker running     ││returned error: 503                                  │
-│                       ││14:02:01 exit 22 curl: (22) The requested URL        │
-│                       ││returned error: 503                                  │
-│                       ││14:01:51 exit 0 {"status":"ok"}                      │
-│                       ││── context ──                                        │
-│                       ││depends_on  cache ✔ healthy · db ✔ healthy           │
-│                       ││restarts 0 · OOM no · exit 0                         │
-│                       ││── recent errors in api logs ──                      │
-│                       ││ERROR pool: timeout acquiring connection (max=10,    │
-│                       ││waited=5s)                                           │
-│                       ││                                                     │
-│                       ││                                                     │
-└───────────────────────┘└─────────────────────────────────────────────────────┘
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                    watch: off   ● engine  14:02 
+▌ ✗ api unhealthy · problem 1 of 1                           ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  api ────────────────────────────────╮
+│▌ ✗ api    unhealthy   ││  ✗ unhealthy  failing streak 3                      │
+│  ✔ cache  healthy     ││ Healthcheck  every 10s · timeout 3s · retries 3 ·   │
+│  ✔ db     healthy     ││ start 20s                                           │
+│  ● mail   running     ││ test  curl -fsS http://localhost:8080/health        │
+│  ✔ proxy  healthy     ││ Last probes                                         │
+│  ✔ queue  healthy     ││ 14:02:21 ✗ exit 22 curl: (22) The requested URL     │
+│  ✔ web    healthy     ││ returned error: 503                                 │
+│  ● worker running     ││ 14:02:11 ✗ exit 22 curl: (22) The requested URL     │
+╰───────────────────────╯│ returned error: 503                                 │
+╭─ ✗ api ───────────────╮│ 14:02:01 ✗ exit 22 curl: (22) The requested URL     │
+│ unhealthy             ││ returned error: 503                                 │
+│ 1/1 replicas          ││ 14:01:51 ✔ exit 0 {"status":"ok"}                   │
+│ ports 8080            ││ Context                                             │
+│ needs ✔ cache ✔ db    ││ depends_on  ✔ cache · ✔ db                          │
+│                       ││ restarts 0 · OOM no · exit 0                        │
+│                       ││ Recent errors  in api logs                          │
+│                       ││ ERROR pool: timeout acquiring connection (max=10,   │
+│                       ││ waited=5s)                                          │
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
  jk move  l logs  [ ] tabs  U up  r restart  D down  W watch  ! issue  ? help   

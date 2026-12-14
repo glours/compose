@@ -1,7 +1,8 @@
- Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                                                                                                                                              ● engine  14:02 
-┌─[1] Services ────────────────────────────────────────────────────────┐┌─[Logs] Health api ───────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│    SERVICE STATE            REPL  PORTS                              ││api-1 │ INFO  http: GET /orders/9912 200 14ms                                                                                 │
-│> ✗ api    unhealthy        1/1   8080                                ││api-1 │ ERROR pool: timeout acquiring connection (max=10, waited=5s)                                                          │
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                                                                                                                                            watch: off   ● engine  14:02 
+▌ ✗ api unhealthy · problem 1 of 1                                                                                                                                                   ! issue  r restart 
+╭─ [1] Services ───────────────────────────────────────────────────────╮╭─  Logs  Health  api ──────────────────────────────────────────────────────────────────────────────────── ● follow · 2 lines ─╮
+│    SERVICE STATE            REPL  PORTS                              ││ api-1 │ INFO  http: GET /orders/9912 200 14ms                                                                                │
+│▌ ✗ api    unhealthy        1/1   8080                                ││ api-1 │ ERROR pool: timeout acquiring connection (max=10, waited=5s)                                                         │
 │  ✔ cache  healthy          1/1                                       ││                                                                                                                              │
 │  ✔ db     healthy          1/1                                       ││                                                                                                                              │
 │  ● mail   running          1/1   8025                                ││                                                                                                                              │
@@ -9,6 +10,19 @@
 │  ✔ queue  healthy          1/1   15672                               ││                                                                                                                              │
 │  ✔ web    healthy          1/1   3000                                ││                                                                                                                              │
 │  ● worker running          2/2                                       ││                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯│                                                                                                                              │
+╭─ ✗ api ─────────────────────────────────────────────────── selected ─╮│                                                                                                                              │
+│ unhealthy  ·  1/1 replicas                                           ││                                                                                                                              │
+│ ports       8080                                                     ││                                                                                                                              │
+│ depends_on  ✔ cache  ✔ db                                            ││                                                                                                                              │
+│ ✗ shop-api-1  unhealthy                                              ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│ Recent errors                                                        ││                                                                                                                              │
+│ ERROR pool: timeout acquiring connection (max=10, waited=5s)         ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│ Recent logs                                                          ││                                                                                                                              │
+│ INFO  http: GET /orders/9912 200 14ms                                ││                                                                                                                              │
+│ ERROR pool: timeout acquiring connection (max=10, waited=5s)         ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
@@ -22,29 +36,15 @@
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯│                                                                                                                              │
+╭─ Project ───────────────────────────────────────────── 9 containers ─╮│                                                                                                                              │
+│ ✗✔✔●✔✔✔●  1 unhealthy · 5 healthy · 2 running                        ││                                                                                                                              │
+│ ━━━━━━━━━━━━━━━━╺━ 7/8 ready                                         ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      │└────────────────────────────────────────────────────────────────────────────────────────────────────────────follow · 2 lines──┘
-│                                                                      │┌─Activity ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│                                                                      ││ no activity yet                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-│                                                                      ││                                                                                                                              │
-└──────────────────────────────────────────────────────────────────────┘└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
- jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit  ⏎ logs                                                                                                                     
+│ files   compose.yaml                                                 ││                                                                                                                              │
+│ dir     /src/shop                                                    ││                                                                                                                              │
+│ volumes shop_dbdata, shop_queuedata, shop_cachedata                  │╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit  ⏎ logs                                                                                          8 services · 9 containers  

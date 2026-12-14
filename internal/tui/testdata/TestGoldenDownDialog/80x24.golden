@@ -1,24 +1,24 @@
- Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                      ● engine  14:02 
-┌─[1]Svc ───────────────┐┌─[Logs] Health api ──────────────────────────────────┐
-│> ✗ api    unhealthy   ││api-1 │ INFO  http: GET /orders/9912 200 14ms        │
-│  ✔ cache  healthy     ││api-1 │ ERROR pool: timeout acquiring connection (ma…│
-│  ✔ db     healthy     ││                                                     │
-│  ● ma┌─Down project "shop" — DESTROYS DATA ───────────────────────────┐      │
-│  ✔ pr│                                                                │      │
-│  ✔ qu│ Stops and removes 9 containers and the project's networks.     │      │
-│  ✔ we│                                                                │      │
-│  ● wo│ [x] v  remove named volumes · data cannot be recovered:        │      │
-│      │        shop_dbdata · shop_queuedata · shop_cachedata           │      │
-│      │ [ ] i  remove images: none (none ▸ local ▸ all)                │      │
-│      │ [x] o  remove orphans                                          │      │
-│      │                                                                │      │
-│      │ $ docker compose down --volumes --remove-orphans               │      │
-│      │                                                                │      │
-│      │   [ Cancel esc ]    [ Down y ] (armed in 1s)                   │      │
-│      └────────────────────────────────────────────────────────────────┘      │
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                    watch: off   ● engine  14:02 
+▌ ✗ api unhealthy · problem 1 of 1                           ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  api ─────────── ● follow · 2 lines ─╮
+│▌ ✗ api    unhealthy   ││ api-1 │ INFO  http: GET /orders/9912 200 14ms       │
+│  ✔ cache  healthy     ││ api-1 │ ERROR pool: timeout acquiring connection (… │
+│  ✔ db╭─ Down project "shop" ────────────────────────  DESTROYS DATA  ─╮      │
+│  ● ma│                                                                │      │
+│  ✔ pr│ Stops and removes 9 containers and the project's networks.     │      │
+│  ✔ qu│                                                                │      │
+│  ✔ we│ [x]  v  remove named volumes · data cannot be recovered:       │      │
+│  ● wo│         shop_dbdata · shop_queuedata · shop_cachedata          │      │
+╰──────│ [ ]  i  remove images: none (none ▸ local ▸ all)               │      │
+╭─ ✗ ap│ [x]  o  remove orphans                                         │      │
+│ unhea│                                                                │      │
+│ 1/1 r│  $ docker compose down --volumes --remove-orphans              │      │
+│ ports│                                                                │      │
+│ needs│  [ Cancel esc ]    [ Down y ] (armed in 1s)                    │      │
+│      ╰────────────────────────────────────────────────────────────────╯      │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
-└───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
  y confirm  v volumes  i images  o orphans  esc cancel                          

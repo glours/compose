@@ -1,24 +1,24 @@
- Compose Deck ▸ shop  2↻ 5✔ 1●  watch: off                      ● engine  14:02 
-┌─[1]Svc ───────────────┐┌─[Logs] Health api + worker (marked) ────────────────┐
-│ +↻ api    restarting  ││api-1    │ INFO  http: GET /orders/9912 200 14ms     │
-│  ✔ cache  healthy     ││worker-2 │ job=4410 sending confirmation email       │
-│  ✔ db     healthy     ││worker-1 │ job=4411 picked from queue=emails         │
-│  ● mail   running     ││api-1    │ ERROR pool: timeout acquiring connection …│
+ ◆ Compose Deck  shop  2↻ 5✔ 1●                    watch: off   ● engine  14:02 
+▌ ↻ worker restarting · problem 2 of 2                       ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  api + worker (marked) ──────────────╮
+│ +↻ api    restarting  ││ api-1    │ INFO  http: GET /orders/9912 200 14ms    │
+│  ✔ cache  healthy     ││ worker-2 │ job=4410 sending confirmation email      │
+│  ✔ db     healthy     ││ worker-1 │ job=4411 picked from queue=emails        │
+│  ● mail   running     ││ api-1    │ ERROR pool: timeout acquiring connectio… │
 │  ✔ proxy  healthy     ││                                                     │
 │  ✔ queue  healthy     ││                                                     │
 │  ✔ web    healthy     ││                                                     │
-│>+↻ worker restarting  ││                                                     │
+│▌+↻ worker restarting  ││                                                     │
+╰──────────── 2 marked ─╯│                                                     │
+╭─ ↻ worker ────────────╮│                                                     │
+│ restarting            ││                                                     │
+│ 1/2 replicas          ││                                                     │
+│ ports none            ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-│                       ││                                                     │
-└─────────────2 marked──┘└───────────────────────────────────follow · 4 lines──┘
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  ◔ restart api worker                                                           
  jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

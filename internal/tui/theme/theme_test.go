@@ -20,10 +20,13 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"image/color"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
+	"github.com/charmbracelet/x/ansi"
 	"gotest.tools/v3/assert"
 
 	"github.com/docker/compose/v5/internal/tui/client"
@@ -34,7 +37,7 @@ func TestEveryStateHasGlyphAndStyle(t *testing.T) {
 		s := New(Options{Dark: true, ASCII: ascii})
 		for st := client.NotCreated; st <= client.Failed; st++ {
 			assert.Assert(t, s.Glyph(st) != "", "state %v ascii=%v", st, ascii)
-			_ = s.ForState(st).Render("x")
+			_ = s.Plain().State(st, "x")
 		}
 	}
 }
@@ -45,6 +48,54 @@ func TestASCIIGlyphsAreASCII(t *testing.T) {
 			assert.Assert(t, r < 128, "state %v glyph %q", st, g)
 		}
 	}
+}
+
+func TestEveryTokenIsSetInBothVariants(t *testing.T) {
+	for _, dark := range []bool{true, false} {
+		p := NewPalette(dark)
+		for i, c := range []color.Color{p.Bg, p.Panel, p.Fg, p.Sub, p.Muted, p.Faint, p.Border, p.Accent, p.OnAccent, p.FocusBg, p.OK, p.Warn, p.Err, p.ErrBg, p.WarnBg, p.OKBg, p.KeyBg} {
+			assert.Assert(t, c != nil, "token %d dark=%v", i, dark)
+		}
+		for i, c := range p.Svc {
+			assert.Assert(t, c != nil, "service hue %d dark=%v", i, dark)
+		}
+	}
+}
+
+func TestDimmedIsCloserToTheBackground(t *testing.T) {
+	s := New(Options{Dark: true})
+	assert.Assert(t, s.On(Plain).Text(Fg, "x") != s.Dimmed().On(Plain).Text(Fg, "x"))
+	assert.Equal(t, s.Dimmed().Dimmed().On(Plain).Text(Fg, "x"), s.Dimmed().On(Plain).Text(Fg, "x"))
+}
+
+func TestNoColorKeepsAttributesOnly(t *testing.T) {
+	s := New(Options{Dark: true, NoColor: true})
+	for sf := Plain; sf < numSurfaces; sf++ {
+		for r := Fg; r < numRoles; r++ {
+			out := s.On(sf).Bold(r, "x")
+			assert.Assert(t, !strings.Contains(out, "38;") && !strings.Contains(out, "48;"), "surface %d role %d: %q", sf, r, out)
+		}
+	}
+	assert.Assert(t, strings.Contains(s.On(Focus).Text(Fg, "x"), "7"), "a selection is reversed")
+	assert.Assert(t, strings.Contains(s.On(Plain).Text(Muted, "x"), "2"), "muted text is faint")
+	assert.Equal(t, s.Box(true, false).TL, "┏")
+}
+
+func TestASCIIChromeIsASCII(t *testing.T) {
+	s := New(Options{Dark: true, ASCII: true})
+	for _, focus := range []bool{false, true} {
+		b := s.Box(focus, !focus)
+		for _, c := range b.H + b.V + b.TL + b.TR + b.BL + b.BR {
+			assert.Assert(t, c < 128, "%q", c)
+		}
+	}
+	for _, f := range []float64{0, 0.4, 1} {
+		for _, c := range ansi.Strip(s.Bar(f, 12)) {
+			assert.Assert(t, c < 128, "%q", c)
+		}
+		assert.Equal(t, ansi.StringWidth(s.Bar(f, 12)), 12)
+	}
+	assert.Equal(t, ansi.StringWidth(New(Options{}).Bar(0.5, 9)), 9)
 }
 
 // TestNoColorOutsideTheme enforces that colours are only built in this package.
@@ -63,6 +114,12 @@ func TestNoColorOutsideTheme(t *testing.T) {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
 				if id, ok := sel.X.(*ast.Ident); ok && id.Name == "lipgloss" && sel.Sel.Name == "Color" {
 					t.Errorf("%s: lipgloss.Color used outside theme", path)
+				}
+				switch sel.Sel.Name { // tests may compute the colours they expect
+				case "Foreground", "Background", "BorderForeground", "ForegroundColor", "BackgroundColor":
+					if !strings.HasSuffix(path, "_test.go") {
+						t.Errorf("%s: %s used outside theme", path, sel.Sel.Name)
+					}
 				}
 			}
 			return true

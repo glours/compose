@@ -20,7 +20,8 @@ import (
 	"strings"
 
 	"charm.land/bubbles/v2/key"
-	"github.com/charmbracelet/x/ansi"
+
+	"github.com/docker/compose/v5/internal/tui/theme"
 )
 
 type helpSection struct {
@@ -92,13 +93,27 @@ var helpDescriptions = map[string]string{
 	"i":         "cycle: remove images",
 }
 
-// helpView renders the help box.
+// helpView renders the help panel.
 func (m *Model) helpView(w int) []string {
-	width := min(w, 80)
-	inner := width - 2
+	width := min(w-4, 80)
+	pen := m.th.On(theme.Raised)
+	lines := m.helpLines(pen, true)
+	if len(lines)+4 > m.h {
+		lines = m.helpLines(pen, false)
+	}
+	return strings.Split(m.panel(panelSpec{
+		title: pen.Bold(theme.Fg, "Help"), lines: lines, w: width, h: min(len(lines)+2, m.h), pad: 1, focus: true, surface: theme.Raised,
+	}), "\n")
+}
+
+// helpLines lists the sections, with a blank line between them when there is room.
+func (m *Model) helpLines(pen theme.Pen, spaced bool) []string {
 	var lines []string
-	for _, s := range m.helpSections() {
-		lines = append(lines, m.th.Header.Render(" "+s.title))
+	for i, s := range m.helpSections() {
+		if i > 0 && spaced {
+			lines = append(lines, "")
+		}
+		lines = append(lines, pen.Bold(theme.Accent, s.title))
 		for _, b := range s.keys {
 			h := b.Help()
 			desc := helpDescriptions[h.Key+"|"+h.Desc]
@@ -108,19 +123,11 @@ func (m *Model) helpView(w int) []string {
 			if desc == "" {
 				desc = h.Desc
 			}
-			lines = append(lines, "  "+m.th.Accent.Render(padTo(h.Key, 6))+" "+desc)
+			lines = append(lines, pen.Sp(1)+pen.Pad(m.th.Keycap(h.Key), 7)+pen.Text(theme.Fg, desc))
 		}
 	}
-	lines = append(lines, m.th.Muted.Render(" any key closes this help"))
-	hz, vt, tl, tr, bl, br := "─", "│", "┌", "┐", "└", "┘"
-	if m.opts.ASCII {
-		hz, vt, tl, tr, bl, br = "-", "|", "+", "+", "+", "+"
+	if spaced {
+		lines = append(lines, "")
 	}
-	top := tl + hz + " Help " + strings.Repeat(hz, max(inner-7, 0)) + tr
-	out := []string{m.th.BorderFocus.Render(ansi.Truncate(top, width, ""))}
-	for _, l := range lines {
-		out = append(out, m.th.BorderFocus.Render(vt)+padTo(ansi.Truncate(l, inner, ""), inner)+m.th.BorderFocus.Render(vt))
-	}
-	out = append(out, m.th.BorderFocus.Render(bl+strings.Repeat(hz, inner)+br))
-	return out
+	return append(lines, pen.Text(theme.Muted, "any key closes this help"))
 }
