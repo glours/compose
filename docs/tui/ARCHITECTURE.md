@@ -1,0 +1,59 @@
+# Deck architecture (UX A)
+
+`docker compose tui` is one cobra command (`cmd/compose/tui.go`, the only file
+outside `internal/tui` and the docs) that resolves the project like every
+other command, builds an SDK-backed client and runs the Bubble Tea program.
+
+```text
+cmd/compose/tui.go      adapter: TTY check, projectOrName, ansi/NO_COLOR, backend factory
+internal/tui/
+  client/               Client interface + domain types (no pkg/api import), ServiceState
+  client/sdk/           real client over api.Compose (the only importer of pkg/api)
+  client/fake/          scriptable fake + the 8-service `shop` fixture
+  logbuf/               per-service ring buffers, merged tail, line sanitiser
+  theme/                the only place that builds colours; glyph sets
+  *.go                  Model/Update/View, pumps, supervisor, keymap
+```
+
+## Rules
+
+* **Elm.** `Update` is a pure function of (model, message): no I/O, no clock
+  (time comes in messages), no goroutines. Side effects are `tea.Cmd`s built in
+  `cmds.go`.
+* **One seam.** The UI only knows `client.Client`. Every screen is tested with
+  the fake, with no daemon (`golden_test.go`, `update_test.go`).
+* **No render storms.** Engine events, log lines and operation progress go
+  through a `pump`: the producer pushes without blocking (oldest item dropped
+  and counted when full), the model receives one batch per window (logs 50 ms,
+  events 100 ms, ops 100 ms). Container state is reconciled with `Ps` 300 ms
+  after the last state-changing event.
+* **Bounded memory.** 2 000 lines per service (a chatty service cannot evict a
+  quiet one), 4 KiB per line, 200 activity entries, 4 096 items per pump.
+* **No leaks.** Goroutines start only from Cmds through the `supervisor`;
+  `Run` cancels it and waits (3 s cap) before returning. `goleak` guards the
+  pump, supervisor, fake and sdk tests.
+* **Streams re-arm.** `Logs` and `Events` end by themselves (G5, G10); the
+  model re-subscribes with exponential backoff (1→10 s) and a new generation
+  number, so late messages of a superseded stream are ignored.
+* **Mutations get their own backend** (G4) so that progress events belong to
+  one operation. The prompt is bridged to "refuse" until the confirm dialog
+  exists; streams are discarded; logrus is captured.
+* **Terminal.** The frame goes to stdout (it must be a TTY, as must stdin);
+  diagnostics go to stderr after the TUI exits. Colour is dropped for
+  `--ansi never`, `COMPOSE_ANSI=never` or `NO_COLOR`
+  (`tea.WithColorProfile(colorprofile.Ascii)`: bold/reverse/faint stay), and
+  glyphs/borders fall back to ASCII on a non-UTF-8 locale.
+
+## Layout
+
+| Terminal | Layout |
+|----------|--------|
+| < 80×24 | "terminal too small" screen |
+| < 120 cols or < 30 rows | compact: Services (25 cols) + Logs, one status line |
+| 120–179 cols | normal: wider Services (state, replicas, ports) + Logs + Activity |
+| ≥ 180 cols | wide: same, more room for service columns |
+
+## Removal
+
+Delete `internal/tui/`, `cmd/compose/tui.go`, the `tuiCommand(...)` line in
+`RootCommand`, `docs/reference/*tui*`, then `go mod tidy` and `make docs`.

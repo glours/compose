@@ -1,0 +1,24 @@
+command: docker compose tui
+short: Interactive terminal UI for the project (experimental)
+long: Interactive terminal UI for the project (experimental)
+usage: docker compose tui
+pname: docker compose
+plink: docker_compose.yaml
+inherited_options:
+    - option: dry-run
+      value_type: bool
+      default_value: "false"
+      description: Execute command in dry run mode
+      deprecated: false
+      hidden: false
+      experimental: false
+      experimentalcli: false
+      kubernetes: false
+      swarm: false
+deprecated: false
+hidden: false
+experimental: false
+experimentalcli: false
+kubernetes: false
+swarm: false
+

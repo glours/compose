@@ -671,6 +671,7 @@ func RootCommand(dockerCli command.Cli, backendOptions *BackendOptions) *cobra.C
 
 	c.AddCommand(
 		upCommand(&opts, dockerCli, backendOptions),
+		tuiCommand(&opts, dockerCli, backendOptions),
 		downCommand(&opts, dockerCli, backendOptions),
 		startCommand(&opts, dockerCli, backendOptions),
 		restartCommand(&opts, dockerCli, backendOptions),
