@@ -22,6 +22,12 @@ import (
 	"sync/atomic"
 )
 
+// entry is a live stream and the generation that started it.
+type entry struct {
+	gen    int
+	cancel context.CancelFunc
+}
+
 // subs owns the cancel functions of the streams the model has started. It lives
 // outside the model value and is only used from tea.Cmds, never from Update.
 //
@@ -30,12 +36,6 @@ import (
 // generation of the model that issued it, and a key never goes back to an older
 // generation: a late start of a superseded stream gets an already cancelled
 // context.
-// entry is a live stream and the generation that started it.
-type entry struct {
-	gen    int
-	cancel context.CancelFunc
-}
-
 type subs struct {
 	root    context.Context
 	mu      sync.Mutex
