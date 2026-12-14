@@ -1,0 +1,25 @@
+# Gaps: what the TUI needs from Compose and does not get
+
+Compose is treated as a black box (no change to `pkg/compose`, `pkg/api` or
+`internal/*` other than `internal/tui`). Each gap lists what is missing, which UX
+feature it blocks, and the workaround used.
+
+| Id | Missing | Blocks | Workaround |
+|----|---------|--------|------------|
+| G1 | No stats API (CPU/MEM) | CPU/MEM columns, sort by cpu/mem | Engine `ContainerStats`, math copied from `cmd/compose/stats_projects.go` (unexported) |
+| G2 | No health-probe log, `OOMKilled`, `State.Error` | "Why is it unhealthy?" (J2) | Engine `ContainerInspect` on demand |
+| G3 | `Watch` reports free text through `LogTo`; no structured events or per-service state | Watch view | Parse `#watch` lines; pinned by tests (brittle) |
+| G4 | `EventProcessor.On` carries no operation identity | Per-operation progress | One `api.Compose` per operation |
+| G5 | Following `Logs` returns when no tracked container is left | Continuous logs across recreate | Re-arm loop driven by events |
+| G6 | stdout and stderr are merged before the `LogConsumer` | Colouring stderr lines | None, accepted |
+| G7 | Default prompt, `Remove`, `Wait`, dry-run write to `os.Stdout`; `logrus` writes to stderr from many call sites | Screen corruption | `WithPrompt`, `WithStreams`, `logrus.SetOutput` to a sink |
+| G8 | CLI-layer `up` preprocessing lives in `cmd/compose` | Exact `up -d` parity | Mirror CLI defaults (`Inherit`, `Recreate: diverged`, `Build{Deps}`) |
+| G9 | `Up` rejects `Watch` without `Attach`; cancelling an attached `Up` stops the stack | Detached up + watch | Detached `Up`, then `Watch` in its own context |
+| G10 | `Events` does not reconnect | Resilience | Re-subscribe with `Since` |
+| G11 | No network listing | Resources view | Engine `NetworkList` |
+| G12 | Project-resolution helpers unexported in `cmd/compose` | Same `-f/-p/.env` behaviour | Adapter file in package `compose` |
+| G13 | No engine-connectivity helper | Engine-lost state | Engine `Ping` |
+| G14 | `api.Stack` has no working dir / env files | Opening another project exactly like its own CLI | Config files from `Stack.ConfigFiles`; project directory = directory of the first file; label-only fallback |
+| G15 | No SDK helper for the ANSI mode / TTY of the CLI | `--ansi never` | Adapter reads the root flags |
+| G16 | `ContainerSummary` has no restart count | RST column, crash-loop detection | `ContainerInspect` on demand (iteration), `↻` from the state meanwhile |
+| G17 | `ContainerSummary` has no started-at / uptime | AGE column | `Created` only |
