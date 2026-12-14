@@ -20,5 +20,5 @@
 │                       ││                                                     │
 │                       ││                                                     │
 └─────────────2 marked──┘└───────────────────────────────────follow · 4 lines──┘
- ✗ event shop-worker-1 exited (137)                                             
+ ◔ restart api worker                                                           
  jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

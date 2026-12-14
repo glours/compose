@@ -13,41 +13,146 @@ proxied and marked as such.
 ## Phase 3 baseline (slice: discovery, service list, logs, restart)
 
 Implemented: project discovery via the adapter (`-f`, `-p`, `.env`,
-label-only fallback), service list with live status from the events stream
-(`Ps` reconciled 300 ms after events), merged log panel with per-service
-filter (mark with `space`), `r` restart with the CLI equivalent in the
-activity line, engine-down screen with retry, compact/normal/wide layouts,
-too-small screen, ASCII/NO_COLOR degradation, non-TTY refusal.
+label-only fallback), live service list from the events stream, merged log
+panel with per-service filter, `r` restart with the CLI equivalent, engine-down
+screen, compact/normal/wide layouts, too-small screen, ASCII/NO_COLOR
+degradation, non-TTY refusal. Journeys J3 (6 keys) and J4 (2 keys) worked; J1,
+J2, J5, J6 did not exist, so criterion 3 stood at 0 (two or more journeys
+missing) and criteria 2, 4 and 6 were capped by the missing journeys and the
+missing dialog. The scoring harness did not exist yet: **I0 was written after
+I1–I4**, so no numeric before/after exists for those four; each was justified
+by the one criterion that gates the others (3), and none was reverted.
 
-Not scored numerically yet (harness comes with I0). Known state per journey:
+## Method
 
-| Journey | Keys | State |
-|---------|------|-------|
-| J1 start | `U` (1) | not implemented |
-| J2 unhealthy | `!` (1) | not implemented |
-| J3 logs of 3 | `space j j space G space` (6) | works; at 80×24 long log lines truncate |
-| J4 restart | `G r` (2) | works |
-| J5 watch | `W` (1) | not implemented |
-| J6 clean up | `D y` (2) | not implemented |
-
-## Backlog (ordered by value against the grid)
-
-Criterion 3 gates the rest: it needs every journey done within N.
-
-| Id | Iteration | Criteria moved |
-|----|-----------|----------------|
-| I0 | Scoring harness `score_test.go` | all (measurement) |
-| I1 | J1 `U` up with CLI defaults, per-row progress | 3, 2 |
-| I2 | J6 `D` down: confirm dialog with exact command, opt-in volumes, armed delay | 6, 3 |
-| I3 | J2 `!` next problem + Health tab (Engine inspect, depends_on, recent errors) | 3, 4 |
-| I4 | J5 `W` watch (detached up, separate context, `#watch` parsing) | 3 |
-| I5 | Resilience: ping loop, stale banner, mutating keys disabled | 8 |
-| I6 | Theme: light/dark, 16 colours, NO_COLOR goldens | 7 |
-| I7 | `?` help overlay from the keymap | 2 |
-| I8 | Missing project / label-only banner, disabled actions | 8 |
-| I9 | `--read-only` | 6 |
-| I10 | Performance at 60 containers, 2 000 lines/s | 5 |
-| I11 | Containers [2] / Resources [3] panels, stats columns | 4 (fidelity) |
-| I12 | More verbs: stop/start, recreate, rebuild, open port, shell | — |
+* `TUI_SCORE=1 go test ./internal/tui -run TestScore -v` computes the grid
+  (`score_test.go`). Each criterion says what it measures; criteria 2 (hallway
+  test), 4 and 7 are proxies of human review and are labelled as such.
+* Real-engine evidence: `docs/tui/tapes/first_frame.py` (criterion 1) and the
+  VHS tapes `phase3.tape`, `journeys.tape` (assertions in `*.expect`, run with
+  `docs/tui/tapes/vhs.sh`).
+* Every iteration is verified with unit tests, goldens at 80×24 and 200×50
+  (plus resize), `golangci-lint`, `go test -race`, and a VHS tape or a
+  pseudo-terminal session against the sentences fixture.
 
 ## Log
+
+Format: gap → change → verification → grid effect → decision.
+
+### H0 — human feedback: start anywhere, browse, discoverability (priority)
+
+*Gap* (verbatim from the human): outside a Compose directory `docker compose
+tui` failed with "no configuration file provided"; it should show the list of
+existing projects, allow opening a Compose file through a directory browser,
+and show the available keys.
+*Change*: with no project resolvable (no `-f`/`-p`/`COMPOSE_*`, no file in the
+directory) the TUI starts on a **Projects** screen listing the engine's
+projects (SDK `List`), the working directory's Compose file first when there is
+one, and an "Open a Compose file…" entry leading to a small custom directory
+browser (no `bubbles/filepicker`: it would pull go-humanize). `P` returns to the
+list from any dashboard; `esc` goes back. A broken Compose file in the
+directory is reported as a notice on that screen instead of an error. A
+project resolved from the directory (or `-f`/`-p`) still opens straight on
+its dashboard, so the journeys keep their keystroke counts; **this is a
+judgement call**: "always show the list" would add one `⏎` to every session
+that starts in a project directory. Discoverability: every screen has a
+contextual footer built from the key bindings and as many hints as fit the
+width (priority ordered), and `?` opens a help generated from the same
+bindings (`help.go`), with a sentence per key.
+*Verification*: `projects_test.go` (list, open, failure, browse, switch with
+stale-stream isolation, help, "every screen shows its keys"), goldens
+(`TestGoldenProjects`, `Browser`, `Help`, `NoticeOnTheProjectList`),
+pseudo-terminal run from an empty directory on a real engine.
+*Effect*: criteria 2 and 8 (and the human's "no project" scenario). Kept.
+
+### I1 — J1: `U` up (criteria 3, 2)
+
+`U` runs `Up` with the defaults of `up -d` (G8: full model with the
+environment resolved, diverged services recreated, builds included, detached).
+Per-service progress from the operation's events lands on the rows
+(`◔ Creating → Starting → ✔ healthy`). Tests: `TestJourneys/J1`,
+`TestOpProgressShowsOnRowsAndClearsAtTheEnd`, golden `UpInProgress`; VHS
+`journeys.tape`. Kept.
+
+### I2 — J6: `D` down with a confirmation dialog (criteria 6, 3)
+
+Dialog with the exact command, `--volumes`/`--rmi`/`--remove-orphans` as
+opt-in toggles (`v`, `i`, `o`), red border and a 1 s armed delay when data
+would be destroyed, the volumes at stake named. Tests:
+`TestDownDialogIsOptInAndArmed`, `TestStaleArmTimerIsIgnored`, goldens. Kept.
+
+### I3 — J2: `!` next problem and the Health tab (criteria 3, 4)
+
+`!` jumps to the next service in trouble and opens **Health**: probe command and
+timing, the last probes with exit codes and (wrapped, not cut) output,
+`depends_on` states, restarts/OOM, and the service's recent error lines (G2:
+engine `ContainerInspect` through the adapter). Re-inspected on a health event.
+Tests: `TestJourneys/J2`, `TestNextProblemJumpsAndWraps`,
+`TestHealthTabReinspectsOnHealthEvent`, goldens. Kept.
+
+### I4 — J5: `W` watch (criterion 3)
+
+Detached `Up` then `Watch` in a context of its own (G9); the watcher's free
+text is parsed into events (G3, pinned by `TestParseWatch`), shown in the
+activity line and as `syncing`/`rebuilding` on the rows. `W` again cancels the
+context only. Tests: `TestJourneys/J5`, `TestWatchToggle`. Kept.
+
+### I5 — resilience (criterion 8)
+
+A probe every 5 s (3 s timeout, one in flight): a failure freezes the screen in
+a stale state (rows greyed, `✗ engine lost`), disables every action with the
+reason, and recovery re-subscribes events and logs from where they stopped
+(G10, G13). Tests: `TestEngineLostMidSession`, golden `EngineLost`.
+Real-daemon stop/start is not testable in this sandbox: covered with the fake.
+Kept.
+
+### I9 — `--read-only` (criterion 6)
+
+Hides and disables `U r D W`, shows `READ-ONLY`. Test:
+`TestReadOnlyHidesAndDisablesActions`. Kept.
+
+### I0 — scoring harness (measurement)
+
+`score_test.go`, written after I1–I5 (see above).
+
+### Fix — status line drowned by events
+
+Found on the real stack: the exit events (143) of an operation's own stop
+replaced `down … done` in the status line. Exits during an operation are no
+longer news and a finished operation holds the status line for 8 s.
+(`TestStatusLineKeepsTheFinishedOperation`.)
+
+## Final grid
+
+
+| # | Criterion | Score | Evidence |
+|---|-----------|-------|----------|
+| 1 | time to first useful screen | 5 | skeleton lists 8/8 services at once, states replace it in one update (wall time on a real engine: first_frame.py) |
+| 2 | discoverability (proxy) | 5 | 13/13 journey keys are hinted on screen when needed; missing: [] |
+| 3 | keystrokes | 4 | Σ=13 keys over 6 journeys, worst journey 6, 0 over budget or missing |
+| 4 | density | 4 | 8/9 checks: journey done-frames at 80x24 without truncated state; 200x50 adds columns and Activity |
+| 5 | responsiveness at scale | 5 | key-to-frame p95 2.58ms (n=200), heap growth 0.0% between 100k and 200k lines, log lines held 60000 (cap 60000) |
+| 6 | destructive-action safety | 5 | 15/15 checks: no one-key data loss, dialog with exact command, opt-in volumes/images, armed delay, --read-only, disabled while the engine is lost. R/x/ctrl+k verbs do not exist yet |
+| 7 | visual consistency | 5 | 11/11 checks: no key bound twice per context, same key same verb, glyph+text, ASCII frames, tokens only from theme |
+| 8 | resilience | 5 | 4/4 scenarios: engine lost+back, crash loop, project removed, resize below 80x24 and back (a real daemon stop is not testable here: fake client) |
+| | **Total** | **38 / 40** | |
+
+Real engine, sentences fixture (3 services, local Docker 29.9.2): every service
+listed after ≈50 ms and states after ≈65 ms (`first_frame.py`, three runs).
+
+Criteria stand at 4 where the harness is honest about a limit:
+
+* **3 (4/5)**: Σ = 13 keys, worst journey J3 at 6 keys. A 5 needs every
+  journey ≤ 3 keys; selecting three services costs `space` + a move each.
+* **4 (4/5)**: at 80×24 the log text of J3 is cut at the panel width (no wrap
+  toggle for logs yet).
+
+## Not done (backlog)
+
+| Iteration | What | Criteria |
+|-----------|------|----------|
+| I6 | Light/dark/16-colour goldens (NO_COLOR and ASCII are covered; the theme tokens exist for both backgrounds) | 7 |
+| I8 | "Compose file removed under the TUI" banner (only `U`/`W` report the failed load) | 8 |
+| I11 | Containers [2] / Resources [3] panels, CPU/MEM columns (G1, G11), `Stats`, `Config` tabs | 4 |
+| I12 | More verbs: stop/start, recreate, rebuild, open port, shell (`tea.Exec`) | — |
+| — | `w` wrap toggle for logs, `/` filter and grep, mouse | 4, 5 |

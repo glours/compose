@@ -102,7 +102,8 @@ type row struct {
 
 type activity struct {
 	At     time.Time
-	OpID   int // 0 for notable events
+	Ended  time.Time // when the operation finished (zero while it runs)
+	OpID   int       // 0 for notable events
 	Verb   string
 	Status client.OpStatus
 	Text   string
@@ -326,6 +327,25 @@ func (m *Model) pushActivity(a activity) {
 		m.activity = append(m.activity[:0], m.activity[len(m.activity)-maxActivity:]...)
 	}
 }
+
+// statusEntry is what the one-line status shows: the latest operation while it
+// runs and for a few seconds after, else the latest entry.
+func (m *Model) statusEntry() (activity, bool) {
+	for i := len(m.activity) - 1; i >= 0; i-- {
+		a := m.activity[i]
+		if a.OpID == 0 {
+			continue
+		}
+		if a.Ended.IsZero() || m.now.Sub(a.Ended) < statusHold {
+			return a, true
+		}
+		break
+	}
+	return m.lastActivity()
+}
+
+// statusHold is how long a finished operation stays in the status line.
+const statusHold = 8 * time.Second
 
 func (m *Model) lastActivity() (activity, bool) {
 	if len(m.activity) == 0 {

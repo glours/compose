@@ -221,6 +221,7 @@ func (m *Model) onOpDone(msg opDoneMsg) tea.Cmd {
 		if a.OpID != o.id {
 			continue
 		}
+		a.Ended = msg.at
 		if msg.err != nil {
 			a.Status, a.Text = client.OpError, oneLine(fmt.Sprintf("%s failed after %s: %v", target, elapsed, msg.err))
 		} else {

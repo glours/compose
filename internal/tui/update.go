@@ -355,7 +355,8 @@ func (m *Model) applyEvent(e client.Event) bool {
 }
 
 func (m *Model) noteDie(c client.Container, e client.Event) {
-	if c.ExitCode != 0 {
+	// containers stopped by an operation of ours exit by signal: not news
+	if c.ExitCode != 0 && len(m.ops) == 0 {
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: fmt.Sprintf("%s exited (%d)", c.Name, c.ExitCode)})
 	}
 }

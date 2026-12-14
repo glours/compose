@@ -335,7 +335,7 @@ func (m *Model) screenHeader() string {
 }
 
 func (m *Model) statusLine() string {
-	a, ok := m.lastActivity()
+	a, ok := m.statusEntry()
 	if !ok {
 		return " " + m.th.Muted.Render("no operation yet")
 	}

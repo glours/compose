@@ -548,3 +548,19 @@ func TestHealthProbeOutputIsWrappedNotCut(t *testing.T) {
 	step(m, press(m, "!"))
 	assert.Assert(t, strings.Contains(frame(m), "error: 503"), frame(m))
 }
+
+func TestStatusLineKeepsTheFinishedOperation(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "r")
+	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
+	// a container exiting by signal during the operation is not news
+	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: "worker", ContainerID: "worker1-id", Action: "die", Attrs: map[string]string{"exitCode": "143"}}}})
+	m.Update(opDoneMsg{id: 1, at: t0.Add(2 * time.Second)})
+	send(m, tickMsg(t0.Add(3*time.Second)))
+	assert.Assert(t, strings.Contains(frame(m), "restart api done in 2s"), frame(m))
+	// an unrelated crash is news, but the operation stays for a few seconds
+	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: "mail", ContainerID: "mail1-id", Action: "die", Attrs: map[string]string{"exitCode": "1"}}}})
+	assert.Assert(t, strings.Contains(frame(m), "restart api done"))
+	send(m, tickMsg(t0.Add(30*time.Second)))
+	assert.Assert(t, strings.Contains(frame(m), "exited (1)"))
+}

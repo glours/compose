@@ -44,6 +44,23 @@ internal/tui/
   (`tea.WithColorProfile(colorprofile.Ascii)`: bold/reverse/faint stay), and
   glyphs/borders fall back to ASCII on a non-UTF-8 locale.
 
+## Screens and sessions
+
+The model has three screens: the **dashboard** of one project, the
+**projects** list (engine projects through SDK `List`, the working directory's
+Compose file first, "Open a Compose file…") and a small **file browser**. They
+are reached through `client.Hub`, which the adapter implements over the SDK and
+the local disk. Opening a project builds its `client.Client` and starts a
+*session*: a child supervisor, fresh state, new stream generations (the late
+messages of the previous project are ignored) and a ping. The previous
+session's goroutines are stopped in a Cmd. A project that resolves from the
+directory or from `-f`/`-p` opens straight on its dashboard; with none, the TUI
+starts on the list.
+
+Every screen has a contextual footer built from the key bindings (as many
+hints as fit the width, by priority) and `?` opens a help generated from the
+same bindings, so help and behaviour cannot drift.
+
 ## Layout
 
 | Terminal | Layout |
