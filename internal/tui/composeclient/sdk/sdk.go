@@ -445,11 +445,7 @@ func unwrapPathError(err error) error {
 func (c *Client) OpenPath(ctx context.Context, t cc.OpenTarget) (cc.Project, error) {
 	dir, files := t.Dir, t.Files
 	if len(files) == 0 {
-		raw, truncated, err := c.ReadDir(ctx, dir)
-		if err != nil {
-			return cc.Project{}, err
-		}
-		files = cc.BuildDir(dir, raw, true, truncated).Project
+		files = cc.BuildDir(dir, candidateEntries(dir), true, false).Project
 		if len(files) == 0 {
 			return cc.Project{}, fmt.Errorf("no compose file in %s", dir)
 		}
@@ -491,6 +487,18 @@ func inheritedComposeVars() []string {
 	for _, k := range []string{"COMPOSE_FILE", "COMPOSE_PROFILES"} {
 		if os.Getenv(k) != "" {
 			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// candidateEntries stats the names `docker compose` looks for, instead of
+// listing the directory: it is cheap, and a huge directory cannot hide them.
+func candidateEntries(dir string) []cc.RawEntry {
+	var out []cc.RawEntry
+	for _, n := range append(slices.Clone(cc.ComposeFileNames), cc.OverrideFileNames...) {
+		if fi, err := os.Stat(filepath.Join(dir, n)); err == nil && fi.Mode().IsRegular() {
+			out = append(out, cc.RawEntry{Name: n})
 		}
 	}
 	return out

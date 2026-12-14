@@ -79,7 +79,7 @@ func (m Model) browseStart() string {
 }
 
 func (m Model) openBrowser() (Model, tea.Cmd) {
-	m.browse = browseState{}
+	m.browse = browseState{gen: m.browse.gen} // the numbering never goes back: an old answer stays stale
 	m.stack = append(slices.Clone(m.stack), viewBrowse)
 	return m.loadDir(m.browseStart(), "")
 }
@@ -93,7 +93,7 @@ func (m Model) loadDir(path, selectName string) (Model, tea.Cmd) {
 
 func (m Model) onDir(msg dirMsg) (Model, tea.Cmd) {
 	b := &m.browse
-	if msg.gen != b.gen || m.view() != viewBrowse {
+	if msg.gen != b.gen || msg.path != b.want || m.view() != viewBrowse {
 		return m, nil
 	}
 	b.loading = false
@@ -127,6 +127,7 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 	case actBack:
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		m.browse.gen++ // an answer still in flight is stale
+		m.openSeq++
 	case actParent:
 		if b.dir.Parent == "" {
 			return m, nil, true
@@ -167,17 +168,33 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 func (m Model) openRow(r browseRow) (Model, tea.Cmd) {
 	dir := m.browse.dir.Path
 	switch {
-	case r.This, r.Entry.Kind == cc.EntryCompose:
-		return m, openPathCmd(m.client, m.subs, cc.OpenTarget{Dir: dir})
+	case r.This, r.Entry.Kind == cc.EntryCompose && m.isDefaultFile(r.Entry.Name):
+		return m.openTarget(cc.OpenTarget{Dir: dir})
 	case r.Entry.Kind == cc.EntryDir:
 		return m.loadDir(filepath.Join(dir, r.Entry.Name), "")
 	default:
 		f := filepath.Join(dir, r.Entry.Name)
-		return m, openPathCmd(m.client, m.subs, cc.OpenTarget{Dir: dir, Files: []string{f}})
+		return m.openTarget(cc.OpenTarget{Dir: dir, Files: []string{f}})
 	}
 }
 
+// isDefaultFile is whether name is the compose file `docker compose` picks in the directory.
+func (m Model) isDefaultFile(name string) bool {
+	p := m.browse.dir.Project
+	return len(p) > 0 && filepath.Base(p[0]) == name
+}
+
+// openTarget starts loading a project; only the answer to the latest request counts.
+func (m Model) openTarget(t cc.OpenTarget) (Model, tea.Cmd) {
+	m.openSeq++
+	m = m.setFlash(flashInfo, "opening "+homeRel(t.Dir, m.opts.Home)+"…", "")
+	return m, openPathCmd(m.client, m.subs, m.openSeq, t)
+}
+
 func (m Model) onPathOpened(msg pathOpenedMsg) (Model, tea.Cmd) {
+	if msg.seq != m.openSeq || m.view() != viewBrowse {
+		return m, nil // the user has moved on
+	}
 	if msg.err != nil {
 		return m.setFlash(flashError, fmt.Sprintf("cannot open %s: %s", homeRel(msg.target.Dir, m.opts.Home), firstLine(msg.err.Error())), ""), nil
 	}
@@ -238,6 +255,9 @@ func (m Model) browseRowCells(r browseRow) row {
 		name += "/"
 	case cc.EntryCompose:
 		tok, note = theme.Accent, "Compose file"
+		if !m.isDefaultFile(e.Name) {
+			note = "Compose file (not the default: this file only)"
+		}
 	case cc.EntryOverride:
 		tok, note = theme.Accent, "override"
 	case cc.EntryYAML:

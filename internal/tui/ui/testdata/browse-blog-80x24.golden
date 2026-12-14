@@ -3,7 +3,7 @@
 │  NAME                                                                        │
 │▸ ▶ open this directory  compose.yaml + compose.override.yaml · ignores docke…│
 │  compose.yaml           Compose file                                         │
-│  docker-compose.yml     Compose file                                         │
+│  docker-compose.yml     Compose file (not the default: this file only)       │
 │  compose.override.yaml  override                                             │
 │  custom.yaml            open this file only                                  │
 │                                                                              │

@@ -102,12 +102,14 @@ func (m Model) helpKey(key string) Model {
 	case "j", "down":
 		m.helpOff++
 	case "k", "up":
-		m.helpOff = max(0, m.helpOff-1)
+		m.helpOff--
 	case "pgdown":
 		m.helpOff += m.layout().bodyRows - 4
 	case "pgup":
-		m.helpOff = max(0, m.helpOff-(m.layout().bodyRows-4))
+		m.helpOff -= m.layout().bodyRows - 4
 	}
+	last := max(0, len(m.helpContent())-max(1, m.layout().bodyRows-4))
+	m.helpOff = max(0, min(m.helpOff, last))
 	return m
 }
 
@@ -121,7 +123,15 @@ func overlay(base, box []string, x, y, width int) []string {
 		}
 		l := out[r]
 		l += strings.Repeat(" ", max(0, width-ansi.StringWidth(l)))
-		out[r] = ansi.Cut(l, 0, x) + bl + ansi.Cut(l, x+ansi.StringWidth(bl), width)
+		bw := ansi.StringWidth(bl)
+		left, right := ansi.Truncate(l, x, ""), ansi.TruncateLeft(l, x+bw, "")
+		if ansi.StringWidth(right) > width-x-bw { // the box edge falls inside a wide rune: drop it
+			right = ansi.TruncateLeft(l, x+bw+1, "")
+		}
+		// a wide rune cut in half must not shift the border
+		left += strings.Repeat(" ", max(0, x-ansi.StringWidth(left)))
+		right += strings.Repeat(" ", max(0, width-x-bw-ansi.StringWidth(right)))
+		out[r] = left + bl + right
 	}
 	return out
 }

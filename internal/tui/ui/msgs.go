@@ -110,6 +110,7 @@ type dirMsg struct {
 
 // pathOpenedMsg is the answer to an OpenPath.
 type pathOpenedMsg struct {
+	seq     uint64
 	target  cc.OpenTarget
 	project cc.Project
 	err     error

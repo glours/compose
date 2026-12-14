@@ -234,3 +234,31 @@ func TestProjectsGoldens(t *testing.T) {
 		})
 	}
 }
+
+func TestHelpScrollIsBounded(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.press("?")
+	last := len(h.m.helpContent()) - (h.m.layout().bodyRows - 4)
+	for range 60 {
+		h.press("j")
+	}
+	assert.Equal(t, h.m.helpOff, max(0, last))
+	h.press("k")
+	assert.Equal(t, h.m.helpOff, max(0, last)-1, "one k scrolls back at once")
+	for range 60 {
+		h.press("k")
+	}
+	assert.Equal(t, h.m.helpOff, 0)
+}
+
+func TestOverlayKeepsTheBorderAlignedOverWideRunes(t *testing.T) {
+	base := []string{strings.Repeat("日本語", 10), strings.Repeat("日本語", 10)}
+	for x := 1; x < 6; x++ {
+		out := overlay(base, []string{"[box]"}, x, 1, 60)
+		for _, l := range out {
+			assert.Equal(t, ansi.StringWidth(l), 60, "x=%d %q", x, l)
+		}
+		assert.Assert(t, strings.Contains(out[1], "[box]"))
+	}
+}

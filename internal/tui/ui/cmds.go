@@ -157,9 +157,9 @@ func readDirCmd(c cc.ComposeClient, s *subs, gen int, path string) tea.Cmd {
 	}
 }
 
-func openPathCmd(c cc.ComposeClient, s *subs, t cc.OpenTarget) tea.Cmd {
+func openPathCmd(c cc.ComposeClient, s *subs, seq uint64, t cc.OpenTarget) tea.Cmd {
 	return func() tea.Msg {
 		p, err := c.OpenPath(s.root, t)
-		return pathOpenedMsg{target: t, project: p, err: err}
+		return pathOpenedMsg{seq: seq, target: t, project: p, err: err}
 	}
 }

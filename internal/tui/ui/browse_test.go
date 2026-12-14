@@ -248,3 +248,45 @@ func TestBrowseProjectDirectoryGolden(t *testing.T) {
 	h.inDir("/src/blog")
 	golden.Assert(t, h.screen(), "browse-blog-80x24.golden")
 }
+
+func TestBrowseReopenedBrowserIgnoresTheAnswerOfTheFirstOne(t *testing.T) {
+	h := browser(t)
+	first := h.m.browse.gen
+	h.press("esc")
+	h.press("o")
+	h.inDir("/src/shop")
+	assert.Assert(t, h.m.browse.gen > first, "the numbering survives the reopening")
+	next, _ := h.m.Update(dirMsg{gen: first, path: "/src/blog"})
+	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop")
+	next, _ = h.m.Update(dirMsg{gen: h.m.browse.gen, path: "/src/blog"})
+	assert.Equal(t, next.(Model).browse.dir.Path, "/src/shop", "an answer for another directory than the one asked is dropped")
+}
+
+func TestBrowseLateOpenAnswerDoesNotHijackNavigation(t *testing.T) {
+	h := browser(t)
+	h.press("enter") // opens shop: the request is in flight
+	seq := h.m.openSeq
+	h.press("esc") // the user changes their mind
+	assert.Equal(t, h.m.view(), viewProjects)
+	next, _ := h.m.Update(pathOpenedMsg{seq: seq, project: cc.Project{Name: "late"}})
+	assert.Equal(t, next.(Model).view(), viewProjects)
+	assert.Assert(t, !next.(Model).hasProject || next.(Model).project.Name != "late")
+}
+
+func TestBrowseNonDefaultComposeFileOpensThatFileOnly(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, browseOpts)
+	h.listLoaded()
+	h.press("o")
+	h.inDir("/src/shop")
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter")
+	h.inDir("/src/blog")
+	assert.Assert(t, strings.Contains(h.screen(), "not the default"), h.screen())
+	h.goTo("docker-compose.yml")
+	h.press("enter")
+	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
+	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog", Files: []string{"/src/blog/docker-compose.yml"}}})
+}

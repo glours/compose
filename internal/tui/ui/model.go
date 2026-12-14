@@ -148,6 +148,7 @@ type Model struct {
 	running       int
 	containersSeq uint64
 	quitArmed     bool
+	openSeq       uint64
 	help          bool
 	helpOff       int
 	psPending     bool
