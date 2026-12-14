@@ -43,6 +43,9 @@ type Client interface {
 	Restart(ctx context.Context, services []string, sink func(OpEvent)) error
 	// Inspect returns the engine's view of one container (gap G2).
 	Inspect(ctx context.Context, containerID string) (Detail, error)
+	// Watch brings the project up (detached) and then watches it: it blocks
+	// until ctx is done or watching fails (gaps G3, G9).
+	Watch(ctx context.Context, sink func(WatchEvent)) error
 	// Up creates and starts the whole project, detached, with the defaults of
 	// `docker compose up -d`.
 	Up(ctx context.Context, sink func(OpEvent)) error
@@ -185,4 +188,28 @@ type OpEvent struct {
 	// the operation's error when it failed.
 	Final bool
 	Err   error
+}
+
+// WatchKind classifies what the watcher reports (gap G3: the SDK only
+// gives free text, which the sdk package parses).
+type WatchKind int
+
+// Watch event kinds.
+const (
+	WatchOther WatchKind = iota
+	WatchStarting
+	WatchEnabled
+	WatchSync
+	WatchRebuild
+	WatchBuilt
+	WatchRestarted
+	WatchFailed
+	WatchDisabled
+)
+
+// WatchEvent is one thing the watcher did.
+type WatchEvent struct {
+	Kind     WatchKind
+	Services []string
+	Text     string
 }

@@ -144,13 +144,17 @@ type Model struct {
 	psPending     bool
 	pingTimer     bool
 
-	ops       map[int]*op
-	dialog    *confirmDialog
-	dialogSeq int
-	opSeq     int
-	busy      map[string]int
-	notes     map[string]string // per-service progress text of the running operations
-	activity  []activity
+	ops        map[int]*op
+	dialog     *confirmDialog
+	watching   bool
+	watchGen   int
+	watchPump  *pump[client.WatchEvent]
+	watchNotes map[string]string
+	dialogSeq  int
+	opSeq      int
+	busy       map[string]int
+	notes      map[string]string // per-service progress text of the running operations
+	activity   []activity
 }
 
 // New returns the initial model.
@@ -173,6 +177,7 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		ops:        map[int]*op{},
 		busy:       map[string]int{},
 		notes:      map[string]string{},
+		watchNotes: map[string]string{},
 		w:          80,
 		h:          24,
 	}
@@ -218,6 +223,8 @@ func (m *Model) rebuild() {
 		r.Ports = client.FormatPorts(ports, m.pick("→", "->"))
 		if m.busy[s.Name] > 0 {
 			r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
+		} else if note := m.watchNotes[s.Name]; note != "" && r.State != client.NotCreated {
+			r.Detail = note
 		} else if note := m.notes[s.Name]; note != "" {
 			if r.State == client.NotCreated || r.State == client.Stopped {
 				r.State = client.Starting

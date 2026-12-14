@@ -41,6 +41,7 @@ type Fake struct {
 	restartDly time.Duration
 	ops        map[string]opScript
 	details    map[string]client.Detail
+	watch      chan client.WatchEvent
 }
 
 type opScript struct {
@@ -58,6 +59,7 @@ func New(p client.Project, cs []client.Container) *Fake {
 		containers: slices.Clone(cs),
 		events:     make(chan client.Event, 1024),
 		logs:       make(chan client.LogLine, 4096),
+		watch:      make(chan client.WatchEvent, 256),
 	}
 }
 
@@ -228,4 +230,25 @@ func (f *Fake) Inspect(_ context.Context, id string) (client.Detail, error) {
 		return d, nil
 	}
 	return client.Detail{ID: id}, nil
+}
+
+// EmitWatch queues an event for the Watch stream.
+func (f *Fake) EmitWatch(e client.WatchEvent) {
+	select {
+	case f.watch <- e:
+	default:
+	}
+}
+
+// Watch implements client.Client.
+func (f *Fake) Watch(ctx context.Context, sink func(client.WatchEvent)) error {
+	f.record("watch")
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case e := <-f.watch:
+			sink(e)
+		}
+	}
 }

@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  1✗ 5✔ 2●  watch: on                       ● engine  14:02 
+┌─[1]Svc ───────────────┐┌─[Logs] Health api ──────────────────────────────────┐
+│> ✗ api    syncing     ││api-1 │ INFO  http: GET /orders/9912 200 14ms        │
+│  ✔ cache  healthy     ││api-1 │ ERROR pool: timeout acquiring connection (ma…│
+│  ✔ db     healthy     ││                                                     │
+│  ● mail   running     ││                                                     │
+│  ✔ proxy  healthy     ││                                                     │
+│  ✔ queue  healthy     ││                                                     │
+│  ✔ web    healthy     ││                                                     │
+│  ● worker running     ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
+ ◔ watch Syncing service "api" after 2 changes were detected                    
+ jk move  ␣ mark  ⏎ logs  ! problem  U up  r restart  W watch  D down  q quit   

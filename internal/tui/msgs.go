@@ -117,3 +117,20 @@ type inspectMsg struct {
 	err    error
 	at     time.Time
 }
+
+type watchStartedMsg struct {
+	gen int
+	p   *pump[client.WatchEvent]
+}
+
+type watchMsg struct {
+	gen    int
+	p      *pump[client.WatchEvent]
+	events []client.WatchEvent
+}
+
+type watchEndedMsg struct {
+	gen int
+	err error
+	at  time.Time
+}

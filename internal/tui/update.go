@@ -59,6 +59,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.psCmd()
 	case armMsg:
 		m.onArm(msg)
+	case watchStartedMsg, watchMsg, watchEndedMsg:
+		cmd = m.onWatch(msg)
 	case inspectMsg:
 		m.onInspect(msg)
 	case eventsStartedMsg, logsStartedMsg, eventsMsg, logsMsg, streamEndedMsg, retryMsg:
@@ -339,6 +341,8 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.up()
 	case key.Matches(msg, m.keys.DownAll):
 		return m.openDown()
+	case key.Matches(msg, m.keys.Watch):
+		return m.toggleWatch()
 	}
 	if m.onTabKey(msg) {
 		return nil

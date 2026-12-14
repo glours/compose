@@ -32,6 +32,7 @@ type keymap struct {
 	Problem               key.Binding
 	TabNext, TabPrev      key.Binding
 	LogsTab               key.Binding
+	Watch                 key.Binding
 }
 
 func newKeymap(ascii bool) keymap {
@@ -60,6 +61,7 @@ func newKeymap(ascii bool) keymap {
 		Problem: key.NewBinding(key.WithKeys("!"), key.WithHelp("!", "problem")),
 		TabNext: key.NewBinding(key.WithKeys("]"), key.WithHelp("[ ]", "tabs")),
 		TabPrev: key.NewBinding(key.WithKeys("[")),
+		Watch:   key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "watch")),
 		LogsTab: key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "logs")),
 		Orphans: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),
 	}

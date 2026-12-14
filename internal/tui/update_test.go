@@ -437,3 +437,42 @@ func TestInspectFailureIsShown(t *testing.T) {
 	m.Update(inspectMsg{id: "api1-id", err: errors.New("no such container\nretry"), at: t0})
 	assert.Assert(t, strings.Contains(frame(m), "cannot inspect: no such container retry"))
 }
+
+func TestWatchToggle(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	cmd := press(m, "W")
+	assert.Assert(t, m.watching)
+	assert.Assert(t, strings.Contains(frame(m), "watch: on"))
+	cmd = step(m, cmd) // started
+	f.EmitWatch(client.WatchEvent{Kind: client.WatchRebuild, Services: []string{"web"}, Text: `Rebuilding service(s) ["web"] after changes were detected...`})
+	cmd = step(m, cmd)
+	assert.Equal(t, rowOf(m, "web").Detail, "rebuilding")
+	f.EmitWatch(client.WatchEvent{Kind: client.WatchBuilt, Services: []string{"web"}, Text: `service(s) ["web"] successfully built`})
+	step(m, cmd)
+	assert.Equal(t, rowOf(m, "web").Detail, "healthy")
+
+	// stopping cancels the producer and makes the old messages stale
+	press(m, "W")
+	assert.Assert(t, !m.watching)
+	assert.Assert(t, strings.Contains(frame(m), "watch: off"))
+	_, cmd2 := m.Update(watchMsg{gen: 1, events: []client.WatchEvent{{Kind: client.WatchSync, Services: []string{"api"}}}})
+	assert.Assert(t, cmd2 == nil)
+	assert.Equal(t, rowOf(m, "api").Detail, "unhealthy")
+}
+
+func TestWatchEndedWithError(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "W")
+	m.Update(watchEndedMsg{gen: m.watchGen, err: errors.New("no service with a watch section"), at: t0})
+	assert.Assert(t, !m.watching)
+	last, _ := m.lastActivity()
+	assert.Equal(t, last.Status, client.OpError)
+}
+
+func TestWatchInLabelOnlyMode(t *testing.T) {
+	_, cs := fake.Shop()
+	m := New(fake.New(client.Project{Name: "shop", LabelOnly: true}, cs), newSupervisor(t.Context()), Options{})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, pingMsg{at: t0}, psMsg{cs: cs, at: t0})
+	assert.Assert(t, press(m, "W") == nil)
+	assert.Assert(t, !m.watching)
+}

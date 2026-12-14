@@ -126,3 +126,11 @@ func TestGoldenHealthTab(t *testing.T) {
 		})
 	}
 }
+
+func TestGoldenWatchOn(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	f.EmitWatch(client.WatchEvent{Kind: client.WatchSync, Services: []string{"api"}, Text: `Syncing service "api" after 2 changes were detected`})
+	step(m, step(m, press(m, "W")))
+	send(m, tickMsg(t0))
+	goldenFrame(t, m)
+}

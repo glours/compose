@@ -217,7 +217,11 @@ func (m *Model) headerView() string {
 	if len(counts) > 0 {
 		left += "  " + strings.Join(counts, " ")
 	}
-	left += "  " + m.th.Muted.Render("watch: off")
+	if m.watching {
+		left += "  " + m.th.OK.Render("watch: on")
+	} else {
+		left += "  " + m.th.Muted.Render("watch: off")
+	}
 	if m.project.LabelOnly {
 		left += "  " + m.th.Warn.Render("label-only")
 	}
@@ -248,7 +252,7 @@ func (m *Model) engineBadge() string {
 
 func (m *Model) footerView() string {
 	k := m.keys
-	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.Problem, k.UpAll, k.Restart, k.DownAll, k.Quit}
+	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.Problem, k.UpAll, k.Restart, k.Watch, k.DownAll, k.Quit}
 	if m.tab == tabHealth {
 		bindings = []key.Binding{k.Up, k.LogsTab, k.TabNext, k.Problem, k.UpAll, k.Restart, k.DownAll, k.Quit}
 	}

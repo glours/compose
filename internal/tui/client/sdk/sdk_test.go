@@ -159,3 +159,33 @@ func TestStreamsReturnOnCancel(t *testing.T) {
 	cancel()
 	assert.ErrorIs(t, <-done, context.Canceled)
 }
+
+// TestParseWatch pins the formats of the watcher's free text (gap G3). If
+// Compose changes them, this test fails and the parser must follow.
+func TestParseWatch(t *testing.T) {
+	tests := []struct {
+		text     string
+		isErr    bool
+		kind     client.WatchKind
+		services []string
+	}{
+		{"Watch enabled", false, client.WatchEnabled, nil},
+		{`Syncing service "web" after 3 changes were detected`, false, client.WatchSync, []string{"web"}},
+		{`Syncing service "web" after changes were detected: /a, /b`, false, client.WatchSync, []string{"web"}},
+		{`Rebuilding service(s) ["api" "web"] after changes were detected...`, false, client.WatchRebuild, []string{"api", "web"}},
+		{`service(s) ["api"] successfully built`, false, client.WatchBuilt, []string{"api"}},
+		{`service(s) ["api"] restarted`, false, client.WatchRestarted, []string{"api"}},
+		{"Build failed. Error: boom", false, client.WatchFailed, nil},
+		{"Failed to recreate and restart service(s) after update. Error: x", false, client.WatchFailed, nil},
+		{"Watch disabled", false, client.WatchDisabled, nil},
+		{"Watch disabled with errors: x", true, client.WatchFailed, nil},
+		{"something else", false, client.WatchOther, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.text, func(t *testing.T) {
+			got := parseWatch(tt.text, tt.isErr)
+			assert.Equal(t, got.Kind, tt.kind)
+			assert.DeepEqual(t, got.Services, tt.services)
+		})
+	}
+}

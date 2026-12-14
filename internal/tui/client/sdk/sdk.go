@@ -350,3 +350,81 @@ func convertDetail(r container.InspectResponse) client.Detail {
 	}
 	return d
 }
+
+var (
+	quotedNames  = regexp.MustCompile(`"([^"]+)"`)
+	syncMessage  = regexp.MustCompile(`^Syncing service "[^"]+" after `)
+	rebuildStart = regexp.MustCompile(`^Rebuilding service\(s\) `)
+	builtMessage = regexp.MustCompile(`^service\(s\) .* successfully built$`)
+	restartedMsg = regexp.MustCompile(`^service\(s\) .* restarted$`)
+)
+
+// parseWatch classifies a line of the watcher's free text (gap G3). It is
+// brittle by nature: the formats are pinned by TestParseWatch.
+func parseWatch(text string, isErr bool) client.WatchEvent {
+	e := client.WatchEvent{Text: strings.TrimSpace(text)}
+	for _, m := range quotedNames.FindAllStringSubmatch(text, -1) {
+		e.Services = append(e.Services, m[1])
+	}
+	switch {
+	case isErr || strings.HasPrefix(text, "Build failed") || strings.HasPrefix(text, "Failed to"):
+		e.Kind = client.WatchFailed
+	case text == "Watch enabled":
+		e.Kind = client.WatchEnabled
+	case strings.HasPrefix(text, "Watch disabled"):
+		e.Kind = client.WatchDisabled
+	case syncMessage.MatchString(text):
+		e.Kind = client.WatchSync
+	case rebuildStart.MatchString(text):
+		e.Kind = client.WatchRebuild
+	case builtMessage.MatchString(text):
+		e.Kind = client.WatchBuilt
+	case restartedMsg.MatchString(text):
+		e.Kind = client.WatchRestarted
+	}
+	return e
+}
+
+// watchConsumer receives what the watcher logs.
+type watchConsumer struct{ sink func(client.WatchEvent) }
+
+func (w watchConsumer) Log(_, message string)    { w.sink(parseWatch(message, false)) }
+func (w watchConsumer) Err(_, message string)    { w.sink(parseWatch(message, true)) }
+func (w watchConsumer) Status(_, message string) { w.sink(parseWatch(message, false)) }
+
+// Watch implements client.Client like `docker compose watch`: up first (the
+// services that build and develop are rebuilt), then watch, in the caller's
+// context so that cancelling it ends the watch without touching the stack
+// (gap G9).
+func (c *Client) Watch(ctx context.Context, sink func(client.WatchEvent)) error {
+	if c.cfg.LoadProject == nil || c.cfg.Project == nil {
+		return errors.New("watch needs a compose file (label-only mode)")
+	}
+	project, err := c.cfg.LoadProject(ctx)
+	if err != nil {
+		return err
+	}
+	b, err := c.cfg.NewBackend(recorder{sink: func(e client.OpEvent) {
+		if e.Text != "" {
+			sink(client.WatchEvent{Kind: client.WatchStarting, Text: e.Resource + " " + e.Text})
+		}
+	}})
+	if err != nil {
+		return err
+	}
+	for name, s := range project.Services {
+		if s.Build != nil && s.Develop != nil {
+			s.PullPolicy = types.PullPolicyBuild
+			project.Services[name] = s
+		}
+	}
+	build := api.BuildOptions{Progress: "plain", Out: io.Discard}
+	err = b.Up(ctx, project, api.UpOptions{
+		Create: api.CreateOptions{Build: &build, Recreate: api.RecreateDiverged, RecreateDependencies: api.RecreateNever, Inherit: true},
+		Start:  api.StartOptions{Project: project},
+	})
+	if err != nil {
+		return err
+	}
+	return b.Watch(ctx, project, api.WatchOptions{Build: &build, LogTo: watchConsumer{sink: sink}, Prune: true})
+}

@@ -38,6 +38,7 @@ type journey struct {
 	id      string
 	keys    []string
 	pending string // reason, when the journey is not implemented yet
+	steps   int    // commands to run after the last key (default 1)
 	setup   func(m *Model, f *fake.Fake)
 	done    func(m *Model) bool
 }
@@ -85,7 +86,19 @@ var journeys = []journey{
 			return rowOf(m, "worker").State == client.Restarting && strings.Contains(f, "restart worker")
 		},
 	},
-	{id: "J5 watch mode", keys: []string{"W"}, pending: "iteration I5"},
+	{
+		id:    "J5 watch mode",
+		keys:  []string{"W"},
+		steps: 2,
+		setup: func(_ *Model, f *fake.Fake) {
+			f.EmitWatch(client.WatchEvent{Kind: client.WatchEnabled, Text: "Watch enabled"})
+			f.EmitWatch(client.WatchEvent{Kind: client.WatchSync, Services: []string{"api"}, Text: `Syncing service "api" after 2 changes were detected`})
+		},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return m.watching && strings.Contains(f, "watch: on") && strings.Contains(f, "Syncing service") && rowOf(m, "api").Detail == "syncing"
+		},
+	},
 	{
 		id:   "J6 clean up",
 		keys: []string{"D", "y"},
@@ -127,7 +140,9 @@ func TestJourneys(t *testing.T) {
 					cmd = step(m, cmd) // the operation starts
 					step(m, cmd)       // its first progress
 				case cmd != nil:
-					step(m, cmd) // e.g. the engine inspect behind the Health tab
+					for range max(j.steps, 1) { // e.g. the engine inspect behind the Health tab
+						cmd = step(m, cmd)
+					}
 				}
 				assert.Assert(t, j.done(m), "%dx%d:\n%s", size[0], size[1], frame(m))
 			}
