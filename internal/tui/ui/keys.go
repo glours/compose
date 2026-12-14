@@ -51,6 +51,7 @@ const (
 	actStartOp
 	actStopOp
 	actDownProject
+	actReload
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -113,6 +114,10 @@ var bindings = []binding{
 	{
 		ID: actDownProject, Keys: []string{"ctrl+d"}, Cap: "ctrl+d", Label: "down", Help: "Bring the project down, after a confirmation (down)",
 		Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2, Mutating: true,
+	},
+	{
+		ID: actReload, Keys: []string{"ctrl+r"}, Cap: "ctrl+r", Label: "reload", Help: "Load the compose files of the project again",
+		Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2,
 	},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
@@ -265,6 +270,9 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 		return next, cmd, true
 	case actDownProject:
 		return m.openDown(m.project.Name, len(m.containers)), nil, true
+	case actReload:
+		next, cmd := m.reload()
+		return next, cmd, true
 	}
 	return m, nil, false
 }
@@ -292,6 +300,9 @@ func (m Model) serviceAction(v cc.Verb, whole bool) (Model, tea.Cmd) {
 		}
 		a.Services = []string{svc.Name}
 	}
+	if v == cc.VerbUp && m.project.LoadErr != nil {
+		return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*m.project.LoadErr, m.opts.Home), ""), nil
+	}
 	if v == cc.VerbUp && m.project.LabelOnly {
 		return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", ""), nil
 	}
@@ -303,6 +314,9 @@ func (m Model) projectAction(v cc.Verb) (Model, tea.Cmd) {
 	r, ok := m.selectedRow()
 	if !ok {
 		return m, nil
+	}
+	if v == cc.VerbUp && r.Model != nil && r.Model.LoadErr != nil {
+		return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*r.Model.LoadErr, m.opts.Home), ""), nil
 	}
 	if v == cc.VerbUp && r.Model == nil {
 		return m.setFlash(flashWarn, "open "+r.Stack.Name+" first (enter): up needs its compose file", ""), nil
@@ -369,6 +383,10 @@ func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 	}
 	if id == actBrowse {
 		next, cmd := m.openBrowser()
+		return next, cmd, true
+	}
+	if id == actReload {
+		next, cmd := m.reload()
 		return next, cmd, true
 	}
 	if id == actDownProject {

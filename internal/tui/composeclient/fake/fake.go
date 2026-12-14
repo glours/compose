@@ -54,6 +54,8 @@ type Client struct {
 	answers      []bool
 	details      map[string]cc.ContainerDetail
 	inspectCalls int
+	stampGen     int
+	stampCalls   int
 	opened       []cc.OpenTarget
 }
 

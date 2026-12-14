@@ -254,6 +254,11 @@ func (m Model) servicesTable(width, height int) []string {
 // servicesBody is the whole body of the services view.
 func (m Model) servicesBody(lay layout) []string {
 	th := m.th
+	if m.project.LoadErr != nil && len(m.serviceRows()) == 0 { // nothing to list: say why, in full
+		lines := invalidLines(th, *m.project.LoadErr, m.opts.Home)
+		lines = append(lines, "", plain(th, theme.Muted, "Fix the file and save: the TUI loads it again by itself (or ctrl+r)."))
+		return centeredCard(th, th.Header().Render("compose file cannot be loaded"), lines, theme.Error, m.w, lay.bodyRows)
+	}
 	var right []string
 	switch {
 	case m.project.LabelOnly:

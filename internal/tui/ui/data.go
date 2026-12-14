@@ -46,6 +46,12 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onDir(msg)
 	case pickerMsg:
 		return m.onPicker(msg)
+	case stampTickMsg:
+		return m.onStampTick()
+	case stampMsg:
+		return m.onStamp(msg)
+	case reloadedMsg:
+		return m.onReloaded(msg), nil
 	case inspectMsg:
 		return m.onInspect(msg), nil
 	case pathOpenedMsg:

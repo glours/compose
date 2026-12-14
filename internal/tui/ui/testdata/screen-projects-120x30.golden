@@ -24,7 +24,7 @@
 │   api      ×1        8080→8080    -           healthcheck, watch                                                     │
 │   cache    ×1        -            -           healthcheck                                                            │
 │   db       ×1        -            -           healthcheck                                                            │
-│   mail     ×1        8025→8025    -           -                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
                                                                                                              4 projects 
-  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down  │   j/k  move   G  end  │   ?  help   q  quit    
+  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end          
+  ?  help   q  quit                                                                                                     

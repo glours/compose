@@ -1,0 +1,50 @@
+  ◆ compose  projects                                                                                                                                             context desktop-linux │ engine 29.0 ● 
+╭─ projects ────────────────────────────────────╮ ╭─ running ─────────────────────────────────────╮ ╭─ attention ───────────────────────────────────╮ ╭─ engine ───────────────────────────────────────╮
+│ 4 projects                                    │ │ 16 containers up                              │ │ 2 stopped or failing                          │ │ desktop-linux  29.0                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │ in 3 projects                                 │ │ stopped, paused, restarting, failed           │ │ unix:///var/run/docker.sock                    │
+╰───────────────────────────────────────────────╯ ╰───────────────────────────────────────────────╯ ╰───────────────────────────────────────────────╯ ╰────────────────────────────────────────────────╯
+╭─ projects ───────────────────────────────────────────────────────────────────────────────── ● 16 running · ■ 2 stopped ─╮ ╭─ shop (cwd) ─────────────────────────────────────────────────── project ─╮
+│   PROJECT     STATUS                  DIRECTORY  FILES                                                                  │ │  ✗ invalid compose file                                                  │
+│ ▸ shop (cwd)  ✗ invalid compose file  ~/shop     compose.yaml                                                           │ │                                                                          │
+│   blog        ● running 2             ~/blog     compose.yaml                                                           │ │ ~/shop/compose.yaml:4:4                                                  │
+│   infra       ● running 5             ~/infra    compose.yaml                                                           │ │ did not find expected key                                                │
+│   legacy      ■ exited 2              ~/legacy   compose.yaml                                                           │ │     2 │   a:                                                             │
+│                                                                                                                         │ │     3 │     image: busybox:1.37                                          │
+│                                                                                                                         │ │ ▸   4 │    command: oops                                                 │
+│                                                                                                                         │ │     5 │   b:                                                             │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │ Fix the file and save: the TUI loads it again by itself.                 │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── 0 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS  DEPENDS ON  CHECKS                                                                                                                                                       │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                             4 projects 
+  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                                                                   

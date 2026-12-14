@@ -18,6 +18,7 @@ package fake
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
@@ -91,4 +92,33 @@ func (c *Client) Inspect(_ context.Context, id string) (cc.ContainerDetail, erro
 	defer c.mu.Unlock()
 	c.inspectCalls++
 	return c.details[id], nil
+}
+
+// Touch changes the stamp of the project's files, like saving them would.
+func (c *Client) Touch() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stampGen++
+}
+
+// StampCalls is the number of Stamp calls.
+func (c *Client) StampCalls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.stampCalls
+}
+
+// Stamp implements ComposeClient: it only changes with Touch.
+func (c *Client) Stamp(context.Context, cc.Project) (string, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.stampCalls++
+	return fmt.Sprintf("stamp-%d", c.stampGen), nil
+}
+
+// SetInvalid makes the current project a project whose files cannot be loaded.
+func (c *Client) SetInvalid(le cc.LoadError) {
+	p := ShopProject()
+	p.Services, p.LabelOnly, p.LoadErr = nil, true, &le
+	c.SetProject(p)
 }

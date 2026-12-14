@@ -55,6 +55,8 @@ type Config struct {
 	// ResolveProject resolves the project of the working directory exactly as
 	// the other commands do. The model may be nil (label-only fallback).
 	ResolveProject func(ctx context.Context) (*types.Project, string, error)
+	// ConfigFiles are the files named on the command line (-f); empty means discovery in the working directory.
+	ConfigFiles []string
 	// ContextName and Host describe the Docker context in use.
 	ContextName string
 	Host        string
@@ -116,6 +118,9 @@ func (c *Client) CurrentProject(ctx context.Context) (cc.Project, error) {
 	if err != nil {
 		if errdefs.IsNotFoundError(err) {
 			return cc.Project{}, cc.ErrNoProject
+		}
+		if p, ok := c.invalidCurrent(ctx, err); ok {
+			return p, nil
 		}
 		return cc.Project{}, err
 	}
@@ -238,7 +243,10 @@ func (c *Client) OpenProject(ctx context.Context, s cc.Stack) (cc.Project, error
 		WorkingDir:  filepath.Dir(s.ConfigFiles[0]),
 	})
 	if err != nil {
-		return cc.Project{Name: s.Name, ConfigFiles: s.ConfigFiles, LabelOnly: true, FileMissing: true}, nil //nolint:nilerr // falling back to label-only mode is the documented behaviour
+		if existing(s.ConfigFiles) { // there, but not loadable: say why
+			return invalidProject(s.Name, s.ConfigFiles, filepath.Dir(s.ConfigFiles[0]), err), nil
+		}
+		return cc.Project{Name: s.Name, ConfigFiles: s.ConfigFiles, LabelOnly: true, FileMissing: true}, nil
 	}
 	return c.remember(s.Name, model), nil
 }
@@ -562,7 +570,7 @@ func (c *Client) OpenPath(ctx context.Context, t cc.OpenTarget) (cc.Project, err
 	name := projectName(ctx, files, dir)
 	model, err := c.read.LoadProject(ctx, api.ProjectLoadOptions{ProjectName: name, ConfigPaths: files, WorkingDir: dir})
 	if err != nil {
-		return cc.Project{}, err
+		return invalidProject(name, files, dir, err), nil // opened all the same: the screen shows why it cannot load
 	}
 	p := c.remember(model.Name, model)
 	for _, k := range inheritedComposeVars() {
@@ -609,4 +617,73 @@ func candidateEntries(dir string) []cc.RawEntry {
 		}
 	}
 	return out
+}
+
+// existing is whether every file is there.
+func existing(files []string) bool {
+	for _, f := range files {
+		if _, err := os.Stat(f); err != nil {
+			return false
+		}
+	}
+	return len(files) > 0
+}
+
+// invalidProject is a project whose files exist and cannot be loaded: label-only, with the reason and the lines around it.
+func invalidProject(name string, files []string, dir string, err error) cc.Project {
+	le := cc.ParseLoadError(err, files)
+	if le.Line > 0 && le.File != "" {
+		if b, rerr := os.ReadFile(le.File); rerr == nil && len(b) < 1<<20 {
+			le = le.WithExcerpt(string(b))
+		}
+	}
+	return cc.Project{Name: name, ConfigFiles: files, WorkingDir: dir, LabelOnly: true, LoadErr: &le}
+}
+
+// invalidCurrent is the project of the working directory when its files are found but cannot be loaded.
+func (c *Client) invalidCurrent(ctx context.Context, err error) (cc.Project, bool) {
+	dir, derr := os.Getwd()
+	if derr != nil {
+		return cc.Project{}, false
+	}
+	files := c.cfg.ConfigFiles
+	if len(files) == 0 {
+		files = cc.BuildDir(dir, candidateEntries(dir), true, false).Project
+	} else {
+		files = absAll(files, dir)
+	}
+	if !existing(files) {
+		return cc.Project{}, false
+	}
+	return invalidProject(projectName(ctx, files, filepath.Dir(files[0])), files, filepath.Dir(files[0]), err), true
+}
+
+func absAll(files []string, dir string) []string {
+	out := make([]string, len(files))
+	for i, f := range files {
+		if filepath.IsAbs(f) {
+			out[i] = f
+			continue
+		}
+		out[i] = filepath.Join(dir, f)
+	}
+	return out
+}
+
+// Stamp implements cc.ComposeClient: size and modification time of the compose files and of the project's .env.
+func (c *Client) Stamp(_ context.Context, p cc.Project) (string, error) {
+	var b strings.Builder
+	files := slices.Clone(p.ConfigFiles)
+	if p.WorkingDir != "" {
+		files = append(files, filepath.Join(p.WorkingDir, ".env"))
+	}
+	for _, f := range files {
+		fi, err := os.Stat(f)
+		if err != nil {
+			fmt.Fprintf(&b, "%s:missing;", f)
+			continue
+		}
+		fmt.Fprintf(&b, "%s:%d:%d;", f, fi.Size(), fi.ModTime().UnixNano())
+	}
+	return b.String(), nil
 }

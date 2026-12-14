@@ -94,6 +94,16 @@ func scenarios() []scenario {
 			h.listLoaded()
 			return h
 		}},
+		{"invalid", func(t *testing.T) *harness {
+			f := fake.New()
+			f.SetInvalid(yamlErr)
+			h := newHarness(t, f, browseOpts)
+			h.listLoaded()
+			h.press("enter")
+			h.until("listed", func(m Model) bool { return m.loaded })
+			return h
+		}},
+		{"lab", labHarness},
 		{"stale", func(t *testing.T) *harness {
 			f := fake.New()
 			f.SetPingErr(assertErr("connection refused"))

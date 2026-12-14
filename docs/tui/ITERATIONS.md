@@ -392,3 +392,35 @@ human with the planner's recommendations.
   orphans and one-offs are explicit states). Σ 33 → 34.
 * **Decision**: keep. Exit codes 130/137/143 read as a stop is a heuristic: a process that
   really dies of SIGKILL or SIGTERM by itself looks stopped, not failed.
+
+#### IT4 — an invalid compose file is a state, not an error
+
+* **Gap**: a file that does not load was a one-line flash ("cannot load project") and, for the
+  working directory's project, no row at all; a project opened from the list silently became
+  "file missing"; there was no way to see what is wrong or to get back after fixing it.
+* **Hypothesis**: if the TUI keeps the project, says why in the place the user looks (file, line,
+  the lines around it), keeps everything that works from labels (logs, stop, start) and reloads
+  by itself when the file is saved, an invalid file stops being a dead end.
+* **Change**: `Project.LoadErr` (`LoadError`: file, line, column, model path, reason, excerpt) from
+  `ParseLoadError` (YAML syntax with its line, schema "unknown property", interpolation, references;
+  G22: the SDK errors are untyped, so they are read from their text, pinned by tests); the
+  sdk returns such a project (label-only) for the working directory (files from `-f` or
+  discovery), for a project opened from the list (file missing stays a different state) and for a
+  browsed file, instead of an error. The list says `✗ invalid compose file` and the card gives the
+  reason and the excerpt with the line marked; the services view shows an alert, or a card with the
+  excerpt when there is nothing to list; `up` explains itself (`up needs a valid compose file:
+  ~/shop/compose.yaml:4:4 — …`) while stop/start/logs keep working from the labels. The TUI looks at
+  the files every 2 s (`Stamp`: size and mtime of the compose files and the project's `.env`, no
+  fsnotify: G26 — files pulled in by `include`/`extends` are not watched) and reloads an invalid
+  project when they change; `ctrl+r` reloads any project the way it was loaded (working
+  directory, browsed path or engine listing) keeping the cursor on the same service. A valid
+  project whose files change says so (`shop changed on disk … ctrl+r reload`).
+* **Verification**: `loaderror_test.go` (seven message shapes, excerpt), `sdk/invalid_test.go` on
+  real files (YAML, schema, interpolation; invalid vs missing; the stamp follows files and `.env`),
+  `ui/invalid_test.go` (list row and card, stays usable, fixing the file brings the project back
+  by itself, breaking the open file raises the banner and `ctrl+r` shows why, the cursor survives
+  a reload, goldens `projects-invalid-*`, `services-invalid-*`), scenario `invalid` and `lab` in the
+  frame/degradation matrices.
+* **Grid before → after**: 8 resilience 5 → 5 (stays usable, recovers by itself: verified); 2
+  discoverability 4 → 4 (the reason is on screen with its fix). Σ 34.
+* **Decision**: keep.

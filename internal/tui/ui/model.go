@@ -43,6 +43,8 @@ type Options struct {
 	Home, StartDir string
 	// Clock defaults to time.Now.
 	Clock func() time.Time
+	// StampInterval is how often the compose files of the projects on screen are looked at; default 2s, negative: never.
+	StampInterval time.Duration
 	// ArmDelay is how long a destructive dialog ignores its confirmation; default 1s.
 	ArmDelay time.Duration
 	// LogCap is the size of the log buffer in lines; default 20 000.
@@ -60,6 +62,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.Clock == nil {
 		o.Clock = time.Now
+	}
+	if o.StampInterval == 0 {
+		o.StampInterval = 2 * time.Second
 	}
 	if o.ArmDelay == 0 {
 		o.ArmDelay = time.Second
@@ -147,6 +152,9 @@ type Model struct {
 
 	flash         flash
 	activity      []activityEntry
+	stamps        map[string]string
+	changed       map[string]bool
+	targets       map[string]cc.OpenTarget
 	details       map[string]detailEntry
 	inspecting    []string
 	eventsGen     int
@@ -200,7 +208,7 @@ func (m Model) Shutdown() { m.subs.stopAll() }
 
 // Init implements tea.Model.
 func (m Model) Init() tea.Cmd {
-	return tea.Batch(pingCmd(m.client, m.subs), projectCmd(m.client, m.subs), stacksCmd(m.client, m.subs), tea.RequestBackgroundColor)
+	return tea.Batch(pingCmd(m.client, m.subs), projectCmd(m.client, m.subs), stacksCmd(m.client, m.subs), tea.RequestBackgroundColor, m.stampTick())
 }
 
 func (m Model) view() viewID { return m.stack[len(m.stack)-1] }

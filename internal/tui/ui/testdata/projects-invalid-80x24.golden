@@ -1,0 +1,24 @@
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+╭─ projects ───────────────────────────────────────────────────────────────────╮
+│   PROJECT     STATUS                  DIRECTORY  FILES                       │
+│ ▸ shop (cwd)  ✗ invalid compose file  ~/shop     compose.yaml                │
+│   blog        ● running 2             ~/blog     compose.yaml                │
+│   infra       ● running 5             ~/infra    compose.yaml                │
+│   legacy      ■ exited 2              ~/legacy   compose.yaml                │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ shop (cwd)  ● running 9                                                      │
+│ Directory  ~/shop                                                            │
+│ Files      compose.yaml                                                      │
+│ ✗ ~/shop/compose.yaml:4:4 — did not find expected key                        │
+│                                                                              │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                                                                     4 projects 
+  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down           
+  ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                 

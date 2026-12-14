@@ -63,6 +63,7 @@ func testOptions(ctx context.Context, c cc.ComposeClient) Options {
 		RefreshDebounce: 5 * time.Millisecond,
 		RetryDelay:      20 * time.Millisecond,
 		ArmDelay:        60 * time.Millisecond,
+		StampInterval:   -1, // the file watch is off unless a test wants it
 	}
 }
 

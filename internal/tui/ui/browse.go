@@ -295,6 +295,12 @@ func (m Model) onPathOpened(msg pathOpenedMsg) (Model, tea.Cmd) {
 		return m.setFlash(flashError, fmt.Sprintf("cannot open %s: %s", homeRel(msg.target.Dir, m.opts.Home), firstLine(msg.err.Error())), ""), nil
 	}
 	p := msg.project
+	targets := make(map[string]cc.OpenTarget, len(m.targets)+1)
+	for k, v := range m.targets {
+		targets[k] = v
+	}
+	targets[p.Name] = msg.target
+	m.targets = targets
 	m.opened = slices.DeleteFunc(slices.Clone(m.opened), func(o cc.Project) bool { return o.Name == p.Name })
 	m.opened = append(m.opened, p)
 	m.stack = []viewID{viewProjects}

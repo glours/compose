@@ -1,0 +1,50 @@
+  ◆ compose  projects › lab › services  │ /src/lab  compose.yaml                                                                                                  context desktop-linux │ engine 29.0 ● 
+╭─ services · lab ───────────────────────────────────────────────────────────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────────────────────────────────── service ─╮
+│   SERVICE       STATE                   HEALTH  REPL  PORTS     IMAGE                                                   │ │  ● running                                                               │
+│ ▸ api           ● running               -       1/1   -         busybox:1.37                                            │ │                                                                          │
+│   built         · not created           -       0/1   -         -                                                       │ │ Replicas  1 running of 1                                                 │
+│   migrate       ✓ completed (0) · 2.1s  -       0/1   -         busybox:1.37                                            │ │ Image     busybox:1.37                                                   │
+│   old (orphan)  ● running               -       1/1   -         busybox:1.37                                            │ │                                                                          │
+│   pulled        ● running               -       1/1   -         busybox:1.36                                            │ │ Depends on                                                               │
+│   web           ● running               -       1/1   -         busybox:1.37                                            │ │   ✓ migrate completed (0) · 2.1s                                         │
+│   crashy        ○ profile crash         -       0/0   -         -                                                       │ │                                                                          │
+│   debug         ○ profile debug         -       0/0   -         -                                                       │ │ Containers                                                               │
+│   portclash     ○ profile clash         -       0/0   18080→80  -                                                       │ │   ● api-1 running                                                        │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │                                                                          │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────╯
+╭─ activity ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run show up here.                                                                                                                               │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                              9 services · 6 containers 
+  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                  

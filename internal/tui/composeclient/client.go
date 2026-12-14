@@ -78,6 +78,9 @@ type ComposeClient interface {
 	Events(ctx context.Context, project string, since time.Time) (<-chan Event, <-chan error)
 	// Logs streams log lines under the same channel contract as Events.
 	Logs(ctx context.Context, project string, req LogRequest) (<-chan LogLine, <-chan error)
+	// Stamp is a fingerprint of the files a project is loaded from (the compose files, the project's
+	// .env): when it changes, the model on screen may be stale.
+	Stamp(ctx context.Context, p Project) (string, error)
 	// Inspect reads what the engine knows about one container and the listing does not (gaps G2, G16, G17).
 	Inspect(ctx context.Context, id string) (ContainerDetail, error)
 	// Run performs a mutation. Progress is streamed; the channel is closed after
@@ -128,6 +131,8 @@ type Project struct {
 	Services    []ServiceSpec
 	// Inactive are the services the active profiles leave out: not created, startable by naming them.
 	Inactive []ServiceSpec
+	// LoadErr is why the compose files cannot be loaded; the project is then label-only.
+	LoadErr *LoadError
 	// LabelOnly means there is no model: services come from the containers.
 	LabelOnly bool
 	// FileMissing means the model was recorded on containers but its files are gone.

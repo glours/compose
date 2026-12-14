@@ -363,6 +363,13 @@ func (m Model) projectCard(w, h int) []string {
 		return box(th, th.Header().Render("project"), "", nil, w, h, theme.Border)
 	}
 	cw := w - 4
+	title := th.Header().Render(r.Stack.Name) + plain(th, theme.Muted, projectTag(r))
+	if r.Model != nil && r.Model.LoadErr != nil { // what is wrong first, in full
+		lines := []string{pill(th, theme.Error, th.Glyph(theme.Failed)+" invalid compose file"), ""}
+		lines = append(lines, invalidLines(th, *r.Model.LoadErr, m.opts.Home)...)
+		lines = append(lines, "", plain(th, theme.Muted, "Fix the file and save: the TUI loads it again by itself."))
+		return box(th, title, plain(th, theme.Muted, "project"), lines, w, h, theme.Error)
+	}
 	kind, text := stackState(r.Stack.Status)
 	lines := []string{pill(th, kind.Token(), th.Glyph(kind)+" "+text), stateBar(th, stackCounts(r.Stack.Status), cw), ""}
 	dir, names := splitFiles(r.Stack.ConfigFiles, m.opts.Home)
@@ -394,7 +401,6 @@ func (m Model) projectCard(w, h int) []string {
 			lines = append(lines, keycap(th, b.Cap)+" "+plain(th, theme.Sub, b.Label))
 		}
 	}
-	title := th.Header().Render(r.Stack.Name) + plain(th, theme.Muted, projectTag(r))
 	return box(th, title, plain(th, theme.Muted, "project"), lines, w, h, theme.Accent)
 }
 
@@ -456,7 +462,10 @@ func (m Model) projectBrief(w, rows int) []string {
 		th.Header().Render(r.Stack.Name) + plain(th, theme.Muted, projectTag(r)) + "  " + plain(th, kind.Token(), th.Glyph(kind)+" "+text),
 	}
 	out = append(out, fieldLines(th, []field{{"Directory", plain(th, theme.Sub, dash(dir))}, {"Files", plain(th, theme.Accent, strings.Join(names, ", "))}}, w)...)
-	if r.Model != nil {
+	if r.Model != nil && r.Model.LoadErr != nil {
+		out = append(out, plain(th, theme.Error, th.Glyph(theme.Failed)+" "+invalidSummary(*r.Model.LoadErr, m.opts.Home)))
+	}
+	if r.Model != nil && r.Model.LoadErr == nil {
 		var svc []string
 		for i, s := range r.Model.Services {
 			svc = append(svc, th.ServiceHue(i).Render(s.Name))
@@ -468,6 +477,9 @@ func (m Model) projectBrief(w, rows int) []string {
 
 // projectStateCell is the state of a project, or what an operation is doing to it.
 func (m Model) projectStateCell(name string, kind theme.Kind, text string) cell {
+	if p, ok := m.projectNamed(name); ok && p.LoadErr != nil {
+		return cell{Text: m.th.Glyph(theme.Failed) + " invalid compose file", Tok: theme.Error}
+	}
 	for _, o := range m.ops {
 		if !o.Done && o.Action.Project == name {
 			return cell{Text: m.th.Glyph(theme.Starting) + " " + o.label() + "…", Tok: theme.Warn}

@@ -204,6 +204,16 @@ func (m Model) alertSpec() alert {
 			{Text: th.Glyph(theme.Failed) + " engine unreachable", Tok: theme.Error, Bold: true},
 			{Text: " — retrying · the screen shows the last known state" + cause, Tok: theme.Sub},
 		}}
+	case m.view() == viewServices && m.hasProject && m.project.LoadErr != nil:
+		return alert{on: true, tone: theme.Error, left: []seg{
+			{Text: th.Glyph(theme.Failed) + " cannot load the compose file", Tok: theme.Error, Bold: true},
+			{Text: " — " + invalidSummary(*m.project.LoadErr, m.opts.Home) + " · fix it and save: the TUI reloads by itself", Tok: theme.Sub},
+		}}
+	case m.view() == viewServices && m.hasProject && m.changed[m.project.Name]:
+		return alert{on: true, tone: theme.Warn, left: []seg{
+			{Text: th.Glyph(theme.Starting) + " " + m.project.Name + " changed on disk", Tok: theme.Warn, Bold: true},
+			{Text: " — the screen shows the model loaded before · ", Tok: theme.Sub},
+		}, cap: []binding{{Cap: "ctrl+r", Label: "reload"}}}
 	case m.view() == viewServices && m.hasProject:
 		return m.serviceAlert()
 	}

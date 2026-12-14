@@ -18,18 +18,19 @@
 │                                                             │  U               Create and start the whole project (up -d)              │                                                             │
 │                                                             │  S               Start the stopped containers (start)                    │                                                             │
 │                                                             │  ctrl+d          Bring the project down, after a confirmation (down)     │                                                             │
-╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
-╭─ services · shop ───────────────────────────────────────────│ Move                                                                     │────────────────────────────────── 8 from the Compose model ─╮
-│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
-│   api      ×1        8080→8080    -           healthcheck, w│  G   end         Jump to the last row (logs: and follow)                 │                                                             │
-│   cache    ×1        -            -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
-│   db       ×1        -            -           healthcheck   │  g   home        Jump to the first row                                   │                                                             │
-│   mail     ×1        8025→8025    -           -             │  PgDn            Page down (PgUp: page up)                               │                                                             │
-│   proxy    ×1        80,443       -           healthcheck   │                                                                          │                                                             │
-│   queue    ×1        15672→15672  -           healthcheck   │ Anywhere                                                                 │                                                             │
-│   web      ×1        3000→3000    -           healthcheck, w│  ?               Show or hide this help                                  │                                                             │
-│   worker   ×2        -            -           -             │  q               Quit (ctrl+c quits at once)                             │                                                             │
-╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
+╰─────────────────────────────────────────────────────────────│  ctrl+r          Load the compose files of the project again             │─────────────────────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────│                                                                          │────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │ Move                                                                     │                                                             │
+│   api      ×1        8080→8080    -           healthcheck, w│  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
+│   cache    ×1        -            -           healthcheck   │  G   end         Jump to the last row (logs: and follow)                 │                                                             │
+│   db       ×1        -            -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
+│   mail     ×1        8025→8025    -           -             │  g   home        Jump to the first row                                   │                                                             │
+│   proxy    ×1        80,443       -           healthcheck   │  PgDn            Page down (PgUp: page up)                               │                                                             │
+│   queue    ×1        15672→15672  -           healthcheck   │                                                                          │                                                             │
+│   web      ×1        3000→3000    -           healthcheck, w│ Anywhere                                                                 │                                                             │
+│   worker   ×2        -            -           -             │  ?               Show or hide this help                                  │                                                             │
+╰─────────────────────────────────────────────────────────────│  q               Quit (ctrl+c quits at once)                             │─────────────────────────────────────────────────────────────╯
+                                                              │                                                                          │                                                              
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
                                                               │ ✗ failed   ■ stopped   ‖ paused   ✓ completed                            │                                                              
@@ -45,6 +46,5 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
-                                                                                                                                                                                                        
                                                                                                                                                                                              4 projects 
-  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down  │   j/k  move   G  end  │   ?  help   q  quit                                                                                    
+  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                                                                   

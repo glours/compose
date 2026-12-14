@@ -8,17 +8,17 @@
 │  │  U               Create and start the whole project (up -d)            │  │
 │  │  S               Start the stopped containers (start)                  │  │
 │  │  ctrl+d          Bring the project down, after a confirmation (down)   │  │
+│  │  ctrl+r          Load the compose files of the project again           │  │
 │  │                                                                        │  │
 │  │ Move                                                                   │  │
 │  │  j   ↓           Move down (logs: towards newer lines)                 │  │
-│  │  G   end         Jump to the last row (logs: and follow)               │  │
-│ ─│  k   ↑           Move up (logs: towards older lines)                   │─ │
-│ s│  g   home        Jump to the first row                                 │  │
-│ D│  PgDn            Page down (PgUp: page up)                             │  │
-│ F│                                                                        │  │
-│ S│ Anywhere                                                               │  │
-│  │  ?               Show or hide this help                                │  │
-╰──│  q               Quit (ctrl+c quits at once)                           │──╯
+│ ─│  G   end         Jump to the last row (logs: and follow)               │─ │
+│ s│  k   ↑           Move up (logs: towards older lines)                   │  │
+│ D│  g   home        Jump to the first row                                 │  │
+│ F│  PgDn            Page down (PgUp: page up)                             │  │
+│ S│                                                                        │  │
+│  │ Anywhere                                                               │  │
+╰──│  ?               Show or hide this help                                │──╯
    ╰────────────────────────────────────────────────────────────────────────╯ts 
   ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down           
-  j/k  move   G  end  │   ?  help   q  quit                                     
+  ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                 
