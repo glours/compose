@@ -353,7 +353,7 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error {
 	// One api.Compose per operation: EventProcessor.On has no operation
 	// identity (gap G4).
-	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc))...)
+	svc, err := c.cfg.NewService(quiet(compose.WithEventProcessor(proc), compose.WithPrompt(proc.prompt))...)
 	if err != nil {
 		return err
 	}
@@ -372,6 +372,8 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services})
 	case cc.VerbUp:
 		return upOptions(model, a).run(ctx, svc)
+	case cc.VerbDown:
+		return svc.Down(ctx, a.Project, api.DownOptions{Project: model, Volumes: a.Volumes, RemoveOrphans: a.RemoveOrphans})
 	default:
 		return fmt.Errorf("unsupported action %q", a.Verb)
 	}
@@ -425,6 +427,23 @@ type opProcessor struct {
 
 func (p *opProcessor) Start(context.Context, string) {}
 func (p *opProcessor) Done(string, bool)             {}
+
+// prompt hands a question of Compose to the user through the operation's events and waits for the
+// answer; cancelling the operation answers "no" by returning the context's error.
+func (p *opProcessor) prompt(ctx context.Context, message string, def bool) (bool, error) {
+	reply := make(chan bool, 1)
+	select {
+	case p.out <- cc.OpEvent{Prompt: &cc.Prompt{Message: message, Default: def, Reply: reply}}:
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	select {
+	case v := <-reply:
+		return v, nil
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+}
 
 func (p *opProcessor) On(events ...api.Resource) {
 	for _, e := range events {

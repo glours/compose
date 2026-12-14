@@ -62,6 +62,7 @@ func testOptions(ctx context.Context, c cc.ComposeClient) Options {
 		LogInterval:     5 * time.Millisecond,
 		RefreshDebounce: 5 * time.Millisecond,
 		RetryDelay:      20 * time.Millisecond,
+		ArmDelay:        60 * time.Millisecond,
 	}
 }
 

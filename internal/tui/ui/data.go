@@ -85,6 +85,8 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 		return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock)
 	case opProgressMsg:
 		return m.onOpProgress(msg)
+	case armMsg:
+		return m, nil // the screen is drawn again: the dialog may be armed now
 	case opDoneMsg:
 		return m.onOpDone(msg)
 	}

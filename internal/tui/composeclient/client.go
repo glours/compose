@@ -174,6 +174,7 @@ const (
 	VerbUp      Verb = "up"
 	VerbStart   Verb = "start"
 	VerbStop    Verb = "stop"
+	VerbDown    Verb = "down"
 )
 
 // Action is a mutation to perform.
@@ -181,6 +182,8 @@ type Action struct {
 	Verb     Verb
 	Project  string
 	Services []string
+	// Volumes and RemoveOrphans are the options of down.
+	Volumes, RemoveOrphans bool
 }
 
 // CLI renders the exact command line equivalent to the action.
@@ -190,11 +193,25 @@ func (a Action) CLI() string {
 		parts = append(parts, "-p", a.Project)
 	}
 	parts = append(parts, string(a.Verb))
-	if a.Verb == VerbUp {
+	switch {
+	case a.Verb == VerbUp:
 		parts = append(parts, "-d") // always detached: the TUI never attaches (gap G9)
+	case a.Verb == VerbDown && a.Volumes:
+		parts = append(parts, "--volumes")
+	}
+	if a.Verb == VerbDown && a.RemoveOrphans {
+		parts = append(parts, "--remove-orphans")
 	}
 	parts = append(parts, a.Services...)
 	return strings.Join(parts, " ")
+}
+
+// Prompt is a yes/no question Compose asks during an operation.
+type Prompt struct {
+	Message string
+	Default bool
+	// Reply takes the answer; the operation blocks until it comes (or is cancelled).
+	Reply chan<- bool
 }
 
 // OpStatus is the state of one resource of an operation.
@@ -217,6 +234,8 @@ type OpEvent struct {
 	Status  OpStatus
 	Percent int
 	Parent  string
+	// Prompt is a question of Compose to the user (a volume to recreate, say): the operation waits for the answer.
+	Prompt *Prompt
 	// Done marks the final event; Err is set when the action failed.
 	Done bool
 	Err  error

@@ -41,6 +41,13 @@ func (c *Client) ScriptOp(verb cc.Verb, events []cc.OpEvent, err error) {
 	c.scripts[verb] = script{events: events, err: err}
 }
 
+// PromptAnswers are the answers given to the questions of the operations, in order.
+func (c *Client) PromptAnswers() []bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.answers)
+}
+
 // Run implements ComposeClient.
 func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 	c.mu.Lock()
@@ -68,6 +75,23 @@ func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
 			done = sc.events
 		}
 		for _, e := range done {
+			if e.Prompt != nil { // a question: the operation waits for the answer
+				reply := make(chan bool, 1)
+				p := *e.Prompt
+				p.Reply = reply
+				e.Prompt = &p
+				out <- e
+				select {
+				case v := <-reply:
+					c.mu.Lock()
+					c.answers = append(c.answers, v)
+					c.mu.Unlock()
+				case <-ctx.Done():
+					out <- cc.OpEvent{Done: true, Err: ctx.Err()}
+					return
+				}
+				continue
+			}
 			out <- e
 		}
 		c.mu.Lock()
@@ -117,6 +141,8 @@ func workingText(v cc.Verb, exists bool) string {
 		return "Starting"
 	case v == cc.VerbRestart:
 		return "Restarting"
+	case v == cc.VerbDown:
+		return "Stopping"
 	case exists:
 		return "Running"
 	}
@@ -137,6 +163,11 @@ func (c *Client) apply(a cc.Action, targets []target) []cc.OpEvent {
 				c.containers[i].State, c.containers[i].Health, c.containers[i].ExitCode = cc.StateExited, cc.HealthNone, 0
 			}
 			evs = append(evs, cc.OpEvent{Resource: res, Text: "Stopped", Status: cc.OpDone})
+		case cc.VerbDown:
+			if i >= 0 {
+				c.containers = slices.Delete(c.containers, i, i+1)
+			}
+			evs = append(evs, cc.OpEvent{Resource: res, Text: "Removed", Status: cc.OpDone})
 		case cc.VerbUp:
 			if i < 0 {
 				c.containers = append(c.containers, cc.Container{

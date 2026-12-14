@@ -1,0 +1,50 @@
+  ◆ compose  projects › shop › services  │ /src/shop  compose.yaml                                                                                                context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention                                                                                                                                  l  logs  r  restart 
+╭─ services · shop ──────────────────────────────────────────────────────────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────────────────────────────────── service ─╮
+│   SERVICE  STATE      HEALTH     REPL  PORTS        IMAGE                                                               │ │  ✗ running   unhealthy                                                   │
+│ ▸ api      ✗ running  unhealthy  1/1   8080→8080    shop-api                                                            │ │                                                                          │
+│   cache    ✔ running  healthy    1/1   -            shop-cache                                                          │ │ Replicas     1 running of 1                                              │
+│   db       ✔ running  healthy    1/1   -            shop-db                                                             │ │ Ports        8080→8080                                                   │
+│   mail     ● running  -          1/1   8025→8025    shop-mail                                                           │ │ Image        shop-api                                                    │
+│   proxy    ✔ running  healthy    1/1   80,443       shop-proxy                                                          │ │ Healthcheck  yes                                                         │
+│   queue    ✔ running  healthy    1/1   15672→15672  shop-queue                                                          │ │ Watch        yes                                                         │
+│   web      ✔ running  healthy    1/1   3000→3000    shop-web                                                            │ │                                                                          │
+│   worker   ● running  -          2/2   -            shop-worker                                                         │ │ Containers                                                               │
+│                                                             ╭─ Bring shop down ────────────────────────────────────────────── y / esc ─╮nning                                                        │
+╰─────────────────────────────────────────────────────────────│ 9 containers of shop are stopped and removed, with the project's         │─────────────────────────────────────────────────────────────╯
+╭─ activity ──────────────────────────────────────────────────│ networks.                                                                │───────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run sho│ Volumes: kept.                                                           │                                                             │
+│                                                             │ Orphans: kept.                                                           │                                                             │
+│                                                             │                                                                          │                                                             │
+│                                                             │ Runs                                                                     │                                                             │
+╰─────────────────────────────────────────────────────────────│   $ docker compose -p shop down                                          │─────────────────────────────────────────────────────────────╯
+                                                              │                                                                          │                                                              
+                                                              │  v  volumes    o  orphans                                                │                                                              
+                                                              │                                                                          │                                                              
+                                                              │  y  confirm    esc  cancel                                               │                                                              
+                                                              ╰──────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                       8 services · 9 containers  │  ✗ 1 need attention 
+  y  confirm   v  volumes   o  orphans  │   esc  cancel                                                                                                                                                 

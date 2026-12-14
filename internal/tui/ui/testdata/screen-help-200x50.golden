@@ -9,16 +9,16 @@
 │   proxy    ✔ running  healthy    1/1   80,443       shop-proxy                                                          │ │ Healthcheck  yes                                                         │
 │   queue    ✔ running  healthy    1/1   15672→15672  shop-queue                                                          │ │ Watch        yes                                                         │
 │   web      ✔ running  healthy    1/1   3000→3000    shop-web                                                            │ │                                                                          │
-│   worker   ● running  -          2/2   -            shop-worker                                                         │ │ Containers                                                               │
-│                                                             ╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮nning                                                        │
-╰─────────────────────────────────────────────────────────────│ Actions                                                                  │─────────────────────────────────────────────────────────────╯
-╭─ activity ──────────────────────────────────────────────────│  o          Browse the file system for a Compose file or project         │───────────────────────────────────── events and operations ─╮
-│ Nothing yet: container events and the operations you run sho│  r          Restart the service                                          │                                                             │
-│                                                             │  u          Create and start the service (up -d <service>)               │                                                             │
+│   worker   ● running  -          2/2   -            shop-wor╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮                                                             │
+│                                                             │ Actions                                                                  │nning                                                        │
+╰─────────────────────────────────────────────────────────────│  o          Browse the file system for a Compose file or project         │─────────────────────────────────────────────────────────────╯
+╭─ activity ──────────────────────────────────────────────────│  r          Restart the service                                          │───────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run sho│  u          Create and start the service (up -d <service>)               │                                                             │
 │                                                             │  s          Stop the containers, keeping them (stop)                     │                                                             │
 │                                                             │  l          Follow the logs of the service                               │                                                             │
-╰─────────────────────────────────────────────────────────────│  U          Create and start the whole project (up -d)                   │─────────────────────────────────────────────────────────────╯
-                                                              │  S          Start the stopped containers (start)                         │                                                              
+│                                                             │  U          Create and start the whole project (up -d)                   │                                                             │
+╰─────────────────────────────────────────────────────────────│  S          Start the stopped containers (start)                         │─────────────────────────────────────────────────────────────╯
+                                                              │  ctrl+d     Bring the project down, after a confirmation (down)          │                                                              
                                                               │                                                                          │                                                              
                                                               │ Move                                                                     │                                                              
                                                               │  j   ↓      Move down (logs: towards newer lines)                        │                                                              
@@ -47,4 +47,4 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                        8 services · 9 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                  
+  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start   ctrl+d  down  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                   

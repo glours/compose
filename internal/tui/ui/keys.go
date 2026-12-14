@@ -50,6 +50,7 @@ const (
 	actUpProject
 	actStartOp
 	actStopOp
+	actDownProject
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -109,6 +110,10 @@ var bindings = []binding{
 	},
 	{ID: actStartOp, Keys: []string{"S"}, Cap: "S", Label: "start", Help: "Start the stopped containers (start)", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2, Mutating: true},
 	{ID: actStopOp, Keys: []string{"s"}, Cap: "s", Label: "stop", Help: "Stop the containers, keeping them (stop)", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 1, Mutating: true},
+	{
+		ID: actDownProject, Keys: []string{"ctrl+d"}, Cap: "ctrl+d", Label: "down", Help: "Bring the project down, after a confirmation (down)",
+		Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2, Mutating: true,
+	},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
 	{ID: actBottom, Keys: []string{"G", "end"}, Cap: "G", Label: "end", Help: "Jump to the last row (logs: and follow)", Views: allViews, Group: groupNav, Prio: 2},
@@ -158,9 +163,14 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	armed := m.quitArmed
 	m.quitArmed = false
 	switch {
-	case key == "ctrl+c", key == "q" && (m.runningOps() == 0 || armed):
+	case key == "ctrl+c", key == "q" && (m.runningOps() == 0 || armed) && m.dlg == nil:
 		m.quitting = true
 		return m, tea.Sequence(stopAllCmd(m.subs), tea.Quit)
+	case m.dlg != nil:
+		if m.w < minWidth || m.h < minHeight {
+			return m, nil
+		}
+		return m.dialogKey(key) // the dialog has the keyboard
 	case key == "q":
 		// quitting cancels the running operation, which can leave a service half restarted.
 		m.quitArmed = true
@@ -253,6 +263,8 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 	case actUpService, actUpProject, actStartOp, actStopOp:
 		next, cmd := m.serviceAction(opVerb(id), id == actUpProject)
 		return next, cmd, true
+	case actDownProject:
+		return m.openDown(m.project.Name, len(m.containers)), nil, true
 	}
 	return m, nil, false
 }
@@ -359,6 +371,17 @@ func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 		next, cmd := m.openBrowser()
 		return next, cmd, true
 	}
+	if id == actDownProject {
+		r, ok := m.selectedRow()
+		n := 0
+		for _, s := range stackCounts(r.Stack.Status) {
+			n += s.N
+		}
+		if !ok {
+			return m, nil, true
+		}
+		return m.openDown(r.Stack.Name, n), nil, true
+	}
 	if id == actUpProject || id == actStartOp || id == actStopOp {
 		next, cmd := m.projectAction(opVerb(id))
 		return next, cmd, true
@@ -385,4 +408,13 @@ func opVerb(id actionID) cc.Verb {
 		return cc.VerbStop
 	}
 	return cc.VerbUp
+}
+
+// dialogBindings are the keys shown while a dialog is open; dialogKey handles them, so these only feed the footer.
+func dialogBindings(d *dialog) []binding {
+	out := []binding{{Cap: "y", Label: "confirm", Group: groupAct, Prio: 1}}
+	if d.down != nil {
+		out = append(out, binding{Cap: "v", Label: "volumes", Group: groupAct, Prio: 1}, binding{Cap: "o", Label: "orphans", Group: groupAct, Prio: 1})
+	}
+	return append(out, binding{Cap: "esc", Label: "cancel", Group: groupGlobal, Prio: 1})
 }

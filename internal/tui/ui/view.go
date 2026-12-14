@@ -48,12 +48,15 @@ func (m Model) render() string {
 		return m.tooSmall()
 	}
 	var lines []string
-	if m.help {
-		// the screen behind the help is dimmed; the help itself is not
+	if m.help || m.dlg != nil {
+		// the screen behind a help or a dialog is dimmed; the box itself is not
 		dim := m
 		dim.th.Dim = true
 		lines = dim.screen()
 		box, x, y := m.helpBox(m.h)
+		if m.dlg != nil && !m.help {
+			box, x, y = m.dialogBox(m.h)
+		}
 		lines = overlay(lines, box, x, y, m.w)
 	} else {
 		lines = m.screen()

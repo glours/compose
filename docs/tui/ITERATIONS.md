@@ -333,3 +333,31 @@ human with the planner's recommendations.
 * **Grid before → after**: 3 keystrokes: J1 registered (Σ 3 + 1 = 4 of the 20 budget);
   2 discoverability 4 → 4 (the verbs are in the footer and help); 8 resilience unchanged.
 * **Decision**: keep.
+
+#### IT2 — a confirmation dialog, Compose's questions, and `down`
+
+* **Gap**: no way to bring a stack down; an SDK prompt (a changed volume, say) was answered
+  "no" silently, so some `up`s could not converge; criterion 6 (destructive-action safety)
+  needs a confirmation that names the command and arms volume deletion.
+* **Hypothesis**: one dialog serves both `down` (with its two options) and any question of
+  Compose; J6 stays at 2 keys.
+* **Change**: `ctrl+d` (projects: the selected project; services: the open one) opens a
+  dialog over the dimmed screen: what is removed (the containers counted from what we know),
+  `v` volumes (turns the dialog red, says the data is deleted, and re-arms it: `y` is ignored
+  for `ArmDelay`, 1 s, so it cannot be hit by reflex), `o` orphans, the exact command that
+  will run (`docker compose -p shop down --volumes --remove-orphans`, rebuilt with the
+  toggles), `y` confirm, `esc`/`n` cancel; the dialog owns the keyboard (`q` and `?` do
+  nothing, `ctrl+c` still quits). Compose's prompts now reach the user: the sdk's prompt
+  function sends the question as an operation event and blocks on the answer or the context;
+  the dialog answers it (`y`/`esc`); a second question while one is open gets the default;
+  quitting cancels the operation (no goroutine is left behind). Read-only hides and refuses
+  `ctrl+d`.
+* **Verification**: `dialog_test.go`: asks first and names the command, nothing runs before
+  the confirmation, cancel, the armed delay (with a controllable clock), toggles rebuild the
+  command, the dialog owns the keyboard, read-only gating, down from the list, a scripted
+  question answered yes and no, quitting with a pending question (goleak), goldens
+  `dialog-down-*` / `dialog-down-volumes-*` at 80×24 and 200×50, the frame invariant for the
+  dialog in every mode; J6 = `ctrl+d y` = 2.
+* **Grid before → after**: 6 destructive-action safety 5 → 5 (now verified end to end, not
+  only designed); 3 keystrokes Σ 6 for J1 + J4 + J6.
+* **Decision**: keep.

@@ -43,6 +43,8 @@ type Options struct {
 	Home, StartDir string
 	// Clock defaults to time.Now.
 	Clock func() time.Time
+	// ArmDelay is how long a destructive dialog ignores its confirmation; default 1s.
+	ArmDelay time.Duration
 	// LogCap is the size of the log buffer in lines; default 20 000.
 	LogCap int
 	// Intervals, with their defaults.
@@ -58,6 +60,9 @@ func (o Options) withDefaults() Options {
 	}
 	if o.Clock == nil {
 		o.Clock = time.Now
+	}
+	if o.ArmDelay == 0 {
+		o.ArmDelay = time.Second
 	}
 	if o.LogCap == 0 {
 		o.LogCap = 20000
@@ -150,6 +155,7 @@ type Model struct {
 	quitArmed     bool
 	openSeq       uint64
 	help          bool
+	dlg           *dialog
 	key           tea.KeyPressMsg // the key being handled: the browser gives it to the file picker
 	helpOff       int
 	psPending     bool

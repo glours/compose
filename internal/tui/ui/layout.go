@@ -56,6 +56,9 @@ func (m Model) layout() layout {
 	if m.view() == viewProjects && len(m.projectRows()) == 0 {
 		items = slices.DeleteFunc(items, func(b binding) bool { return b.Group != groupGlobal }) // nothing to open or move on
 	}
+	if m.dlg != nil {
+		items = dialogBindings(m.dlg)
+	}
 	footer := footerLines(m.th, items, m.w, maxFooter)
 	l := layout{footer: footer, alert: m.alertSpec().on}
 	l.bodyRows = m.h - headerRows - statusRows - len(footer)

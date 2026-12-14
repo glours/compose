@@ -9,16 +9,16 @@
 │  │  l          Follow the logs of the service                             │  │
 │  │  U          Create and start the whole project (up -d)                 │  │
 │  │  S          Start the stopped containers (start)                       │  │
+│  │  ctrl+d     Bring the project down, after a confirmation (down)        │  │
 │  │                                                                        │  │
 │  │ Move                                                                   │  │
 │  │  j   ↓      Move down (logs: towards newer lines)                      │  │
 │  │  G   end    Jump to the last row (logs: and follow)                    │  │
-│  │  k   ↑      Move up (logs: towards older lines)                        │  │
-│ ─│  g   home   Jump to the first row                                      │─ │
-│ a│  PgDn       Page down (PgUp: page up)                                  │  │
-│ I│                                                                        │  │
-│ P│ Anywhere                                                               │  │
-╰──│  esc        Go back                                                    │──╯
+│ ─│  k   ↑      Move up (logs: towards older lines)                        │─ │
+│ a│  g   home   Jump to the first row                                      │  │
+│ I│  PgDn       Page down (PgUp: page up)                                  │  │
+│ P│                                                                        │  │
+╰──│ Anywhere                                                               │──╯
    ╰────────────────────────────────────────────────────────────────────────╯on 
   o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start     
-  j/k  move   G  end  │   esc  back   ?  help   q  quit                         
+  ctrl+d  down  │   j/k  move   G  end  │   esc  back   ?  help   q  quit       

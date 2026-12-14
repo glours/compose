@@ -27,4 +27,4 @@
 │   worker   ×2        -            -           -                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
                                                                                                              4 projects 
-  ⏎  open   o  browse   s  stop   U  up all   S  start  │   j/k  move   G  end  │   ?  help   q  quit                   
+  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down  │   j/k  move   G  end  │   ?  help   q  quit    

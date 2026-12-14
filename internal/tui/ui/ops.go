@@ -95,6 +95,10 @@ func (m Model) startOp(a cc.Action) (Model, tea.Cmd) {
 
 // onOpProgress folds an event of the SDK into its operation.
 func (m Model) onOpProgress(msg opProgressMsg) (Model, tea.Cmd) {
+	if p := msg.ev.Prompt; p != nil { // Compose asks something and waits
+		next, cmd := m.onPrompt(p)
+		return next, tea.Batch(cmd, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock))
+	}
 	i := m.opIndex(msg.id)
 	if i >= 0 && msg.ev.Resource != "" {
 		o := m.ops[i]

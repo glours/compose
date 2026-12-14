@@ -54,6 +54,14 @@ var journeys = []journey{
 		},
 	},
 	{
+		name: "J6 clean up",
+		keys: []string{"ctrl+d", "y"},
+		done: func(t *testing.T, h *harness) {
+			h.until("down issued", func(m Model) bool { return strings.Contains(m.flash.CLI, "$ docker compose -p shop down") })
+			assert.Assert(t, !strings.Contains(h.m.flash.CLI, "--volumes"), "volumes are kept by default: "+h.m.flash.CLI)
+		},
+	},
+	{
 		name: "J4 restart worker",
 		keys: []string{"enter", "G", "r"},
 		done: func(t *testing.T, h *harness) {

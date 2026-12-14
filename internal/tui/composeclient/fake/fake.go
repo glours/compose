@@ -51,6 +51,7 @@ type Client struct {
 	readDirCalls int
 	realFS       bool
 	scripts      map[cc.Verb]script
+	answers      []bool
 	opened       []cc.OpenTarget
 }
 
