@@ -29,9 +29,9 @@ import (
 	"github.com/docker/compose/v5/internal/tui/client"
 )
 
-// armDelay is how long a data-destroying confirmation ignores the confirm key
-// after it opens or after a destructive option is switched on, so that
-// typed-ahead keys cannot confirm it.
+// armDelay is how long a confirmation ignores the confirm key after a
+// data-destroying option (volumes, images) is switched on, so that typed-ahead
+// keys cannot confirm it. A dialog without such an option opens armed.
 const armDelay = time.Second
 
 // confirmDialog asks for confirmation of a disruptive action. It prints the

@@ -52,14 +52,22 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.now = time.Time(msg)
 		cmd = m.onTick()
 	case pingMsg:
-		cmd = m.onPing(msg)
+		if msg.sess == m.sess {
+			cmd = m.onPing(msg)
+		}
 	case retryPingMsg:
-		m.pingTimer = false
-		cmd = m.pingCmd()
+		if msg.sess == m.sess {
+			m.pingTimer = false
+			cmd = m.pingCmd()
+		}
 	case psMsg:
-		cmd = m.onPs(msg)
+		if msg.sess == m.sess {
+			cmd = m.onPs(msg)
+		}
 	case psRequestMsg:
-		cmd = m.psCmd()
+		if msg.sess == m.sess {
+			cmd = m.psCmd()
+		}
 	case projectsMsg, hereMsg, listingMsg, projectOpenedMsg:
 		cmd = m.onProjectsMsg(msg)
 	case armMsg:
@@ -67,7 +75,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case watchStartedMsg, watchMsg, watchEndedMsg:
 		cmd = m.onWatch(msg)
 	case inspectMsg:
-		m.onInspect(msg)
+		if msg.sess == m.sess {
+			m.onInspect(msg)
+		}
 	case eventsStartedMsg, logsStartedMsg, eventsMsg, logsMsg, streamEndedMsg, retryMsg:
 		cmd = m.onStream(msg)
 	case opStartedMsg, opProgressMsg, opDoneMsg:
@@ -91,7 +101,7 @@ func (m *Model) onPing(msg pingMsg) tea.Cmd {
 			return nil
 		}
 		m.pingTimer = true
-		return retryAfter(backoffFor(m.pingTries), retryPingMsg{})
+		return retryAfter(backoffFor(m.pingTries), retryPingMsg{sess: m.sess})
 	}
 	m.phase, m.engineErr, m.pingTries, m.stale = phaseDashboard, nil, 0, false
 	m.evGen++
@@ -122,6 +132,7 @@ func (m *Model) onProbe(msg pingMsg) tea.Cmd {
 		m.pushActivity(activity{At: msg.at, Verb: "engine", Status: client.OpError, Text: "unreachable, retrying: " + msg.err.Error()})
 	case msg.err == nil && m.engineLost:
 		m.engineLost, m.stale = false, false
+		m.detailErr = map[string]string{} // failed inspections are worth another try
 		m.pushActivity(activity{At: msg.at, Verb: "engine", Status: client.OpDone, Text: "reachable again, streams re-subscribed"})
 		return m.resubscribe()
 	}
@@ -172,7 +183,7 @@ func (m *Model) onPs(msg psMsg) tea.Cmd {
 		m.noteError("ps", msg.err)
 		if !m.loaded { // the table is blank until a Ps succeeds
 			m.psPending = true
-			return retryAfter(2*time.Second, psRequestMsg{})
+			return retryAfter(2*time.Second, psRequestMsg{sess: m.sess})
 		}
 		return nil
 	}
@@ -199,6 +210,9 @@ func (m *Model) onStream(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		m.evPump = msg.p
+		if !m.engineLost {
+			m.stale = false
+		}
 		return m.nextEvents(msg.gen, msg.p)
 	case logsStartedMsg:
 		if msg.gen != m.logGen {
@@ -306,7 +320,7 @@ func (m *Model) applyEvents(batch []client.Event, dropped bool) tea.Cmd {
 		return nil
 	}
 	m.psPending = true
-	return retryAfter(psDebounce, psRequestMsg{})
+	return retryAfter(psDebounce, psRequestMsg{sess: m.sess})
 }
 
 // applyEvent updates one container from an event and reports whether the
@@ -327,11 +341,15 @@ func (m *Model) applyEvent(e client.Event) bool {
 	case "create":
 		c.State = "created"
 	case "start", "restart", "unpause":
+		delete(m.details, c.ID)
+		delete(m.detailErr, c.ID)
 		c.State, c.ExitCode, c.Health = "running", 0, ""
 		if m.hasHealthcheck(c.Service) {
 			c.Health = "starting"
 		}
 	case "die":
+		delete(m.details, c.ID) // exit code, OOM and restart count changed
+		delete(m.detailErr, c.ID)
 		c.State = "exited"
 		c.ExitCode, _ = strconv.Atoi(e.Attrs["exitCode"])
 		m.noteDie(c, e)
@@ -343,6 +361,8 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.detailErr, c.ID)
 		m.noteHealth(c, arg, e.Time)
 	case "oom":
+		delete(m.details, c.ID)
+		delete(m.detailErr, c.ID)
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: c.Name + " killed by the OOM killer"})
 	case "destroy":
 		delete(m.containers, e.ContainerID)
@@ -397,7 +417,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.showHelp = false
 		return nil
 	}
-	if key.Matches(msg, m.keys.Help) && m.dialog == nil {
+	if key.Matches(msg, m.keys.Help) && m.dialog == nil && (m.screen != screenDashboard || m.phase != phaseEngineDown) {
 		m.showHelp = true
 		return nil
 	}

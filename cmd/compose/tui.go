@@ -174,7 +174,7 @@ func newTUIClient(dockerCli command.Cli, backendOptions *BackendOptions, p *Proj
 // they exist here (the working directory's default file is discovered, so
 // that overrides are merged as usual), else its name alone (label-only).
 func targetOptions(base *ProjectOptions, t tuiclient.Target) *ProjectOptions {
-	po := &ProjectOptions{ProjectName: t.Name, Profiles: base.Profiles, EnvFiles: base.EnvFiles}
+	po := &ProjectOptions{ProjectName: t.Name, Profiles: base.Profiles, EnvFiles: base.EnvFiles, Compatibility: base.Compatibility, Offline: base.Offline, All: base.All}
 	if len(t.ConfigFiles) == 0 {
 		return po
 	}

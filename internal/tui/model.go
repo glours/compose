@@ -122,12 +122,14 @@ type op struct {
 // Model is the Bubble Tea model of the Deck. Update is the only place that
 // changes it, and it performs no I/O: side effects are tea.Cmds.
 type Model struct {
-	c    client.Client // nil until a project is open
-	root *supervisor
-	sup  *supervisor // the supervisor of the open project's session
-	opts Options
-	th   theme.Styles
-	keys keymap
+	c       client.Client // nil until a project is open
+	root    *supervisor
+	sess    int         // the open project's session; async answers carrying another one are dropped
+	openSeq int         // the latest project open request
+	sup     *supervisor // the supervisor of the open project's session
+	opts    Options
+	th      theme.Styles
+	keys    keymap
 
 	screen   screen
 	showHelp bool
@@ -188,7 +190,7 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 	m := &Model{
 		c:          c,
 		root:       sup,
-		sup:        sup,
+		sup:        sup.child(), // every session, the first included, is stopped as a unit
 		hub:        o.Hub,
 		opts:       o,
 		keys:       newKeymap(o.ASCII),

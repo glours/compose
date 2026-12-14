@@ -122,6 +122,18 @@ replaced `down … done` in the status line. Exits during an operation are no
 longer news and a finished operation holds the status line for 8 s.
 (`TestStatusLineKeepsTheFinishedOperation`.)
 
+### Review fixes — session boundary
+
+An independent review of the phase found real defects, fixed with tests:
+the first project's streams were never stopped on `P` (every session now owns
+a child supervisor, the first included); the late `ping/ps/inspect` answers
+of a previous session could corrupt the new one (they now carry a session id,
+and `engineLost`/`pingBusy` are reset); a late `projectOpened` after `esc`
+moved the screen (sequence number); switching while an operation runs is
+refused instead of cancelling it half way; the Health cache is invalidated on
+`die`/`oom`/`start`; the multi-line Compose error notice is sanitised and
+wrapped; `?` is not swallowed on the engine-down screen.
+
 ## Final grid
 
 

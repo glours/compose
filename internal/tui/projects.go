@@ -99,6 +99,7 @@ type listingMsg struct {
 }
 
 type projectOpenedMsg struct {
+	seq    int
 	target client.Target
 	c      client.Client
 	err    error
@@ -129,10 +130,10 @@ func (m *Model) browseCmd(dir string) tea.Cmd {
 }
 
 func (m *Model) openCmd(t client.Target) tea.Cmd {
-	hub, ctx := m.hub, m.root.ctx
+	hub, ctx, seq := m.hub, m.root.ctx, m.openSeq
 	return func() tea.Msg {
 		c, err := hub.Open(ctx, t)
-		return projectOpenedMsg{target: t, c: c, err: err}
+		return projectOpenedMsg{seq: seq, target: t, c: c, err: err}
 	}
 }
 
@@ -154,13 +155,20 @@ func (m *Model) onProjectsMsg(msg tea.Msg) tea.Cmd {
 			t := msg.target
 			m.proj.here = &t
 		}
+		m.proj.cursor = max(min(m.proj.cursor, len(m.projectItems())-1), 0)
 	case listingMsg:
 		m.proj.listing, m.proj.berr, m.proj.bcursor = msg.listing, "", 0
 		if msg.err != nil {
 			m.proj.berr = oneLine(msg.err.Error())
 		}
 	case projectOpenedMsg:
+		if msg.seq != m.openSeq {
+			return nil // superseded by a later request
+		}
 		m.proj.opening = ""
+		if m.screen != screenProjects {
+			return nil // the user went back meanwhile
+		}
 		if msg.err != nil {
 			m.proj.err = "cannot open " + describeTarget(msg.target) + ": " + oneLine(msg.err.Error())
 			return nil
@@ -185,13 +193,13 @@ func describeTarget(t client.Target) string {
 // previous one is dropped, its goroutines are stopped, and the new project's
 // startup sequence begins.
 func (m *Model) startSession(c client.Client) tea.Cmd {
-	var stop tea.Cmd
-	if old := m.sup; old != m.root {
-		stop = func() tea.Msg { old.Stop(3 * time.Second); return nil }
-	}
+	old := m.sup
+	stop := func() tea.Msg { old.Stop(3 * time.Second); return nil }
 	if m.watchPump != nil {
 		m.watchPump.stop()
 	}
+	m.sess++
+	m.engineLost, m.pingBusy = false, false
 	m.sup = m.root.child()
 	m.c, m.project = c, c.Project()
 	m.screen, m.phase, m.loaded, m.stale = screenDashboard, phaseLoading, false, false
@@ -227,12 +235,20 @@ func (m *Model) onProjectsKey(msg tea.KeyPressMsg) tea.Cmd {
 	case key.Matches(msg, k.Bottom):
 		m.proj.cursor = len(items) - 1
 	case key.Matches(msg, k.Select):
+		if m.proj.cursor >= len(items) {
+			return nil
+		}
 		it := items[m.proj.cursor]
 		if it.browse {
 			return m.enterBrowser()
 		}
+		if len(m.ops) > 0 { // switching would cancel them half way
+			m.proj.err = "an operation is still running: wait for it to finish before opening another project"
+			return nil
+		}
 		m.proj.opening = describeTarget(it.target)
 		m.proj.err = ""
+		m.openSeq++
 		return m.openCmd(it.target)
 	case key.Matches(msg, k.Browse):
 		return m.enterBrowser()
@@ -336,7 +352,10 @@ func (m *Model) projectsBody(h int) string {
 	case m.proj.err != "":
 		lines = append(lines, m.th.Error.Render(" "+m.proj.err))
 	case m.proj.notice != "":
-		lines = append(lines, m.th.Warn.Render(" "+m.proj.notice))
+		wrapped := strings.Split(ansi.Wrap(oneLine(m.proj.notice), max(w-4, 10), ""), "\n")
+		for _, l := range wrapped[:min(len(wrapped), 3)] {
+			lines = append(lines, m.th.Warn.Render(" "+l))
+		}
 	case !m.proj.loaded:
 		lines = append(lines, m.th.Muted.Render(" loading projects"+m.ell()))
 	case len(m.proj.list) == 0 && m.proj.here == nil:

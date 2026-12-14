@@ -32,12 +32,12 @@ func (m *Model) pingCmd() tea.Cmd {
 	if m.c == nil {
 		return nil
 	}
-	c, parent := m.c, m.sup.ctx
+	c, parent, sess := m.c, m.sup.ctx, m.sess
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(parent, pingTimeout)
 		defer cancel()
 		err := c.Ping(ctx)
-		return pingMsg{err: err, at: time.Now()}
+		return pingMsg{sess: sess, err: err, at: time.Now()}
 	}
 }
 
@@ -45,10 +45,10 @@ func (m *Model) psCmd() tea.Cmd {
 	if m.c == nil {
 		return nil
 	}
-	c, ctx := m.c, m.sup.ctx
+	c, ctx, sess := m.c, m.sup.ctx, m.sess
 	return func() tea.Msg {
 		cs, err := c.Ps(ctx)
-		return psMsg{cs: cs, err: err, at: time.Now()}
+		return psMsg{sess: sess, cs: cs, err: err, at: time.Now()}
 	}
 }
 

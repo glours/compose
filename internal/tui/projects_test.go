@@ -17,9 +17,11 @@
 package tui
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"gotest.tools/v3/assert"
@@ -214,4 +216,101 @@ func TestEveryScreenShowsItsKeys(t *testing.T) {
 	m.Update(press(m, "o")())
 	_ = hub
 	check("browser", m, "parent", "esc back", "? help")
+}
+
+// TestSwitchEndsTheFirstSessionAndDropsItsLateAnswers covers the session
+// boundary: the project the TUI started on is stopped like any other, and the
+// answers still in flight for it cannot touch the new one.
+func TestSwitchEndsTheFirstSessionAndDropsItsLateAnswers(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	hub := testHub(t)
+	m.hub = hub
+	m.engineLost, m.pingBusy = true, true
+	old, oldSess := m.sup, m.sess
+	press(m, "P")
+	send(m, projectsMsg{list: hub.Projects})
+	cmd := press(m, "enter")
+	_, cmd = m.Update(cmd())
+	assert.Equal(t, m.screen, screenDashboard)
+	assert.Assert(t, m.sess > oldSess)
+	assert.Assert(t, !m.engineLost && !m.pingBusy, "the new session starts with a clean engine state")
+	assert.Assert(t, old != m.sup)
+	stopSession(t, cmd)
+	assert.Assert(t, old.ctx.Err() != nil, "the first session is stopped")
+
+	// late answers of the previous session: a cancelled probe is not an
+	// outage, its containers and inspections are not ours
+	send(m, pingMsg{sess: oldSess, err: context.Canceled, at: t0}, psMsg{sess: oldSess, cs: []client.Container{{ID: "x", Service: "api"}}, at: t0},
+		inspectMsg{sess: oldSess, id: "x", err: context.Canceled, at: t0})
+	assert.Equal(t, m.phase, phaseLoading)
+	assert.Equal(t, len(m.containers), 0)
+	assert.Equal(t, len(m.detailErr), 0)
+}
+
+// stopSession runs the commands of a batch, which includes the one stopping
+// the previous session.
+func stopSession(t *testing.T, cmd tea.Cmd) {
+	t.Helper()
+	batch, ok := cmd().(tea.BatchMsg)
+	assert.Assert(t, ok, "the switch returns a batch")
+	for _, c := range batch {
+		if c != nil {
+			c()
+		}
+	}
+}
+
+func TestSwitchIsRefusedWhileAnOperationRuns(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.hub = testHub(t)
+	press(m, "r")
+	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
+	press(m, "P")
+	send(m, projectsMsg{list: m.hub.(*fake.Hub).Projects})
+	cmd := press(m, "enter")
+	assert.Assert(t, cmd == nil)
+	assert.Assert(t, strings.Contains(frame(m), "still running"), frame(m))
+	assert.Equal(t, m.screen, screenProjects)
+}
+
+func TestAProjectOpenedAfterGoingBackIsIgnored(t *testing.T) {
+	m, hub := shopModel(t, 80, 24)
+	_ = hub
+	h := testHub(t)
+	m.hub = h
+	press(m, "P")
+	send(m, projectsMsg{list: h.Projects})
+	cmd := press(m, "enter")
+	press(m, "esc")
+	sess := m.sess
+	m.Update(cmd())
+	assert.Equal(t, m.sess, sess, "the user went back: the late open does not move the screen")
+	assert.Equal(t, m.screen, screenDashboard)
+}
+
+func TestHelpIsNotOpenedOnTheEngineDownScreen(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.phase = phaseEngineDown
+	press(m, "?")
+	assert.Assert(t, !m.showHelp)
+}
+
+func TestAMultiLineNoticeKeepsTheFrame(t *testing.T) {
+	sup := newSupervisor(t.Context())
+	t.Cleanup(func() { sup.Stop(time.Second) })
+	m := New(nil, sup, Options{Hub: testHub(t), Notice: "yaml: line 3:\n  while parsing \x1b[31ma block\x1b[0m mapping\n  did not find expected key"})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, projectsMsg{list: nil})
+	f := frame(m)
+	assert.Equal(t, len(strings.Split(f, "\n")), 24)
+	assert.Assert(t, strings.Contains(f, "while parsing a block mapping"), f)
+	assert.Assert(t, !strings.Contains(f, "\x1b[31m"))
+}
+
+func TestHealthDetailsAreAskedAgainAfterADeath(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	id := m.focusContainer().ID
+	m.details[id] = client.Detail{}
+	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: m.focusContainer().Service, ContainerID: id, Action: "die", Attrs: map[string]string{"exitCode": "1"}}}})
+	_, ok := m.details[id]
+	assert.Assert(t, !ok, "the cached inspection predates the death")
 }

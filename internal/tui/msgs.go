@@ -40,18 +40,20 @@ func (k streamKind) String() string {
 // is the result of a tea.Cmd.
 
 type pingMsg struct {
-	err error
-	at  time.Time
+	sess int
+	err  error
+	at   time.Time
 }
 
 type psMsg struct {
-	cs  []client.Container
-	err error
-	at  time.Time
+	sess int
+	cs   []client.Container
+	err  error
+	at   time.Time
 }
 
 // psRequestMsg fires a debounced reconciliation after state-changing events.
-type psRequestMsg struct{}
+type psRequestMsg struct{ sess int }
 
 type eventsStartedMsg struct {
 	gen int
@@ -89,7 +91,7 @@ type retryMsg struct {
 	gen  int
 }
 
-type retryPingMsg struct{}
+type retryPingMsg struct{ sess int }
 
 type opStartedMsg struct {
 	id int
@@ -112,6 +114,7 @@ type opDoneMsg struct {
 type tickMsg time.Time
 
 type inspectMsg struct {
+	sess   int
 	id     string
 	detail client.Detail
 	err    error

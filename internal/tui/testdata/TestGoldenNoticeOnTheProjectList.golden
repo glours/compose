@@ -5,8 +5,8 @@
 │   shop                  running(8), exited(1)         /home/me/shop/compose.…│
 │   Open a Compose file…                                                       │
 │                                                                              │
-│ the Compose file of this directory cannot be loaded: yaml: line 3: mapping va│
-│                                                                              │
+│ the Compose file of this directory cannot be loaded: yaml: line 3: mapping   │
+│ values are not allowed                                                       │
 │                                                                              │
 │                                                                              │
 │                                                                              │

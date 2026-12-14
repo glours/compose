@@ -117,10 +117,10 @@ func (m *Model) inspectCmd() tea.Cmd {
 		return nil
 	}
 	m.inflight[id] = true
-	c, ctx := m.c, m.sup.ctx
+	c, ctx, sess := m.c, m.sup.ctx, m.sess
 	return func() tea.Msg {
 		d, err := c.Inspect(ctx, id)
-		return inspectMsg{id: id, detail: d, err: err, at: time.Now()}
+		return inspectMsg{sess: sess, id: id, detail: d, err: err, at: time.Now()}
 	}
 }
 
