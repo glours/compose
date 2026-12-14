@@ -132,7 +132,10 @@ and `engineLost`/`pingBusy` are reset); a late `projectOpened` after `esc`
 moved the screen (sequence number); switching while an operation runs is
 refused instead of cancelling it half way; the Health cache is invalidated on
 `die`/`oom`/`start`; the multi-line Compose error notice is sanitised and
-wrapped; `?` is not swallowed on the engine-down screen.
+wrapped; `?` is not swallowed on the engine-down screen. Second review: the
+`down` dialog now always opens disarmed for 1 s (a typed-ahead `Dy` reached a
+real `down` on a real engine), a second `down` cannot queue behind a running
+one, and the "operation running" guard also covers opening from the browser.
 
 ## Final grid
 

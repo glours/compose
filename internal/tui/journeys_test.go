@@ -145,6 +145,9 @@ func runJourney(t *testing.T, j journey, w, h int) *Model {
 	var cmd tea.Cmd
 	for _, k := range j.keys {
 		cmd = press(m, k)
+		if m.dialog != nil && !m.dialog.armed { // the human waits for the dialog to arm
+			m.Update(armMsg{seq: m.dialog.seq})
+		}
 	}
 	switch {
 	case m.running("up") || m.running("down"):

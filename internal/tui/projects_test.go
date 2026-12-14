@@ -314,3 +314,36 @@ func TestHealthDetailsAreAskedAgainAfterADeath(t *testing.T) {
 	_, ok := m.details[id]
 	assert.Assert(t, !ok, "the cached inspection predates the death")
 }
+
+func TestOpeningFromTheBrowserIsRefusedWhileAnOperationRuns(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.hub = testHub(t)
+	press(m, "r")
+	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
+	press(m, "P", "o")
+	send(m, listingMsg{listing: client.Listing{Dir: "/home/me", Entries: []client.Entry{{Name: "compose.yaml"}}}})
+	assert.Equal(t, m.screen, screenBrowser)
+	assert.Assert(t, press(m, "enter") == nil)
+	assert.Equal(t, m.screen, screenProjects)
+	assert.Assert(t, strings.Contains(frame(m), "still running"), frame(m))
+}
+
+func TestTwoDownsDoNotQueue(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	f.OpScript("down", []client.OpEvent{{Resource: "Container shop-api-1", Text: "Stopping"}}, 0, nil)
+	for range 2 {
+		open := press(m, "D")
+		m.Update(open().(armMsg))
+		cmd := press(m, "y")
+		if cmd != nil {
+			step(m, cmd)
+		}
+	}
+	n := 0
+	for _, o := range m.ops {
+		if o.verb == "down" {
+			n++
+		}
+	}
+	assert.Equal(t, n, 1)
+}

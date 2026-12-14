@@ -29,9 +29,9 @@ import (
 	"github.com/docker/compose/v5/internal/tui/client"
 )
 
-// armDelay is how long a confirmation ignores the confirm key after a
-// data-destroying option (volumes, images) is switched on, so that typed-ahead
-// keys cannot confirm it. A dialog without such an option opens armed.
+// armDelay is how long a confirmation ignores the confirm key after it opens
+// and after a data-destroying option (volumes, images) is switched on, so that typed-ahead
+// keys cannot confirm it. Every dialog also opens disarmed for that long.
 const armDelay = time.Second
 
 // confirmDialog asks for confirmation of a disruptive action. It prints the
@@ -58,8 +58,8 @@ func (m *Model) openDown() tea.Cmd {
 		return nil
 	}
 	m.dialogSeq++
-	m.dialog = &confirmDialog{seq: m.dialogSeq, armed: true}
-	return nil
+	m.dialog = &confirmDialog{}
+	return m.disarm() // typed-ahead keys never reach the confirmation
 }
 
 // disarm makes the dialog ignore the confirm key for armDelay.
@@ -90,6 +90,9 @@ func (m *Model) onDialogKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		req := d.request()
 		m.dialog = nil
+		if m.running("down") {
+			return nil
+		}
 		return m.down(req)
 	case key.Matches(msg, k.Volumes):
 		d.volumes = !d.volumes
@@ -108,8 +111,7 @@ func (m *Model) rearm() tea.Cmd {
 	if m.dialog.destructive() {
 		return m.disarm()
 	}
-	m.dialog.armed = true
-	return nil
+	return nil // a non-destructive dialog keeps waiting for its timer
 }
 
 // dialogView renders the dialog as a box of at most w columns.

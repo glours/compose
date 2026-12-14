@@ -310,8 +310,12 @@ func TestLongProjectNameKeepsEngineBadge(t *testing.T) {
 
 func TestDownDialogIsOptInAndArmed(t *testing.T) {
 	m, f := shopModel(t, 80, 24)
-	press(m, "D")
+	open := press(m, "D")
 	assert.Assert(t, m.dialog != nil)
+	assert.Assert(t, press(m, "y") == nil)
+	assert.Assert(t, m.dialog != nil, "a typed-ahead y does not confirm a dialog that just opened")
+	assert.Assert(t, strings.Contains(frame(m), "armed in 1s"))
+	m.Update(open().(armMsg))
 	fr := frame(m)
 	assert.Assert(t, strings.Contains(fr, "$ docker compose down"), fr)
 	assert.Assert(t, !strings.Contains(fr, "--volumes"), "volumes are opt-in")
@@ -514,7 +518,8 @@ func TestEngineLostMidSession(t *testing.T) {
 	assert.Assert(t, !m.engineLost && !m.stale)
 	assert.Assert(t, m.evGen > oldGen)
 	assert.Assert(t, strings.Contains(frame(m), "engine"))
-	assert.Assert(t, press(m, "D") == nil && m.dialog != nil, "actions work again")
+	press(m, "D")
+	assert.Assert(t, m.dialog != nil, "actions work again")
 }
 
 func TestStreamsKeepWorkingAfterAFailedProbeOnly(t *testing.T) {

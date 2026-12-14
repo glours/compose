@@ -169,6 +169,9 @@ func (m *Model) onProjectsMsg(msg tea.Msg) tea.Cmd {
 		if m.screen != screenProjects {
 			return nil // the user went back meanwhile
 		}
+		if msg.err == nil && m.switchRefused() {
+			return nil // an operation started since the request
+		}
 		if msg.err != nil {
 			m.proj.err = "cannot open " + describeTarget(msg.target) + ": " + oneLine(msg.err.Error())
 			return nil
@@ -176,6 +179,16 @@ func (m *Model) onProjectsMsg(msg tea.Msg) tea.Cmd {
 		return m.startSession(msg.c)
 	}
 	return nil
+}
+
+// switchRefused reports (on the list) that a project cannot be opened while an
+// operation of the current one runs: switching would cancel it half way.
+func (m *Model) switchRefused() bool {
+	if len(m.ops) == 0 {
+		return false
+	}
+	m.proj.err = "an operation is still running: wait for it to finish before opening another project"
+	return true
 }
 
 func describeTarget(t client.Target) string {
@@ -199,6 +212,7 @@ func (m *Model) startSession(c client.Client) tea.Cmd {
 		m.watchPump.stop()
 	}
 	m.sess++
+	m.evPump, m.logPump = nil, nil // stopped with the session
 	m.engineLost, m.pingBusy = false, false
 	m.sup = m.root.child()
 	m.c, m.project = c, c.Project()
@@ -242,8 +256,7 @@ func (m *Model) onProjectsKey(msg tea.KeyPressMsg) tea.Cmd {
 		if it.browse {
 			return m.enterBrowser()
 		}
-		if len(m.ops) > 0 { // switching would cancel them half way
-			m.proj.err = "an operation is still running: wait for it to finish before opening another project"
+		if m.switchRefused() {
 			return nil
 		}
 		m.proj.opening = describeTarget(it.target)
@@ -264,6 +277,9 @@ func (m *Model) onProjectsKey(msg tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *Model) enterBrowser() tea.Cmd {
+	if m.hub == nil {
+		return nil
+	}
 	m.screen = screenBrowser
 	dir := m.proj.listing.Dir
 	if dir == "" {
@@ -307,7 +323,12 @@ func (m *Model) openEntry(entries []client.Entry) tea.Cmd {
 	if e.IsDir {
 		return m.browseCmd(path)
 	}
+	if m.switchRefused() {
+		m.screen = screenProjects
+		return nil
+	}
 	t := client.Target{ConfigFiles: []string{path}, WorkingDir: m.proj.listing.Dir}
+	m.openSeq++
 	m.proj.opening = path
 	m.proj.err = ""
 	m.screen = screenProjects

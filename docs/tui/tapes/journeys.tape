@@ -20,9 +20,9 @@ Sleep 1s
 Type "!"
 Sleep 1500ms
 Type "l"
-# J6: down, confirm (no data-destroying option: armed at once)
+# J6: down, confirm (the dialog arms after 1s: typed-ahead keys cannot confirm)
 Type "D"
-Sleep 1s
+Sleep 1500ms
 Type "y"
 Wait+Screen /down all services done/
 Sleep 1s

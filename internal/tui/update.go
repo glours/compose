@@ -365,6 +365,8 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.detailErr, c.ID)
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: c.Name + " killed by the OOM killer"})
 	case "destroy":
+		delete(m.details, e.ContainerID)
+		delete(m.detailErr, e.ContainerID)
 		delete(m.containers, e.ContainerID)
 		return true
 	default:
