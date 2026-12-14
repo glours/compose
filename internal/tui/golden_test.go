@@ -115,3 +115,14 @@ func TestGoldenUpInProgress(t *testing.T) {
 	send(m, tickMsg(t0)) // the operation reports wall-clock times
 	goldenFrame(t, m)
 }
+
+func TestGoldenHealthTab(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := shopModel(t, sz[0], sz[1])
+			step(m, press(m, "!"))
+			send(m, tickMsg(t0))
+			goldenFrame(t, m)
+		})
+	}
+}

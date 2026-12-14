@@ -41,6 +41,8 @@ type Client interface {
 	Logs(ctx context.Context, q LogQuery, sink func(LogLine)) error
 	// Restart restarts services (nil: all) and blocks until it is done.
 	Restart(ctx context.Context, services []string, sink func(OpEvent)) error
+	// Inspect returns the engine's view of one container (gap G2).
+	Inspect(ctx context.Context, containerID string) (Detail, error)
 	// Up creates and starts the whole project, detached, with the defaults of
 	// `docker compose up -d`.
 	Up(ctx context.Context, sink func(OpEvent)) error
@@ -76,6 +78,33 @@ type ServiceSpec struct {
 	Name        string
 	Replicas    int
 	Healthcheck bool
+	DependsOn   []string
+}
+
+// ProbeResult is one run of a healthcheck.
+type ProbeResult struct {
+	Start    time.Time
+	ExitCode int
+	Output   string
+}
+
+// Detail is what the engine says about one container beyond Ps: the health
+// probe log, the OOM flag and the restart count.
+type Detail struct {
+	ID            string
+	Health        string
+	FailingStreak int
+	Test          []string
+	Interval      time.Duration
+	Timeout       time.Duration
+	StartPeriod   time.Duration
+	Retries       int
+	Probes        []ProbeResult // oldest first
+	RestartCount  int
+	OOMKilled     bool
+	ExitCode      int
+	Error         string
+	StartedAt     time.Time
 }
 
 // Port is a published port.

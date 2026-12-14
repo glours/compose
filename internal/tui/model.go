@@ -48,6 +48,13 @@ const (
 	phaseDashboard
 )
 
+type tab int
+
+const (
+	tabLogs tab = iota
+	tabHealth
+)
+
 type pane int
 
 const (
@@ -121,6 +128,10 @@ type Model struct {
 	cursor     int
 	marked     map[string]bool
 	focus      pane
+	tab        tab
+	details    map[string]client.Detail // engine inspect results by container ID
+	detailErr  map[string]string
+	inflight   map[string]bool
 
 	logs   *logbuf.Buffer
 	follow bool
@@ -153,6 +164,9 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		project:    c.Project(),
 		containers: map[string]client.Container{},
 		marked:     map[string]bool{},
+		details:    map[string]client.Detail{},
+		detailErr:  map[string]string{},
+		inflight:   map[string]bool{},
 		logs:       logbuf.New(logbuf.DefaultPerService),
 		follow:     true,
 		backoff:    map[streamKind]time.Duration{},

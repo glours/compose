@@ -59,7 +59,15 @@ var journeys = []journey{
 				strings.Contains(f, "up all services")
 		},
 	},
-	{id: "J2 why is api unhealthy", keys: []string{"!"}, pending: "iteration I4"},
+	{
+		id:   "J2 why is api unhealthy",
+		keys: []string{"!"},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return m.tab == tabHealth && strings.Contains(f, "exit 22") && strings.Contains(f, "failing streak 3") &&
+				strings.Contains(f, "ERROR pool") && strings.Contains(f, "depends_on")
+		},
+	},
 	{
 		id:   "J3 follow logs of 3 services",
 		keys: []string{"space", "j", "j", "space", "G", "space"},
@@ -114,10 +122,12 @@ func TestJourneys(t *testing.T) {
 				for _, k := range j.keys {
 					cmd = press(m, k)
 				}
-				if m.running("up") || m.running("down") {
+				switch {
+				case m.running("up") || m.running("down"):
 					cmd = step(m, cmd) // the operation starts
-					cmd = step(m, cmd) // its first progress
-					_ = cmd
+					step(m, cmd)       // its first progress
+				case cmd != nil:
+					step(m, cmd) // e.g. the engine inspect behind the Health tab
 				}
 				assert.Assert(t, j.done(m), "%dx%d:\n%s", size[0], size[1], frame(m))
 			}

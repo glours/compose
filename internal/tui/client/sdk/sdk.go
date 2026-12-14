@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/moby/moby/api/types/container"
 
 	"github.com/docker/compose/v5/internal/tui/client"
 	"github.com/docker/compose/v5/pkg/api"
@@ -50,6 +51,8 @@ type Config struct {
 	Context, Host string
 	// ConfigFiles are shown in the header.
 	ConfigFiles []string
+	// Inspect asks the engine about one container (gap G2).
+	Inspect func(ctx context.Context, id string) (container.InspectResponse, error)
 	// LoadProject loads the full model, with the environment of the services
 	// resolved, as `up` does (gap G8). Nil in label-only mode.
 	LoadProject func(ctx context.Context) (*types.Project, error)
@@ -101,10 +104,16 @@ func (c *Client) Project() client.Project {
 	slices.Sort(p.Volumes)
 	for _, name := range c.cfg.Project.ServiceNames() {
 		s := c.cfg.Project.Services[name]
+		var deps []string
+		for dep := range s.DependsOn {
+			deps = append(deps, dep)
+		}
+		slices.Sort(deps)
 		p.Services = append(p.Services, client.ServiceSpec{
 			Name:        name,
 			Replicas:    s.GetScale(),
 			Healthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
+			DependsOn:   deps,
 		})
 	}
 	return p
@@ -205,18 +214,18 @@ type logConsumer struct{ sink func(client.LogLine) }
 
 var numberSuffix = regexp.MustCompile(`-\d+$`)
 
-func (l logConsumer) line(container, text string, kind client.LogKind) {
+func (l logConsumer) line(name, text string, kind client.LogKind) {
 	l.sink(client.LogLine{
-		Service:   numberSuffix.ReplaceAllString(container, ""),
-		Container: container,
+		Service:   numberSuffix.ReplaceAllString(name, ""),
+		Container: name,
 		Text:      strings.TrimRight(text, "\r\n"),
 		Kind:      kind,
 	})
 }
 
-func (l logConsumer) Log(container, message string)    { l.line(container, message, client.LogOut) }
-func (l logConsumer) Err(container, message string)    { l.line(container, message, client.LogOut) }
-func (l logConsumer) Status(container, message string) { l.line(container, message, client.LogStatus) }
+func (l logConsumer) Log(name, message string)    { l.line(name, message, client.LogOut) }
+func (l logConsumer) Err(name, message string)    { l.line(name, message, client.LogOut) }
+func (l logConsumer) Status(name, message string) { l.line(name, message, client.LogStatus) }
 
 // Logs implements client.Client.
 func (c *Client) Logs(ctx context.Context, q client.LogQuery, sink func(client.LogLine)) error {
@@ -307,4 +316,37 @@ func (c *Client) Down(ctx context.Context, req client.DownRequest, sink func(cli
 		RemoveOrphans: req.RemoveOrphans,
 		Images:        api.ImagePruneMode(req.Images),
 	})
+}
+
+// Inspect implements client.Client.
+func (c *Client) Inspect(ctx context.Context, id string) (client.Detail, error) {
+	if c.cfg.Inspect == nil {
+		return client.Detail{ID: id}, errors.New("inspect is not available")
+	}
+	r, err := c.cfg.Inspect(ctx, id)
+	if err != nil {
+		return client.Detail{}, err
+	}
+	return convertDetail(r), nil
+}
+
+func convertDetail(r container.InspectResponse) client.Detail {
+	d := client.Detail{ID: r.ID, RestartCount: r.RestartCount}
+	if s := r.State; s != nil {
+		d.OOMKilled, d.ExitCode, d.Error = s.OOMKilled, s.ExitCode, s.Error
+		d.StartedAt, _ = time.Parse(time.RFC3339Nano, s.StartedAt)
+		if h := s.Health; h != nil {
+			d.Health, d.FailingStreak = string(h.Status), h.FailingStreak
+			for _, p := range h.Log {
+				if p != nil {
+					d.Probes = append(d.Probes, client.ProbeResult{Start: p.Start, ExitCode: p.ExitCode, Output: p.Output})
+				}
+			}
+		}
+	}
+	if r.Config != nil && r.Config.Healthcheck != nil {
+		h := r.Config.Healthcheck
+		d.Test, d.Interval, d.Timeout, d.StartPeriod, d.Retries = h.Test, h.Interval, h.Timeout, h.StartPeriod, h.Retries
+	}
+	return d
 }

@@ -59,10 +59,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.psCmd()
 	case armMsg:
 		m.onArm(msg)
+	case inspectMsg:
+		m.onInspect(msg)
 	case eventsStartedMsg, logsStartedMsg, eventsMsg, logsMsg, streamEndedMsg, retryMsg:
 		cmd = m.onStream(msg)
 	case opStartedMsg, opProgressMsg, opDoneMsg:
 		cmd = m.onOp(msg)
+	}
+	if extra := m.inspectCmd(); extra != nil {
+		cmd = tea.Batch(cmd, extra)
 	}
 	return m, cmd
 }
@@ -264,6 +269,8 @@ func (m *Model) applyEvent(e client.Event) bool {
 		c.State = "paused"
 	case "health_status":
 		c.Health = arg
+		delete(m.details, c.ID) // the probe log changed: ask again
+		delete(m.detailErr, c.ID)
 		m.noteHealth(c, arg, e.Time)
 	case "oom":
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: c.Name + " killed by the OOM killer"})
@@ -332,6 +339,9 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.up()
 	case key.Matches(msg, m.keys.DownAll):
 		return m.openDown()
+	}
+	if m.onTabKey(msg) {
+		return nil
 	}
 	if m.focus == paneLogs {
 		return m.onLogsKey(msg)

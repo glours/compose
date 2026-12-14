@@ -27,6 +27,7 @@ import (
 	"github.com/compose-spec/compose-go/v2/cli"
 	"github.com/compose-spec/compose-go/v2/types"
 	"github.com/docker/cli/cli/command"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 	"github.com/spf13/cobra"
 
@@ -93,6 +94,10 @@ func runTUI(ctx context.Context, cmd *cobra.Command, dockerCli command.Cli, back
 		Ping: func(ctx context.Context) error {
 			_, err := dockerCli.Client().Ping(ctx, client.PingOptions{})
 			return err
+		},
+		Inspect: func(ctx context.Context, id string) (container.InspectResponse, error) {
+			r, err := dockerCli.Client().ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+			return r.Container, err
 		},
 		LoadProject: func(ctx context.Context) (*types.Project, error) {
 			// the same load as `up` (gap G8): full model, environment resolved

@@ -58,6 +58,7 @@ func shopModelOpts(t *testing.T, w, h int, o Options) (*Model, *fake.Fake) {
 	t.Helper()
 	p, cs := fake.Shop()
 	f := fake.New(p, cs)
+	f.SetDetail(fake.ShopAPIDetail())
 	sup := newSupervisor(t.Context())
 	t.Cleanup(func() { sup.Stop(time.Second) })
 	m := New(f, sup, o)

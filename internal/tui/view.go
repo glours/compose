@@ -140,7 +140,7 @@ func (m *Model) trunc(s string, w int) string {
 func (m *Model) compactBody(h int) string {
 	leftW := 25
 	left := m.servicesPanel(leftW, h, layoutCompact)
-	right := m.logsPanel(m.w-leftW, h)
+	right := m.mainPanel(m.w-leftW, h)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }
 
@@ -151,7 +151,7 @@ func (m *Model) fullBody(lay layout, h int) string {
 	}
 	left := m.servicesPanel(leftW, h, lay)
 	rightW := m.w - leftW
-	logs := m.logsPanel(rightW, h-activityHeight)
+	logs := m.mainPanel(rightW, h-activityHeight)
 	act := m.activityPanel(rightW, activityHeight)
 	right := lipgloss.JoinVertical(lipgloss.Left, logs, act)
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
@@ -248,7 +248,10 @@ func (m *Model) engineBadge() string {
 
 func (m *Model) footerView() string {
 	k := m.keys
-	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.UpAll, k.Restart, k.DownAll, k.Quit}
+	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.Problem, k.UpAll, k.Restart, k.DownAll, k.Quit}
+	if m.tab == tabHealth {
+		bindings = []key.Binding{k.Up, k.LogsTab, k.TabNext, k.Problem, k.UpAll, k.Restart, k.DownAll, k.Quit}
+	}
 	if m.focus == paneLogs {
 		bindings = []key.Binding{k.Up, k.Top, k.Follow, k.Restart, k.Back, k.Quit}
 	}
@@ -391,7 +394,7 @@ func (m *Model) logsPanel(w, h int) string {
 	if len(out) == 0 {
 		out = append(out, m.th.Muted.Render(" waiting for log lines"+m.ell()))
 	}
-	title := "[Logs] "
+	title := m.tabTitle()
 	if names := m.targets(); len(names) > 0 {
 		title += m.logsTitle(names)
 	}

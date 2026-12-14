@@ -1,5 +1,5 @@
  Compose Deck ▸ shop  2↻ 5✔ 1●  watch: off                      ● engine  14:02 
-┌─[1]Svc ───────────────┐┌─[Logs] api + worker (marked) ───────────────────────┐
+┌─[1]Svc ───────────────┐┌─[Logs] Health api + worker (marked) ────────────────┐
 │ +↻ api    restarting  ││api-1    │ INFO  http: GET /orders/9912 200 14ms     │
 │  ✔ cache  healthy     ││worker-2 │ job=4410 sending confirmation email       │
 │  ✔ db     healthy     ││worker-1 │ job=4411 picked from queue=emails         │
@@ -21,4 +21,4 @@
 │                       ││                                                     │
 └─────────────2 marked──┘└───────────────────────────────────follow · 4 lines──┘
  ✗ event shop-worker-1 exited (137)                                             
- jk move  ␣ mark  ⏎ logs  U up  r restart  D down  q quit                       
+ jk move  ␣ mark  ⏎ logs  ! problem  U up  r restart  D down  q quit            

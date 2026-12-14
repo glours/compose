@@ -29,6 +29,9 @@ type keymap struct {
 	Confirm, Cancel       key.Binding
 	Volumes, Images       key.Binding
 	Orphans               key.Binding
+	Problem               key.Binding
+	TabNext, TabPrev      key.Binding
+	LogsTab               key.Binding
 }
 
 func newKeymap(ascii bool) keymap {
@@ -54,6 +57,10 @@ func newKeymap(ascii bool) keymap {
 		Cancel:  key.NewBinding(key.WithKeys("esc", "n"), key.WithHelp("esc", "cancel")),
 		Volumes: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "volumes")),
 		Images:  key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "images")),
+		Problem: key.NewBinding(key.WithKeys("!"), key.WithHelp("!", "problem")),
+		TabNext: key.NewBinding(key.WithKeys("]"), key.WithHelp("[ ]", "tabs")),
+		TabPrev: key.NewBinding(key.WithKeys("[")),
+		LogsTab: key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "logs")),
 		Orphans: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),
 	}
 }

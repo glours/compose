@@ -385,3 +385,55 @@ func TestOpProgressShowsOnRowsAndClearsAtTheEnd(t *testing.T) {
 	last, _ := m.lastActivity()
 	assert.Equal(t, last.Status, client.OpDone)
 }
+
+func TestNextProblemJumpsAndWraps(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "web", ContainerID: "web1-id", Action: "die", Attrs: map[string]string{"exitCode": "1"}}}})
+	cmd := press(m, "!")
+	assert.Equal(t, m.selected(), "web", "the next problem after the cursor")
+	assert.Equal(t, m.tab, tabHealth)
+	assert.Assert(t, cmd != nil)
+	step(m, cmd)
+	assert.Assert(t, slices.Contains(f.Calls(), "inspect web1-id"))
+	press(m, "!")
+	assert.Equal(t, m.selected(), "api", "wraps around")
+	press(m, "!")
+	assert.Equal(t, m.selected(), "web")
+	press(m, "l")
+	assert.Equal(t, m.tab, tabLogs)
+}
+
+func TestNoProblemSaysSo(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	send(m, eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "api", ContainerID: "api1-id", Action: "health_status: healthy"}}})
+	press(m, "!")
+	assert.Equal(t, m.tab, tabLogs)
+	last, _ := m.lastActivity()
+	assert.Assert(t, strings.Contains(last.Text, "no service needs attention"))
+}
+
+func TestHealthTabReinspectsOnHealthEvent(t *testing.T) {
+	m, f := shopModel(t, 80, 24)
+	step(m, press(m, "!"))
+	assert.Assert(t, strings.Contains(frame(m), "exit 22"))
+	n := len(f.Calls())
+	_, cmd := m.Update(eventsMsg{gen: 1, batch: []client.Event{{Time: t0, Service: "api", ContainerID: "api1-id", Action: "health_status: unhealthy"}}})
+	assert.Assert(t, cmd != nil)
+	assert.Assert(t, strings.Contains(frame(m), "inspecting"))
+	_ = n
+}
+
+func TestHealthTabWithoutHealthcheck(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	cmd := press(m, "j", "j", "j", "]") // mail has no healthcheck
+	assert.Equal(t, m.selected(), "mail")
+	step(m, cmd)
+	assert.Assert(t, strings.Contains(frame(m), "no healthcheck"), frame(m))
+}
+
+func TestInspectFailureIsShown(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "]")
+	m.Update(inspectMsg{id: "api1-id", err: errors.New("no such container\nretry"), at: t0})
+	assert.Assert(t, strings.Contains(frame(m), "cannot inspect: no such container retry"))
+}

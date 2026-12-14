@@ -1,0 +1,24 @@
+ Compose Deck ▸ shop  1✗ 5✔ 2●  watch: off                      ● engine  14:02 
+┌─[1]Svc ───────────────┐┌─Logs [Health] api ──────────────────────────────────┐
+│> ✗ api    unhealthy   ││api · ✗ unhealthy · failing streak 3                 │
+│  ✔ cache  healthy     ││test  curl -fsS http://localhost:8080/health         │
+│  ✔ db     healthy     ││every 10s · timeout 3s · retries 3 · start 20s       │
+│  ● mail   running     ││── last probes ──                                    │
+│  ✔ proxy  healthy     ││14:02:21 exit 22 curl: (22) The requested URL return…│
+│  ✔ queue  healthy     ││14:02:11 exit 22 curl: (22) The requested URL return…│
+│  ✔ web    healthy     ││14:02:01 exit 22 curl: (22) The requested URL return…│
+│  ● worker running     ││14:01:51 exit 0 {"status":"ok"}                      │
+│                       ││── context ──                                        │
+│                       ││depends_on  cache ✔ healthy · db ✔ healthy           │
+│                       ││restarts 0 · OOM no · exit 0                         │
+│                       ││── recent errors in api logs ──                      │
+│                       ││ERROR pool: timeout acquiring connection (max=10, wa…│
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+└───────────────────────┘└─────────────────────────────────────────────────────┘
+ no operation yet                                                               
+ jk move  l logs  [ ] tabs  ! problem  U up  r restart  D down  q quit          

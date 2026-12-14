@@ -40,6 +40,7 @@ type Fake struct {
 	restartErr error
 	restartDly time.Duration
 	ops        map[string]opScript
+	details    map[string]client.Detail
 }
 
 type opScript struct {
@@ -206,4 +207,25 @@ func (f *Fake) record(call string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, call)
+}
+
+// SetDetail sets what Inspect returns for a container.
+func (f *Fake) SetDetail(d client.Detail) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.details == nil {
+		f.details = map[string]client.Detail{}
+	}
+	f.details[d.ID] = d
+}
+
+// Inspect implements client.Client.
+func (f *Fake) Inspect(_ context.Context, id string) (client.Detail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "inspect "+id)
+	if d, ok := f.details[id]; ok {
+		return d, nil
+	}
+	return client.Detail{ID: id}, nil
 }

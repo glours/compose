@@ -110,3 +110,10 @@ type opDoneMsg struct {
 }
 
 type tickMsg time.Time
+
+type inspectMsg struct {
+	id     string
+	detail client.Detail
+	err    error
+	at     time.Time
+}

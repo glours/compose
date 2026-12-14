@@ -27,7 +27,7 @@ import (
 // order.
 func ShopServices() []client.ServiceSpec {
 	return []client.ServiceSpec{
-		{Name: "api", Replicas: 1, Healthcheck: true},
+		{Name: "api", Replicas: 1, Healthcheck: true, DependsOn: []string{"cache", "db"}},
 		{Name: "cache", Replicas: 1, Healthcheck: true},
 		{Name: "db", Replicas: 1, Healthcheck: true},
 		{Name: "mail", Replicas: 1},
@@ -82,4 +82,25 @@ func Shop() (client.Project, []client.Container) {
 		}
 	}
 	return p, cs
+}
+
+// ShopAPIDetail is what the engine says about the unhealthy api container.
+func ShopAPIDetail() client.Detail {
+	at := time.Date(2026, 12, 14, 14, 2, 21, 0, time.UTC)
+	return client.Detail{
+		ID:            "api1-id",
+		Health:        "unhealthy",
+		FailingStreak: 3,
+		Test:          []string{"CMD", "curl", "-fsS", "http://localhost:8080/health"},
+		Interval:      10 * time.Second,
+		Timeout:       3 * time.Second,
+		StartPeriod:   20 * time.Second,
+		Retries:       3,
+		Probes: []client.ProbeResult{
+			{Start: at.Add(-30 * time.Second), ExitCode: 0, Output: `{"status":"ok"}`},
+			{Start: at.Add(-20 * time.Second), ExitCode: 22, Output: "curl: (22) The requested URL returned error: 503"},
+			{Start: at.Add(-10 * time.Second), ExitCode: 22, Output: "curl: (22) The requested URL returned error: 503"},
+			{Start: at, ExitCode: 22, Output: "curl: (22) The requested URL returned error: 503"},
+		},
+	}
 }
