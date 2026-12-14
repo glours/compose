@@ -190,7 +190,8 @@ func overlay(frame []string, box []string, w int) []string {
 		}
 		left := ansi.Truncate(frame[r], x, "")
 		right := ansi.TruncateLeft(frame[r], x+bw, "")
-		frame[r] = padTo(left, x) + b + right
+		// a wide rune cut by the box edge must not widen the line
+		frame[r] = padTo(ansi.Truncate(padTo(left, x)+b+right, w, ""), w)
 	}
 	return frame
 }

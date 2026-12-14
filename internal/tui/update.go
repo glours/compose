@@ -43,6 +43,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
+		if layoutFor(m.w, m.h) == layoutTooSmall { // nothing may stay open behind the warning
+			m.dialog, m.showHelp = nil, false
+		}
 	case tea.BackgroundColorMsg:
 		m.dark = msg.IsDark()
 		m.th = theme.New(theme.Options{Dark: m.dark, ASCII: m.opts.ASCII})
@@ -414,6 +417,9 @@ func numberFromName(name string) int {
 func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(msg, m.keys.Quit) {
 		return tea.Quit
+	}
+	if layoutFor(m.w, m.h) == layoutTooSmall {
+		return nil // the screen shows nothing but the warning: no blind actions
 	}
 	if m.showHelp { // any key closes the help
 		m.showHelp = false

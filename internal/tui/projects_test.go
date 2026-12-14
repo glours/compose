@@ -24,6 +24,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"gotest.tools/v3/assert"
 
 	"github.com/docker/compose/v5/internal/tui/client"
@@ -346,4 +347,44 @@ func TestTwoDownsDoNotQueue(t *testing.T) {
 		}
 	}
 	assert.Equal(t, n, 1)
+}
+
+func TestOverlayKeepsTheFrameWithWideRunesBehindIt(t *testing.T) {
+	for w := 80; w <= 96; w++ {
+		m, _ := shopModel(t, w, 24)
+		var lines []client.LogLine
+		for range 40 {
+			lines = append(lines, client.LogLine{Service: "api", Container: "api-1", Text: strings.Repeat("世界a", 40)})
+		}
+		send(m, logsMsg{gen: m.logGen, batch: lines})
+		press(m, "?")
+		for i, l := range strings.Split(frame(m), "\n") {
+			assert.Equal(t, lipgloss.Width(l), w, "help, width %d line %d", w, i)
+		}
+		press(m, "x", "D")
+		for i, l := range strings.Split(frame(m), "\n") {
+			assert.Equal(t, lipgloss.Width(l), w, "dialog, width %d line %d", w, i)
+		}
+	}
+}
+
+func TestNothingIsConfirmedBlindOnATooSmallScreen(t *testing.T) {
+	m, f := shopModel(t, 100, 30)
+	open := press(m, "D")
+	m.Update(open().(armMsg))
+	send(m, tea.WindowSizeMsg{Width: 70, Height: 20})
+	assert.Assert(t, m.dialog == nil, "the dialog closes with the screen it was on")
+	assert.Assert(t, press(m, "y") == nil)
+	press(m, "D", "y")
+	assert.Equal(t, len(f.Calls()), 0)
+	assert.Assert(t, press(m, "q") != nil, "quit still works")
+}
+
+func TestProjectsHelpDescribesRefresh(t *testing.T) {
+	p, _ := pickerModel(t, 80, 24, nil)
+	press(p, "?")
+	f := frame(p)
+	assert.Assert(t, strings.Contains(f, "reload the list of projects"), f)
+	assert.Assert(t, !strings.Contains(f, "restart the marked"), f)
+	assert.Assert(t, !strings.Contains(f, "go back"), "no dashboard to go back to")
 }

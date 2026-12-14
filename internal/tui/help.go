@@ -34,7 +34,7 @@ func (m *Model) helpSections() []helpSection {
 	k := m.keys
 	switch m.screen {
 	case screenProjects:
-		return []helpSection{{"Projects", []key.Binding{k.Up, k.Top, k.Select, k.Browse, k.Refresh, k.Back, k.Quit}}}
+		return []helpSection{{"Projects", m.withBack([]key.Binding{k.Up, k.Top, k.Select, k.Browse, k.Refresh}, k)}}
 	case screenBrowser:
 		return []helpSection{{"File browser", []key.Binding{k.Up, k.Top, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Quit}}}
 	case screenDashboard:
@@ -54,32 +54,42 @@ func (m *Model) helpSections() []helpSection {
 	return append(secs, helpSection{"Other", other})
 }
 
+// withBack appends esc (only when there is a dashboard to go back to) and q.
+func (m *Model) withBack(keys []key.Binding, k keymap) []key.Binding {
+	if m.c != nil {
+		keys = append(keys, k.Back)
+	}
+	return append(keys, k.Quit)
+}
+
 // helpDescriptions give a sentence per binding, by its key.
 var helpDescriptions = map[string]string{
-	"jk":   "move the cursor (or scroll the logs)",
-	"g/G":  "jump to the top / bottom",
-	"␣":    "mark a service: logs and actions then apply to the marked ones",
-	"spc":  "mark a service: logs and actions then apply to the marked ones",
-	"⏎":    "open: focus the logs, a project or a directory",
-	"ret":  "open: focus the logs, a project or a directory",
-	"!":    "jump to the next service in trouble and open its Health tab",
-	"U":    "up: create and start the whole project",
-	"r":    "restart the marked services (or the one under the cursor)",
-	"W":    "start / stop watching files (docker compose watch)",
-	"D":    "down: stop and remove the project, with a confirmation",
-	"[ ]":  "switch the main panel between Logs and Health",
-	"l":    "back to the Logs tab",
-	"f":    "follow / pause the logs",
-	"esc":  "go back",
-	"P":    "projects: switch project or open a Compose file",
-	"?":    "this help",
-	"q":    "quit",
-	"o":    "browse the file system for a Compose file",
-	"bksp": "go to the parent directory",
-	"~":    "back to the directory tui was started in",
-	"y":    "confirm",
-	"v":    "toggle: remove volumes",
-	"i":    "cycle: remove images",
+	"jk":        "move the cursor (or scroll the logs)",
+	"g/G":       "jump to the top / bottom",
+	"␣":         "mark a service: logs and actions then apply to the marked ones",
+	"spc":       "mark a service: logs and actions then apply to the marked ones",
+	"⏎":         "open: focus the logs, a project or a directory",
+	"ret":       "open: focus the logs, a project or a directory",
+	"!":         "jump to the next service in trouble and open its Health tab",
+	"U":         "up: create and start the whole project",
+	"r":         "restart the marked services (or the one under the cursor)",
+	"r|refresh": "reload the list of projects",
+	"r|retry":   "retry the connection to the engine",
+	"W":         "start / stop watching files (docker compose watch)",
+	"D":         "down: stop and remove the project, with a confirmation",
+	"[ ]":       "switch the main panel between Logs and Health",
+	"l":         "back to the Logs tab",
+	"f":         "follow / pause the logs",
+	"esc":       "go back",
+	"P":         "projects: switch project or open a Compose file",
+	"?":         "this help",
+	"q":         "quit",
+	"o":         "browse the file system for a Compose file",
+	"bksp":      "go to the parent directory",
+	"~":         "back to the directory tui was started in",
+	"y":         "confirm",
+	"v":         "toggle: remove volumes",
+	"i":         "cycle: remove images",
 }
 
 // helpView renders the help box.
@@ -91,7 +101,10 @@ func (m *Model) helpView(w int) []string {
 		lines = append(lines, m.th.Header.Render(" "+s.title))
 		for _, b := range s.keys {
 			h := b.Help()
-			desc := helpDescriptions[h.Key]
+			desc := helpDescriptions[h.Key+"|"+h.Desc]
+			if desc == "" {
+				desc = helpDescriptions[h.Key]
+			}
 			if desc == "" {
 				desc = h.Desc
 			}

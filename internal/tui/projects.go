@@ -355,12 +355,12 @@ func (m *Model) projectsBody(h int) string {
 		case it.browse:
 			line = cur + "  " + m.th.Accent.Render(it.label)
 		case it.target.Name == "":
-			line = cur + "  " + padTo(m.trunc(it.label, 21), 21) + " " + padTo("", 29) + " " + it.detail
+			line = cur + "  " + padTo(m.trunc(oneLine(it.label), 21), 21) + " " + padTo("", 29) + " " + oneLine(it.detail)
 		default:
-			cfg := strings.Join(it.target.ConfigFiles, ", ")
-			line = cur + "  " + padTo(m.trunc(it.label, 21), 21) + " " + padTo(m.trunc(it.detail, 29), 29) + " " + cfg
+			cfg := oneLine(strings.Join(it.target.ConfigFiles, ", "))
+			line = cur + "  " + padTo(m.trunc(oneLine(it.label), 21), 21) + " " + padTo(m.trunc(oneLine(it.detail), 29), 29) + " " + cfg
 		}
-		line = m.trunc(oneLine(line), inner)
+		line = m.trunc(line, inner)
 		if i == m.proj.cursor {
 			line = m.th.Selected.Render(padTo(ansi.Strip(line), inner))
 		}
@@ -395,7 +395,7 @@ func (m *Model) browserBody(h int) string {
 	start := max(m.proj.bcursor-rows+1, 0)
 	for i := start; i < len(l.Entries) && len(lines) < rows; i++ {
 		e := l.Entries[i]
-		cur, name := " ", e.Name
+		cur, name := " ", oneLine(e.Name)
 		if i == m.proj.bcursor {
 			cur = ">"
 		}
@@ -406,7 +406,7 @@ func (m *Model) browserBody(h int) string {
 		default:
 			line = cur + " " + m.th.OK.Render(name) + m.th.Muted.Render("  "+m.dot()+" Compose file")
 		}
-		line = m.trunc(oneLine(line), inner)
+		line = m.trunc(line, inner)
 		if i == m.proj.bcursor {
 			line = m.th.Selected.Render(padTo(ansi.Strip(line), inner))
 		}
