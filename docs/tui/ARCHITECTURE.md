@@ -81,6 +81,16 @@ session's goroutines are stopped in a Cmd. A project that resolves from the
 directory or from `-f`/`-p` opens straight on its dashboard; with none, the TUI
 starts on the list.
 
+The browser is the Bubbles file picker in a panel (`browser.go`), themed by
+`theme.Styles.Picker`. It reads the disk itself; around it Deck adds
+navigation to anywhere (`backspace` up to the root and then the *places*, `~`
+home, `/` a typed path, `tab` the places: start directory, home, roots/drives and
+the directory of each engine project), `o` to open the Compose file of the
+directory on screen and `.` for hidden files. `client.Hub` (`Browse`, `Discover`,
+`Home`, `Roots`) is the seam for typed paths and for checking a directory before
+the picker enters it (the component ignores read errors). The component's
+limits and our workarounds are listed in ITERATIONS.md (H2).
+
 Every screen has a contextual footer built from the key bindings (as many
 hints as fit the width, by priority) and `?` opens a help generated from the
 same bindings, so help and behaviour cannot drift.

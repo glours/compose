@@ -151,11 +151,17 @@ func TestGoldenProjects(t *testing.T) {
 	})
 }
 
-func TestGoldenBrowser(t *testing.T) {
-	m, _ := pickerModel(t, 80, 24, nil)
-	m.Update(press(m, "o")())
-	m.Update(press(m, "enter")())
-	goldenFrame(t, m)
+func TestGoldenBrowserPlacesAndPrompt(t *testing.T) {
+	hub := testHub(t)
+	hub.HomeDir, hub.RootDirs = "/home/me", []string{"/"}
+	m := New(nil, newSupervisor(t.Context()), Options{Hub: hub})
+	send(m, tea.WindowSizeMsg{Width: 100, Height: 24}, tickMsg(t0), projectsMsg{list: hub.Projects})
+	drive(m, press(m, "o"))
+	drive(m, press(m, "tab"))
+	t.Run("places", func(t *testing.T) { goldenFrame(t, m) })
+	press(m, "/")
+	typeText(m, "/srv/ap")
+	t.Run("prompt", func(t *testing.T) { goldenFrame(t, m) })
 }
 
 func TestGoldenHelp(t *testing.T) {

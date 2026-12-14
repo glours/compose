@@ -195,12 +195,9 @@ func (s Styles) Plain() Pen { return s.pens[Plain] }
 
 // Pen paints text on one surface. Its zero value paints nothing.
 type Pen struct {
-	pre    [numRoles][2]string // by role, then bold
-	svc    [8]string           // bold hues
-	sp     string              // paints a space
-	noCol  bool
-	ascii  bool
-	filled bool
+	pre [numRoles][2]string // by role, then bold
+	svc [8]string           // bold hues
+	sp  string              // paints a space
 }
 
 func (s Styles) newPen(sf Surface, faintAll bool) Pen {
@@ -249,7 +246,7 @@ func (s Styles) newPen(sf Surface, faintAll bool) Pen {
 		}
 		return st.String()
 	}
-	pen := Pen{noCol: s.NoColor, ascii: s.ASCII, filled: bg != nil}
+	pen := Pen{}
 	for r := Fg; r < numRoles; r++ {
 		faint := r == Muted || r == Faint || r == Border
 		pen.pre[r] = [2]string{mk(fg[r], false, faint), mk(fg[r], true, faint)}
@@ -305,9 +302,6 @@ func (p Pen) Pad(s string, w int) string {
 	}
 	return s + p.Sp(w-n)
 }
-
-// Filled tells whether the surface has a background.
-func (p Pen) Filled() bool { return p.filled }
 
 // State paints s with the role of a state.
 func (p Pen) State(st client.State, s string) string { return p.Text(StateRole(st), s) }

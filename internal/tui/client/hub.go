@@ -20,6 +20,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -38,6 +39,10 @@ type Hub interface {
 	Discover(ctx context.Context, dir string) (Target, bool)
 	// Cwd is the directory the browser starts in.
 	Cwd() string
+	// Home is the user's home directory ("" when unknown).
+	Home() string
+	// Roots are the top of the file system: "/" or the drives of Windows.
+	Roots() []string
 }
 
 // ProjectInfo is a project listed by the engine.
@@ -59,13 +64,16 @@ type Target struct {
 type Entry struct {
 	Name      string
 	IsDir     bool
-	IsCompose bool // a Compose file
+	IsCompose bool   // a Compose file
+	Path      string // absolute path, for the entries of the places view
+	Detail    string // muted text after the name
 }
 
 // Listing is a directory for the file browser.
 type Listing struct {
 	Dir     string
 	Entries []Entry // directories first, then Compose files
+	Focus   string  // the entry to put the cursor on, when the path asked for was a file
 }
 
 // ComposeFileNames are the names Compose looks for, in order of preference.
@@ -93,11 +101,15 @@ func (LocalFS) Browse(_ context.Context, dir string) (Listing, error) {
 	if err != nil {
 		return Listing{}, err
 	}
+	focus := ""
+	if st, err := os.Stat(abs); err == nil && !st.IsDir() { // a file: show its directory
+		abs, focus = filepath.Dir(abs), filepath.Base(abs)
+	}
 	des, err := os.ReadDir(abs)
 	if err != nil {
 		return Listing{Dir: abs}, err
 	}
-	l := Listing{Dir: abs}
+	l := Listing{Dir: abs, Focus: focus}
 	for _, de := range des {
 		name := de.Name()
 		if strings.HasPrefix(name, ".") {
@@ -135,4 +147,25 @@ func (LocalFS) Discover(_ context.Context, dir string) (Target, bool) {
 		}
 	}
 	return Target{}, false
+}
+
+// Home returns the user's home directory.
+func (LocalFS) Home() string {
+	h, _ := os.UserHomeDir()
+	return h
+}
+
+// Roots returns "/" or, on Windows, the drives that exist.
+func (LocalFS) Roots() []string {
+	if runtime.GOOS != "windows" {
+		return []string{"/"}
+	}
+	var roots []string
+	for c := 'A'; c <= 'Z'; c++ {
+		d := string(c) + `:\`
+		if _, err := os.Stat(d); err == nil {
+			roots = append(roots, d)
+		}
+	}
+	return roots
 }

@@ -166,7 +166,7 @@ func (m *Model) dialogView(w int) []string {
 		pen.Text(theme.Fg, fmt.Sprintf("Stops and removes %s and the project's networks.", count)),
 		"",
 		check(d.volumes, true) + pen.Sp(1) + opt("v") + pen.Text(theme.Fg, "remove named volumes ") + pen.Text(theme.Muted, m.dot()+" ") + pen.Text(volRole, "data cannot be recovered:"),
-		pen.Sp(8) + m.volumeList(width-6, volRole),
+		pen.Sp(8) + m.volumeList(width-12, volRole),
 		check(d.images != "", true) + pen.Sp(1) + opt("i") + pen.Text(theme.Fg, "remove images: ") + pen.Bold(imgRole, imgs) +
 			pen.Text(theme.Muted, fmt.Sprintf(" (none %s local %s all)", m.pick("▸", ">"), m.pick("▸", ">"))),
 		check(d.orphans, false) + pen.Sp(1) + opt("o") + pen.Text(theme.Fg, "remove orphans"),
@@ -197,9 +197,15 @@ func (m *Model) volumeList(w int, role theme.Role) string {
 	var out []string
 	used := 0
 	for i, v := range vols {
-		v = oneLine(v)
-		more := fmt.Sprintf(" +%d more", len(vols)-i-1)
-		if need := plainWidth(v) + plainWidth(sep) + plainWidth(more); i > 0 && used+need > w {
+		room := 0 // what the separator and the "+N more" that may follow need
+		if i < len(vols)-1 {
+			room = plainWidth(sep) + plainWidth(fmt.Sprintf(" +%d more", len(vols)-i-1))
+		}
+		if i == 0 {
+			v = m.trunc(oneLine(v), w-room)
+		}
+		need := plainWidth(v) + room
+		if i > 0 && used+need > w {
 			return strings.Join(out, pen.Text(theme.Muted, sep)) + pen.Text(theme.Muted, fmt.Sprintf(" +%d more", len(vols)-i))
 		}
 		out = append(out, pen.Text(role, v))

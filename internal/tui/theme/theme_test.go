@@ -21,6 +21,7 @@ import (
 	"go/parser"
 	"go/token"
 	"image/color"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -66,6 +67,27 @@ func TestDimmedIsCloserToTheBackground(t *testing.T) {
 	s := New(Options{Dark: true})
 	assert.Assert(t, s.On(Plain).Text(Fg, "x") != s.Dimmed().On(Plain).Text(Fg, "x"))
 	assert.Equal(t, s.Dimmed().Dimmed().On(Plain).Text(Fg, "x"), s.Dimmed().On(Plain).Text(Fg, "x"))
+
+	// the distance to the background shrinks to what is left after the blend
+	dist := func(a, b color.Color) float64 {
+		ar, ag, ab, _ := a.RGBA()
+		br, bg, bb, _ := b.RGBA()
+		d := func(x, y uint32) float64 { return math.Abs(float64(x>>8) - float64(y>>8)) }
+		return d(ar, br) + d(ag, bg) + d(ab, bb)
+	}
+	for _, dark := range []bool{true, false} {
+		p := NewPalette(dark)
+		d := p.dimmed(dark)
+		k := 0.62
+		if !dark {
+			k = 0.70
+		}
+		for name, pair := range map[string][2]color.Color{"fg": {p.Fg, d.Fg}, "err": {p.Err, d.Err}, "accent": {p.Accent, d.Accent}, "ok": {p.OK, d.OK}} {
+			before, after := dist(pair[0], p.Bg), dist(pair[1], p.Bg)
+			assert.Assert(t, after < before, "dark=%v %s moved away from the background", dark, name)
+			assert.Assert(t, math.Abs(after-before*(1-k)) <= 4, "dark=%v %s: %v -> %v, want about %v", dark, name, before, after, before*(1-k))
+		}
+	}
 }
 
 func TestNoColorKeepsAttributesOnly(t *testing.T) {

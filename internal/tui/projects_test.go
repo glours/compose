@@ -116,37 +116,6 @@ func TestOpenFailureStaysOnTheList(t *testing.T) {
 	assert.Assert(t, strings.Contains(frame(m), "cannot open project blog: bad compose file: line 3"))
 }
 
-func TestBrowseAndOpenAComposeFile(t *testing.T) {
-	m, hub := pickerModel(t, 80, 24, nil)
-	cmd := press(m, "o")
-	assert.Equal(t, m.screen, screenBrowser)
-	m.Update(cmd())
-	f := frame(m)
-	assert.Assert(t, strings.Contains(f, "/home/me/src") && strings.Contains(f, "app/") && strings.Contains(f, "bksp parent"), f)
-	m.Update(press(m, "enter")()) // into app/
-	assert.Assert(t, strings.Contains(frame(m), "compose.yaml") && strings.Contains(frame(m), "Compose file"))
-	// up and back down
-	m.Update(press(m, "backspace")())
-	assert.Equal(t, m.proj.listing.Dir, "/home/me/src")
-	m.Update(press(m, "enter")())
-	cmd = press(m, "enter") // open compose.yaml
-	assert.Equal(t, m.screen, screenProjects)
-	m.Update(cmd())
-	assert.Equal(t, m.screen, screenDashboard)
-	assert.DeepEqual(t, hub.Opened()[0], client.Target{ConfigFiles: []string{"/home/me/src/app/compose.yaml"}, WorkingDir: "/home/me/src/app"})
-}
-
-func TestBrowserErrorsAndEscape(t *testing.T) {
-	m, _ := pickerModel(t, 80, 24, nil)
-	m.Update(press(m, "o")())
-	press(m, "~") // start dir
-	m.Update(press(m, "backspace")())
-	m.Update(press(m, "backspace")()) // /home/me then /home: unknown to the fake
-	assert.Assert(t, strings.Contains(frame(m), "no such directory"))
-	press(m, "esc")
-	assert.Equal(t, m.screen, screenProjects)
-}
-
 func TestSwitchProjectFromTheDashboard(t *testing.T) {
 	m, _ := shopModel(t, 80, 24)
 	assert.Assert(t, press(m, "P") == nil, "no hub: nothing to switch to")
@@ -314,19 +283,6 @@ func TestHealthDetailsAreAskedAgainAfterADeath(t *testing.T) {
 	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: m.focusContainer().Service, ContainerID: id, Action: "die", Attrs: map[string]string{"exitCode": "1"}}}})
 	_, ok := m.details[id]
 	assert.Assert(t, !ok, "the cached inspection predates the death")
-}
-
-func TestOpeningFromTheBrowserIsRefusedWhileAnOperationRuns(t *testing.T) {
-	m, _ := shopModel(t, 80, 24)
-	m.hub = testHub(t)
-	press(m, "r")
-	m.Update(opStartedMsg{id: 1, p: newPump[client.OpEvent](1), at: t0})
-	press(m, "P", "o")
-	send(m, listingMsg{listing: client.Listing{Dir: "/home/me", Entries: []client.Entry{{Name: "compose.yaml"}}}})
-	assert.Equal(t, m.screen, screenBrowser)
-	assert.Assert(t, press(m, "enter") == nil)
-	assert.Equal(t, m.screen, screenProjects)
-	assert.Assert(t, strings.Contains(frame(m), "still running"), frame(m))
 }
 
 func TestTwoDownsDoNotQueue(t *testing.T) {

@@ -19,6 +19,8 @@ package client
 import (
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -58,4 +60,31 @@ func TestLocalFSBrowseAndDiscover(t *testing.T) {
 
 	_, err = LocalFS{}.Browse(t.Context(), filepath.Join(dir, "missing"))
 	assert.Assert(t, err != nil)
+}
+
+func TestLocalFSBrowseAFileShowsItsDirectory(t *testing.T) {
+	dir := t.TempDir()
+	assert.NilError(t, os.WriteFile(filepath.Join(dir, "compose.yaml"), nil, 0o644))
+	l, err := LocalFS{}.Browse(t.Context(), filepath.Join(dir, "compose.yaml"))
+	assert.NilError(t, err)
+	assert.Equal(t, l.Dir, dir)
+	assert.Equal(t, l.Focus, "compose.yaml")
+}
+
+// The browser walks up with filepath.Dir: it ends at the root of the disk,
+// whatever the directory it started in.
+func TestLocalFSReachesTheRoot(t *testing.T) {
+	dir := t.TempDir()
+	for range 64 {
+		l, err := LocalFS{}.Browse(t.Context(), dir)
+		assert.NilError(t, err)
+		parent := filepath.Dir(l.Dir)
+		if parent == l.Dir {
+			assert.Assert(t, len(LocalFS{}.Roots()) > 0)
+			assert.Assert(t, slices.Contains(LocalFS{}.Roots(), l.Dir) || runtime.GOOS == "windows", l.Dir)
+			return
+		}
+		dir = parent
+	}
+	t.Fatal("no root above " + dir)
 }

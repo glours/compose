@@ -19,7 +19,9 @@ package fake
 import (
 	"context"
 	"errors"
+	"path"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/docker/compose/v5/internal/tui/client"
@@ -33,6 +35,8 @@ type Hub struct {
 	Dirs     map[string]client.Listing // by absolute path
 	Here     *client.Target            // what Discover finds in the working directory
 	Dir      string                    // the working directory
+	HomeDir  string
+	RootDirs []string
 	OpenFn   func(t client.Target) (client.Client, error)
 	opened   []client.Target
 }
@@ -70,6 +74,17 @@ func (h *Hub) Browse(_ context.Context, dir string) (client.Listing, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	l, ok := h.Dirs[dir]
+	if !ok { // a file of a known directory: its directory, cursor on it
+		parent, base := path.Split(strings.TrimSuffix(dir, "/"))
+		if pl, found := h.Dirs[strings.TrimSuffix(parent, "/")]; found {
+			for _, e := range pl.Entries {
+				if e.Name == base && !e.IsDir {
+					pl.Focus = base
+					return pl, nil
+				}
+			}
+		}
+	}
 	if !ok {
 		return client.Listing{Dir: dir}, errors.New("no such directory: " + dir)
 	}
@@ -88,3 +103,9 @@ func (h *Hub) Discover(_ context.Context, dir string) (client.Target, bool) {
 
 // Cwd implements client.Hub.
 func (h *Hub) Cwd() string { return h.Dir }
+
+// Home implements client.Hub.
+func (h *Hub) Home() string { return h.HomeDir }
+
+// Roots implements client.Hub.
+func (h *Hub) Roots() []string { return h.RootDirs }

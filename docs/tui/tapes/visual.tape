@@ -46,5 +46,17 @@ Type "P"
 Sleep 1500ms
 Screenshot docs/tui/shots/real-projects.png
 Sleep 500ms
+Type "o"
+Sleep 1s
+Backspace
+Sleep 500ms
+Screenshot docs/tui/shots/real-browser.png
+Tab
+Sleep 800ms
+Screenshot docs/tui/shots/real-places.png
 Type "q"
 Sleep 500ms
+Hide
+Type "clear; docker-compose -f internal/e2e/fixtures/sentences/compose.yaml -p tuidemo down >/dev/null 2>&1"
+Enter
+Sleep 8s

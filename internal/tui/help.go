@@ -37,7 +37,7 @@ func (m *Model) helpSections() []helpSection {
 	case screenProjects:
 		return []helpSection{{"Projects", m.withBack([]key.Binding{k.Up, k.Top, k.Select, k.Browse, k.Refresh}, k)}}
 	case screenBrowser:
-		return []helpSection{{"File browser", []key.Binding{k.Up, k.Top, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Quit}}}
+		return []helpSection{{"File browser", []key.Binding{k.Up, k.Top, k.Select, k.ParentDir, k.HomeDir, k.GoTo, k.Places, k.OpenDir, k.Hidden, k.Back, k.Quit}}}
 	case screenDashboard:
 	}
 	secs := []helpSection{

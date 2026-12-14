@@ -37,6 +37,8 @@ type keymap struct {
 	Browse, Refresh       key.Binding
 	Select                key.Binding
 	ParentDir, HomeDir    key.Binding
+	GoTo, Places, PathGo  key.Binding
+	OpenDir, Hidden       key.Binding
 }
 
 func newKeymap(ascii bool) keymap {
@@ -71,7 +73,12 @@ func newKeymap(ascii bool) keymap {
 		Select:    key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "open")),
 		Refresh:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
 		ParentDir: key.NewBinding(key.WithKeys("backspace", "h", "left"), key.WithHelp("bksp", "parent")),
-		HomeDir:   key.NewBinding(key.WithKeys("~"), key.WithHelp("~", "start dir")),
+		HomeDir:   key.NewBinding(key.WithKeys("~"), key.WithHelp("~", "home")),
+		GoTo:      key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "path")),
+		Places:    key.NewBinding(key.WithKeys("tab"), key.WithHelp("tab", "places")),
+		OpenDir:   key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open dir")),
+		Hidden:    key.NewBinding(key.WithKeys("."), key.WithHelp(".", "hidden")),
+		PathGo:    key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "go")),
 		Watch:     key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "watch")),
 		LogsTab:   key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "logs")),
 		Orphans:   key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),

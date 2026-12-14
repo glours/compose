@@ -18,10 +18,10 @@ package tui
 
 import (
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
+	"charm.land/bubbles/v2/filepicker"
 	"charm.land/bubbles/v2/key"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -41,9 +41,14 @@ type projectsState struct {
 	opening string // what is being opened
 	cursor  int
 
-	listing client.Listing
-	bcursor int
-	berr    string
+	fp       filepicker.Model
+	berr     string
+	typing   bool // the "go to" prompt is open
+	input    string
+	hidden   bool // hidden files shown
+	inPlaces bool
+	places   []client.Entry
+	pcursor  int
 }
 
 type projectItem struct {
@@ -158,11 +163,6 @@ func (m *Model) onProjectsMsg(msg tea.Msg) tea.Cmd {
 			m.proj.here = &t
 		}
 		m.proj.cursor = max(min(m.proj.cursor, len(m.projectItems())-1), 0)
-	case listingMsg:
-		m.proj.listing, m.proj.berr, m.proj.bcursor = msg.listing, "", 0
-		if msg.err != nil {
-			m.proj.berr = oneLine(msg.err.Error())
-		}
 	case projectOpenedMsg:
 		if msg.seq != m.openSeq {
 			return nil // superseded by a later request
@@ -276,65 +276,6 @@ func (m *Model) onProjectsKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	return nil
-}
-
-func (m *Model) enterBrowser() tea.Cmd {
-	if m.hub == nil {
-		return nil
-	}
-	m.screen = screenBrowser
-	dir := m.proj.listing.Dir
-	if dir == "" {
-		dir = m.hub.Cwd()
-	}
-	return m.browseCmd(dir)
-}
-
-// onBrowserKey handles the keys of the directory browser.
-func (m *Model) onBrowserKey(msg tea.KeyPressMsg) tea.Cmd {
-	entries := m.proj.listing.Entries
-	k := m.keys
-	switch {
-	case key.Matches(msg, k.Down):
-		m.proj.bcursor = min(m.proj.bcursor+1, max(len(entries)-1, 0))
-	case key.Matches(msg, k.Up):
-		m.proj.bcursor = max(m.proj.bcursor-1, 0)
-	case key.Matches(msg, k.Top):
-		m.proj.bcursor = 0
-	case key.Matches(msg, k.Bottom):
-		m.proj.bcursor = max(len(entries)-1, 0)
-	case key.Matches(msg, k.ParentDir):
-		return m.browseCmd(filepath.Dir(m.proj.listing.Dir))
-	case key.Matches(msg, k.HomeDir):
-		return m.browseCmd(m.hub.Cwd())
-	case key.Matches(msg, k.Select):
-		return m.openEntry(entries)
-	case key.Matches(msg, k.Back):
-		m.screen = screenProjects
-		return m.listProjectsCmd()
-	}
-	return nil
-}
-
-func (m *Model) openEntry(entries []client.Entry) tea.Cmd {
-	if m.proj.bcursor >= len(entries) {
-		return nil
-	}
-	e := entries[m.proj.bcursor]
-	path := filepath.Join(m.proj.listing.Dir, e.Name)
-	if e.IsDir {
-		return m.browseCmd(path)
-	}
-	if m.switchRefused() {
-		m.screen = screenProjects
-		return nil
-	}
-	t := client.Target{ConfigFiles: []string{path}, WorkingDir: m.proj.listing.Dir}
-	m.openSeq++
-	m.proj.opening = path
-	m.proj.err = ""
-	m.screen = screenProjects
-	return m.openCmd(t)
 }
 
 // --- views -------------------------------------------------------------------
@@ -461,55 +402,14 @@ func (m *Model) projectCardOf(items []projectItem, w, h int) string {
 
 func (m *Model) enterKey() string { return m.keys.Select.Help().Key }
 
-func (m *Model) browserBody(h int) string {
-	return center(m.browserPanel(min(m.w, 140), h), m.w, h)
-}
-
-func (m *Model) browserPanel(w, h int) string {
-	pen := m.th.Plain()
-	inner := w - 4
-	l := m.proj.listing
-	var notes []string
-	switch {
-	case m.proj.berr != "":
-		notes = []string{pen.Text(theme.Err, m.trunc(m.proj.berr, inner))}
-	case len(l.Entries) == 0:
-		notes = []string{pen.Text(theme.Muted, "no sub-directory or Compose file here")}
-	}
-	panelH := min(h, len(l.Entries)+len(notes)+2)
-	rows := panelH - 2 - len(notes)
-	lines := make([]string, 0, h)
-	start := max(m.proj.bcursor-rows+1, 0)
-	for i := start; i < len(l.Entries) && len(lines) < rows; i++ {
-		e := l.Entries[i]
-		sel := i == m.proj.bcursor
-		p := pen
-		if sel {
-			p = m.th.On(theme.Focus)
-		}
-		cur := p.Sp(1)
-		if sel {
-			cur = p.Bold(theme.Accent, m.pick("▌", ">"))
-		}
-		name := oneLine(e.Name)
-		var line string
-		if e.IsDir {
-			line = cur + p.Sp(1) + p.Bold(theme.Accent, m.pick("▸ ", "> ")+name+"/")
-		} else {
-			line = cur + p.Sp(1) + p.Bold(theme.OK, m.pick("◆ ", "* ")+name) + p.Text(theme.Muted, "  "+m.dot()+" Compose file")
-		}
-		lines = append(lines, p.Pad(line, inner))
-	}
-	lines = append(lines, notes...)
-	title := m.title(true, "Open a Compose file") + pen.Text(theme.Muted, " "+m.dot()+" ") + pen.Text(theme.Sub, m.trunc(l.Dir, max(w-30, 10)))
-	return m.panel(panelSpec{title: title, lines: lines, w: w, h: panelH, pad: 1, focus: true})
-}
-
 // screenFooterKeys are the hints of the projects screen and of the browser.
 func (m *Model) screenFooterKeys() []key.Binding {
 	k := m.keys
 	if m.screen == screenBrowser {
-		return []key.Binding{k.Up, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Help, k.Quit}
+		if m.proj.typing {
+			return []key.Binding{k.PathGo, k.Cancel}
+		}
+		return []key.Binding{k.Up, k.Select, k.ParentDir, k.GoTo, k.Places, k.Back, k.Help, k.Quit, k.OpenDir, k.HomeDir, k.Hidden}
 	}
 	hints := []key.Binding{k.Up, k.Select, k.Browse, k.Refresh, k.Help, k.Quit}
 	if m.c != nil {

@@ -49,7 +49,7 @@ and show the available keys.
 directory) the TUI starts on a **Projects** screen listing the engine's
 projects (SDK `List`), the working directory's Compose file first when there is
 one, and an "Open a Compose file…" entry leading to a small custom directory
-browser (no `bubbles/filepicker`: it would pull go-humanize). `P` returns to the
+browser (first home-made, replaced by `bubbles/filepicker` in H2). `P` returns to the
 list from any dashboard; `esc` goes back. A broken Compose file in the
 directory is reported as a notice on that screen instead of an error. A
 project resolved from the directory (or `-f`/`-p`) still opens straight on
@@ -128,6 +128,61 @@ records the real stack. `phase3` and `journeys` still pass.
 screen with one set of tokens; the other criteria are unchanged (38/40; key to
 frame p95 still 2.5 ms). **Decision**: kept; a `w` wrap toggle for the logs
 (criterion 4 → 5) remains in the backlog.
+
+### H2 — human feedback: the browser must reach any directory, with a Bubbles component
+
+*Gap* (human): "the browser only navigates the child tree of the current
+directory, but a Compose project can be anywhere on the disk; look at the Bubble
+Tea ecosystem components", then, after a check: "the browser did work, but an
+existing component seems a better option here".
+*Audit of the home-made browser*: `backspace` walked up to `/`, but nothing said
+so, `~` meant the start directory, nothing went above `/` (the drives of
+Windows) and there was no typed path nor a jump to a project's directory.
+*Decision*: the browser is now **`charm.land/bubbles/v2/filepicker`** (go-humanize
+comes with it: the only new module, approved by the human). The picker is
+themed from the same tokens (`theme.Styles.Picker`: accent directories, selected
+row on the focus surface, muted non-YAML files; bold/reverse/faint without colour)
+and sits in a Deck panel. Around it Deck keeps what a Compose project needs:
+`o` opens the Compose file of the directory on screen (`Hub.Discover`), `/` is a
+prompt to type any path (`~`, absolute or relative; a path to a file opens it;
+letters are text there, `q` does not quit, `esc` closes the prompt, `ctrl+c`
+quits), `~` is home, `tab` shows the **places** (start directory, home, the
+roots/drives, the directory of each engine project; going up from a root shows
+them too), `.` toggles hidden files, and a muted line under the list shows the
+highlighted path with `Compose file` when it is one. `Hub` gained `Home()` and
+`Roots()`.
+*What the component does not do, and how it is handled*:
+
+* It reads the disk with `os` (no fake). The tests build real directories; the
+  hub stays the seam for typed paths, `Discover`, roots and the pre-check below.
+* A directory it cannot read is silently ignored (it would show the previous
+  listing under the new name). Before the picker enters a directory the hub
+  reads it; on failure the error is shown and a fresh picker is put back on the
+  previous directory (`browseFailedMsg`).
+* Its cursor index is not clamped when a shorter listing replaces a longer one
+  while keys are typed ahead: `enter` then indexed past the end (a panic,
+  reproduced by `TestTypedAheadKeysDoNotBreakThePicker`). Open keys are ignored
+  while nothing valid is under the cursor.
+* Every jump (home, typed path, a place) builds a new picker: the component keeps
+  a stack of cursor positions per directory that is wrong after a jump.
+* It cannot filter by name: every file is listed, only `.yaml`/`.yml` can be
+  selected (any name works for `-f`; others are greyed and refused with a
+  message). Lost from the home-made one: listing *only* Compose files, sizes and
+  permissions are hidden, the `..` row, the cursor on the directory left when
+  going up, and the cursor on a typed file path (it is opened instead).
+* In ASCII mode its symlink arrow `→` is not ASCII (symlinks only).
+* `esc` is taken away from its `Back` key (it leaves the browser).
+
+*Also fixed (review of the visual redesign)*: the volumes of the down dialog were
+listed in 6 cells too many, which cut the "+N more" of the destructive
+confirmation; a first name wider than the dialog is cut with an ellipsis and still
+followed by the count (`TestTheDownDialogNeverHidesHowManyVolumesAreCut`).
+*Verification*: `browser_test.go` (walk from the start directory up to `/`, then
+places, a project, home, a typed path, open; typed paths; `o`; hidden files and a
+refused file; an unreadable directory; typed-ahead keys; frames of the right size),
+goldens of the places and of the prompt, `TestNoColorEmitsNoColourOnAnyScreen`.
+*Effect*: criteria 2 and 8 unchanged (38/40). Kept. Not done: tab-completion of the
+typed path.
 
 ### I1 — J1: `U` up (criteria 3, 2)
 

@@ -57,10 +57,15 @@ func TestShots(t *testing.T) {
 			return m
 		}},
 		{"browser", 120, 30, func(t *testing.T, w, h int, dark bool) *Model {
-			m, _ := pickerModel(t, w, h, nil)
+			fixtures, err := filepath.Abs("../e2e/fixtures")
+			assert.NilError(t, err)
+			hub := testHub(t)
+			hub.Dir = fixtures
+			m := New(nil, newSupervisor(t.Context()), Options{Hub: diskHub{hub}})
+			send(m, tea.WindowSizeMsg{Width: w, Height: h}, tickMsg(t0), projectsMsg{list: hub.Projects})
 			setDark(m, dark)
-			m.Update(press(m, "o")())
-			m.Update(press(m, "enter")())
+			drive(m, press(m, "o"))
+			drive(m, press(m, "j"))
 			return m
 		}},
 	}

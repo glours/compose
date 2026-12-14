@@ -43,6 +43,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
+		m.proj.fp.SetHeight(m.pickerRows())
 		if layoutFor(m.w, m.h) == layoutTooSmall { // nothing may stay open behind the warning
 			m.dialog, m.showHelp = nil, false
 		}
@@ -71,8 +72,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if msg.sess == m.sess {
 			cmd = m.psCmd()
 		}
-	case projectsMsg, hereMsg, listingMsg, projectOpenedMsg:
+	case projectsMsg, hereMsg, projectOpenedMsg:
 		cmd = m.onProjectsMsg(msg)
+	case listingMsg, placesMsg, browseFailedMsg, dirDiscoveredMsg:
+		cmd = m.onBrowserMsg(msg)
 	case armMsg:
 		m.onArm(msg)
 	case watchStartedMsg, watchMsg, watchEndedMsg:
@@ -85,6 +88,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.onStream(msg)
 	case opStartedMsg, opProgressMsg, opDoneMsg:
 		cmd = m.onOp(msg)
+	default:
+		cmd = m.onBrowserMsg(msg) // the picker's own messages
 	}
 	if extra := m.inspectCmd(); extra != nil {
 		cmd = tea.Batch(cmd, extra)
@@ -415,6 +420,12 @@ func numberFromName(name string) int {
 
 // onKey dispatches a key press by phase and focus.
 func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
+	if m.screen == screenBrowser && m.proj.typing && msg.String() != "ctrl+c" { // letters are text here, q does not quit
+		if layoutFor(m.w, m.h) == layoutTooSmall {
+			return nil
+		}
+		return m.onPathKey(msg)
+	}
 	if key.Matches(msg, m.keys.Quit) {
 		return tea.Quit
 	}

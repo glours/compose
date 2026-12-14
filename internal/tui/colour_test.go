@@ -17,6 +17,7 @@
 package tui
 
 import (
+	"fmt"
 	"image/color"
 	"math/rand/v2"
 	"regexp"
@@ -255,5 +256,81 @@ func TestPickerFramesAreAlwaysTheSizeOfTheTerminal(t *testing.T) {
 	send(m, tea.WindowSizeMsg{Width: 100, Height: 30}, tickMsg(t0), pingMsg{err: errTest, at: t0})
 	for i, l := range strings.Split(m.View().Content, "\n") {
 		assert.Equal(t, lipgloss.Width(l), 100, "engine down line %d", i)
+	}
+}
+
+func TestNoColorEmitsNoColourOnAnyScreen(t *testing.T) {
+	allowed := map[string]bool{"": true, "0": true, "1": true, "2": true, "7": true, "22": true, "27": true}
+	check := func(name string, m *Model) {
+		t.Helper()
+		for _, mm := range sgrSeq.FindAllStringSubmatch(m.View().Content, -1) {
+			for _, p := range strings.Split(mm[1], ";") {
+				assert.Assert(t, allowed[p], "%s: colour sequence %q with NO_COLOR", name, mm[0])
+			}
+		}
+	}
+	for _, ascii := range []bool{false, true} {
+		for name, keys := range map[string][]string{"dashboard": nil, "help": {"?"}, "dialog": {"D", "v"}, "health": {"!"}, "logs": {"enter"}} {
+			m, _ := shopModelOpts(t, 120, 30, Options{NoColor: true, ASCII: ascii})
+			cmd := press(m, keys...)
+			if name == "health" {
+				step(m, cmd)
+			}
+			check(name, m)
+		}
+	}
+	here := &client.Target{ConfigFiles: []string{"/home/me/app/compose.yaml"}, WorkingDir: "/home/me/app"}
+	tr := makeTree(t)
+	for name, keys := range map[string][]string{"projects": nil, "projects help": {"?"}, "browser": {"o"}, "places": {"o", "tab"}, "typing": {"o", "/"}} {
+		hub := testHub(t)
+		hub.Here = here
+		hub.Dir, hub.HomeDir = tr.src, tr.home
+		m := New(nil, newSupervisor(t.Context()), Options{Hub: diskHub{hub}, NoColor: true})
+		send(m, tea.WindowSizeMsg{Width: 100, Height: 30}, tickMsg(t0), projectsMsg{list: hub.Projects}, hereMsg{target: *here, ok: true})
+		for _, k := range keys {
+			drive(m, press(m, k))
+		}
+		check(name, m)
+	}
+}
+
+var volName = regexp.MustCompile(`vol\d+_data|a_rather_long_volume_name_number_\d+`)
+
+func TestTheDownDialogNeverHidesHowManyVolumesAreCut(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {100, 30}, {200, 50}} {
+		for _, n := range []int{1, 3, 8, 30} {
+			for _, long := range []bool{false, true} {
+				m, _ := shopModel(t, sz[0], sz[1])
+				m.project.Volumes = nil
+				for i := range n {
+					name := fmt.Sprintf("vol%d_data", i)
+					if long {
+						name = fmt.Sprintf("a_rather_long_volume_name_number_%d_%s", i, strings.Repeat("x", 30))
+					}
+					m.project.Volumes = append(m.project.Volumes, name)
+				}
+				press(m, "D", "v")
+				f := frame(m)
+				lines := strings.Split(f, "\n")
+				shown := 0
+				in := false // only the dialog's list: the project card behind it names them too
+				for _, l := range lines {
+					switch {
+					case strings.Contains(l, "remove named volumes"):
+						in = true
+					case strings.Contains(l, "remove images"):
+						in = false
+					case in:
+						shown += len(volName.FindAllString(l, -1))
+					}
+				}
+				if shown == n {
+					continue
+				}
+				// some volumes are not listed: the count says how many
+				want := fmt.Sprintf("+%d more", n-shown)
+				assert.Assert(t, strings.Contains(f, want), "%v n=%d long=%v: %q missing (shown %d)\n%s", sz, n, long, want, shown, f)
+			}
+		}
 	}
 }
