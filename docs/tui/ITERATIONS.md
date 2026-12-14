@@ -171,3 +171,14 @@ Criteria stand at 4 where the harness is honest about a limit:
 | I11 | Containers [2] / Resources [3] panels, CPU/MEM columns (G1, G11), `Stats`, `Config` tabs | 4 |
 | I12 | More verbs: stop/start, recreate, rebuild, open port, shell (`tea.Exec`) | — |
 | — | `w` wrap toggle for logs, `/` filter and grep, mouse | 4, 5 |
+
+### Known limits left by the reviews (not blocking)
+
+* `q` during a running operation cancels it (no warning); `U`/`r`/`W` are not
+  mutually exclusive with a running `down` (only same-verb duplicates are).
+* `targetOptions` does not carry `--project-directory` and `--insecure-registry`
+  to projects opened from the list or the browser.
+* Probe timeout (3 s) also bounds the first connection probe: a very slow
+  remote context reads as unreachable.
+* C1 control characters (U+0080–U+009F) are not stripped from log text.
+* The adapter decisions of `cmd/compose/tui.go` have no unit test.
