@@ -140,24 +140,64 @@ func (c *Client) model(name string) *types.Project {
 
 func convertProject(p *types.Project) cc.Project {
 	out := cc.Project{Name: p.Name, ConfigFiles: p.ComposeFiles, WorkingDir: p.WorkingDir}
+	completes := map[string]bool{} // services something waits on to complete
+	for _, s := range p.Services {
+		for dep, cond := range s.DependsOn {
+			if cond.Condition == types.ServiceConditionCompletedSuccessfully {
+				completes[dep] = true
+			}
+		}
+	}
 	for _, name := range p.ServiceNames() {
-		s := p.Services[name]
-		spec := cc.ServiceSpec{
-			Name:           s.Name,
-			Replicas:       s.GetScale(),
-			HasHealthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
-			HasWatch:       s.Develop != nil && len(s.Develop.Watch) > 0,
-		}
-		for _, port := range s.Ports {
-			spec.Ports = append(spec.Ports, formatPort(port.Published, int(port.Target)))
-		}
-		for dep := range s.DependsOn {
-			spec.DependsOn = append(spec.DependsOn, dep)
-		}
-		slices.Sort(spec.DependsOn)
-		out.Services = append(out.Services, spec)
+		out.Services = append(out.Services, convertService(p, p.Services[name], completes))
+	}
+	disabled := make([]string, 0, len(p.DisabledServices))
+	for name := range p.DisabledServices {
+		disabled = append(disabled, name)
+	}
+	slices.Sort(disabled)
+	for _, name := range disabled {
+		out.Inactive = append(out.Inactive, convertService(p, p.DisabledServices[name], nil))
 	}
 	return out
+}
+
+func convertService(p *types.Project, s types.ServiceConfig, completes map[string]bool) cc.ServiceSpec {
+	spec := cc.ServiceSpec{
+		Name:           s.Name,
+		Replicas:       s.GetScale(),
+		HasHealthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
+		HasWatch:       s.Develop != nil && len(s.Develop.Watch) > 0,
+		Image:          api.GetImageNameOrDefault(s, p.Name),
+		HasBuild:       s.Build != nil,
+		Restart:        s.Restart,
+		Profiles:       slices.Clone(s.Profiles),
+	}
+	spec.OneShot = completes[s.Name] && (s.Restart == "" || s.Restart == "no")
+	for _, port := range s.Ports {
+		spec.Ports = append(spec.Ports, formatPort(port.Published, int(port.Target)))
+	}
+	for dep := range s.DependsOn {
+		spec.DependsOn = append(spec.DependsOn, dep)
+	}
+	slices.Sort(spec.DependsOn)
+	return spec
+}
+
+// Inspect implements cc.ComposeClient.
+func (c *Client) Inspect(ctx context.Context, id string) (cc.ContainerDetail, error) {
+	res, err := c.cfg.Engine.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return cc.ContainerDetail{}, err
+	}
+	ct := res.Container
+	d := cc.ContainerDetail{RestartCount: ct.RestartCount}
+	if ct.State != nil {
+		d.OOMKilled, d.Error = ct.State.OOMKilled, ct.State.Error
+		d.StartedAt, _ = time.Parse(time.RFC3339Nano, ct.State.StartedAt)
+		d.FinishedAt, _ = time.Parse(time.RFC3339Nano, ct.State.FinishedAt)
+	}
+	return d, nil
 }
 
 func formatPort(published string, target int) string {

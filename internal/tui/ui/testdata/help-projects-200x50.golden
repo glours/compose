@@ -10,30 +10,30 @@
 │   infra       ● running 5  /src/infra   compose.yaml                                                                    │ │ Directory  /src/shop                                                     │
 │   legacy      ■ exited 2   /src/legacy  compose.yaml                                                                    │ │ Source     working directory                                             │
 │                                                                                                                         │ │ Files      compose.yaml                                                  │
-│                                                                                                                         │ │ Services   8                                                             │
 │                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮                                                             │
 │                                                             │ Actions                                                                  │                                                             │
 │                                                             │  ⏎   l   right   Open the project, directory or Compose file             │                                                             │
-╰─────────────────────────────────────────────────────────────│  o               Browse the file system for a Compose file or project    │─────────────────────────────────────────────────────────────╯
-╭─ services · shop ───────────────────────────────────────────│  s               Stop the containers, keeping them (stop)                │────────────────────────────────── 8 from the Compose model ─╮
-│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  U               Create and start the whole project (up -d)              │                                                             │
-│   api      ×1        8080→8080    -           healthcheck, w│  S               Start the stopped containers (start)                    │                                                             │
-│   cache    ×1        -            -           healthcheck   │  ctrl+d          Bring the project down, after a confirmation (down)     │                                                             │
-│   db       ×1        -            -           healthcheck   │                                                                          │                                                             │
-│   mail     ×1        8025→8025    -           -             │ Move                                                                     │                                                             │
-│   proxy    ×1        80,443       -           healthcheck   │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
-│   queue    ×1        15672→15672  -           healthcheck   │  G   end         Jump to the last row (logs: and follow)                 │                                                             │
-│   web      ×1        3000→3000    -           healthcheck, w│  k   ↑           Move up (logs: towards older lines)                     │                                                             │
-│   worker   ×2        -            -           -             │  g   home        Jump to the first row                                   │                                                             │
-╰─────────────────────────────────────────────────────────────│  PgDn            Page down (PgUp: page up)                               │─────────────────────────────────────────────────────────────╯
-                                                              │                                                                          │                                                              
-                                                              │ Anywhere                                                                 │                                                              
-                                                              │  ?               Show or hide this help                                  │                                                              
-                                                              │  q               Quit (ctrl+c quits at once)                             │                                                              
-                                                              │                                                                          │                                                              
+│                                                             │  o               Browse the file system for a Compose file or project    │                                                             │
+│                                                             │  s               Stop the containers, keeping them (stop)                │                                                             │
+│                                                             │  U               Create and start the whole project (up -d)              │                                                             │
+│                                                             │  S               Start the stopped containers (start)                    │                                                             │
+│                                                             │  ctrl+d          Bring the project down, after a confirmation (down)     │                                                             │
+╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────│ Move                                                                     │────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
+│   api      ×1        8080→8080    -           healthcheck, w│  G   end         Jump to the last row (logs: and follow)                 │                                                             │
+│   cache    ×1        -            -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
+│   db       ×1        -            -           healthcheck   │  g   home        Jump to the first row                                   │                                                             │
+│   mail     ×1        8025→8025    -           -             │  PgDn            Page down (PgUp: page up)                               │                                                             │
+│   proxy    ×1        80,443       -           healthcheck   │                                                                          │                                                             │
+│   queue    ×1        15672→15672  -           healthcheck   │ Anywhere                                                                 │                                                             │
+│   web      ×1        3000→3000    -           healthcheck, w│  ?               Show or hide this help                                  │                                                             │
+│   worker   ×2        -            -           -             │  q               Quit (ctrl+c quits at once)                             │                                                             │
+╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
-                                                              │ ✗ failed   ■ stopped   ‖ paused   · not created                          │                                                              
+                                                              │ ✗ failed   ■ stopped   ‖ paused   ✓ completed                            │                                                              
+                                                              │ ○ inactive (profile)   · not created                                     │                                                              
                                                               ╰──────────────────────────────────────────────────────────────────────────╯                                                              
                                                                                                                                                                                                         
                                                                                                                                                                                                         

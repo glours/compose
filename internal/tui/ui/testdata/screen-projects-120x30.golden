@@ -14,6 +14,10 @@
 │                                                                     │ │                                              │
 │                                                                     │ │  ⏎  open                                     │
 │                                                                     │ │  o  browse                                   │
+│                                                                     │ │  s  stop                                     │
+│                                                                     │ │                                              │
+│                                                                     │ │                                              │
+│                                                                     │ │                                              │
 ╰─────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯
 ╭─ services · shop ───────────────────────────────────────────────────────────────────────── 8 from the Compose model ─╮
 │   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS                                                                 │
@@ -21,10 +25,6 @@
 │   cache    ×1        -            -           healthcheck                                                            │
 │   db       ×1        -            -           healthcheck                                                            │
 │   mail     ×1        8025→8025    -           -                                                                      │
-│   proxy    ×1        80,443       -           healthcheck                                                            │
-│   queue    ×1        15672→15672  -           healthcheck                                                            │
-│   web      ×1        3000→3000    -           healthcheck, watch                                                     │
-│   worker   ×2        -            -           -                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
                                                                                                              4 projects 
   ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down  │   j/k  move   G  end  │   ?  help   q  quit    

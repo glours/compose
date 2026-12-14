@@ -60,15 +60,16 @@ func (m Model) helpContent() []string {
 	}
 	out = append(out, m.th.Style(theme.Accent).Bold(true).Render("Status"))
 	var marks []string
-	for _, k := range []theme.Kind{theme.Healthy, theme.Running, theme.Starting, theme.Restarting, theme.Failed, theme.Stopped, theme.Paused, theme.NotCreated} {
+	for _, k := range []theme.Kind{theme.Healthy, theme.Running, theme.Starting, theme.Restarting, theme.Failed, theme.Stopped, theme.Paused, theme.Completed, theme.Inactive, theme.NotCreated} {
 		marks = append(marks, m.th.Mark(k)+" "+kindName[k])
 	}
-	return append(out, strings.Join(marks[:4], "   "), strings.Join(marks[4:], "   "))
+	return append(out, strings.Join(marks[:4], "   "), strings.Join(marks[4:8], "   "), strings.Join(marks[8:], "   "))
 }
 
 var kindName = map[theme.Kind]string{
 	theme.Healthy: "healthy", theme.Running: "running", theme.Starting: "starting", theme.Restarting: "restarting",
 	theme.Failed: "failed", theme.Stopped: "stopped", theme.Paused: "paused", theme.NotCreated: "not created",
+	theme.Completed: "completed", theme.Inactive: "inactive (profile)",
 }
 
 // helpBox is the overlay: a framed, scrollable window on helpContent.

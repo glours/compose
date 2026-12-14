@@ -46,6 +46,8 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 		return m.onDir(msg)
 	case pickerMsg:
 		return m.onPicker(msg)
+	case inspectMsg:
+		return m.onInspect(msg), nil
 	case pathOpenedMsg:
 		return m.onPathOpened(msg)
 	case refreshDueMsg:
@@ -189,7 +191,7 @@ func (m Model) onContainers(msg containersMsg) (Model, tea.Cmd) {
 	}
 	m.containersSeq = msg.seq
 	m.containers, m.loaded = msg.containers, true
-	return m, nil
+	return m.inspectCmds()
 }
 
 func (m Model) onEvents(msg eventsBatchMsg) (Model, tea.Cmd) {

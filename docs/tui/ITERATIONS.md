@@ -361,3 +361,34 @@ human with the planner's recommendations.
 * **Grid before → after**: 6 destructive-action safety 5 → 5 (now verified end to end, not
   only designed); 3 keystrokes Σ 6 for J1 + J4 + J6.
 * **Decision**: keep.
+
+#### IT3 — a vocabulary for what a stack is made of: inactive, never created, completed, profiles, orphans, one-offs, crash loops
+
+* **Gap**: every container that exits 0 was a plain "exited"; every exit ≠ 0, including the
+  143/137 that `stop` itself produces, was a failure (so stopping a service raised the red
+  alert); a one-shot migration looked half-dead; services left out by profiles, services never
+  created, leftovers of removed services and `compose run` containers were invisible or
+  mixed into the state of the service they belong to.
+* **Hypothesis**: reading the model (restart policy, `service_completed_successfully`,
+  profiles, image) and one `inspect` per interesting container is enough to tell all of these
+  apart in one word each, and keeps the alert for real failures.
+* **Change**: `ServiceSpec` carries image, build, restart policy, profiles and `OneShot`
+  (restart "no" and something waits for its completion); `Project.Inactive` lists the services
+  the active profiles leave out; `ComposeClient.Inspect` (G2/G16/G17, only for the selected
+  states) gives start/finish times, restart count and OOM kill. States: **never created**
+  (`·`), **completed (0) · 2.1s** (`✓`, calm: a one-shot that ended well), **inactive**
+  (`○ profile crash`, listed last, `u` enables its profile), **stopped** for exit 0 and for
+  SIGINT/SIGTERM/SIGKILL exits (the aftermath of `stop`, unless the engine says OOM), **failed**
+  for the other non-zero exits, **restarting ×5** from the restart count, **orphan** tag for a
+  container of a service the file lacks, one-off runs listed under their service ("One-off
+  runs", never counted in its state). Inspects are asked for exited/restarting containers only,
+  at most 8 per refresh, cached by container and state, pruned with the listing. The service
+  card shows only what is there (ports, healthcheck, watch, restart policy, profiles, build).
+* **Verification**: `lab_test.go` on the fake lab (states table, screen, exit-code table,
+  `stop` is not a failure, crash-loop count and alert, inspect bounded/cached/pruned, `u` on
+  an inactive service, goldens `services-lab-*` at three sizes), the frame/degradation matrix
+  still green with the two new glyphs (`✓`/`○`, ASCII `v`/`-`), the help legend lists them.
+* **Grid before → after**: 4 density/readability 4 → 4; 8 resilience 4 → 5 (crash loops,
+  orphans and one-offs are explicit states). Σ 33 → 34.
+* **Decision**: keep. Exit codes 130/137/143 read as a stop is a heuristic: a process that
+  really dies of SIGKILL or SIGTERM by itself looks stopped, not failed.

@@ -1,0 +1,94 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package fake
+
+import (
+	"context"
+	"time"
+
+	cc "github.com/docker/compose/v5/internal/tui/composeclient"
+)
+
+// LabProject is the model of internal/tui/testdata/lab, with its profiles left out.
+func LabProject() cc.Project {
+	return cc.Project{
+		Name: "lab", ConfigFiles: []string{"/src/lab/compose.yaml"}, WorkingDir: "/src/lab",
+		Services: []cc.ServiceSpec{
+			{Name: "api", Replicas: 1, DependsOn: []string{"migrate"}, Image: "busybox:1.37"},
+			{Name: "built", Replicas: 1, HasBuild: true, Image: "lab-built"},
+			{Name: "migrate", Replicas: 1, Restart: "no", OneShot: true, Image: "busybox:1.37"},
+			{Name: "pulled", Replicas: 1, Image: "busybox:1.36"},
+			{Name: "web", Replicas: 1, DependsOn: []string{"api"}, Image: "busybox:1.37"},
+		},
+		Inactive: []cc.ServiceSpec{
+			{Name: "crashy", Profiles: []string{"crash"}, Restart: "always", Image: "busybox:1.37"},
+			{Name: "debug", Profiles: []string{"debug"}, Image: "busybox:1.37"},
+			{Name: "portclash", Profiles: []string{"clash"}, Ports: []string{"18080→80"}, Image: "busybox:1.37"},
+		},
+	}
+}
+
+// LabContainers is a lab in the middle of its life: the migration is done, a one-off run of it
+// failed, web is up, built was never created, and a container of a removed service is left over.
+func LabContainers() []cc.Container {
+	mk := func(svc string, n int, state string, exit int) cc.Container {
+		return cc.Container{
+			ID: "id-" + svc + "-" + string(rune('0'+n)), Name: "lab-" + svc + "-" + string(rune('0'+n)), Project: "lab", Service: svc,
+			State: state, ExitCode: exit, Image: "busybox:1.37",
+		}
+	}
+	run := mk("migrate", 2, cc.StateExited, 3)
+	run.Name, run.OneOff = "lab-migrate-run-4f2a", true
+	return []cc.Container{
+		mk("api", 1, cc.StateRunning, 0), mk("web", 1, cc.StateRunning, 0), mk("pulled", 1, cc.StateRunning, 0),
+		mk("migrate", 1, cc.StateExited, 0), run, mk("old", 1, cc.StateRunning, 0),
+	}
+}
+
+// SetLab turns the fake into the lab project (current project and engine listing).
+func (c *Client) SetLab() {
+	c.SetProject(LabProject())
+	c.SetContainers(LabContainers())
+	c.SetStacks([]cc.Stack{{Name: "lab", Status: "running(3), exited(2)", ConfigFiles: []string{"/src/lab/compose.yaml"}}})
+	base := time.Date(2026, 1, 1, 10, 0, 0, 0, time.UTC)
+	c.SetDetail("id-migrate-1", cc.ContainerDetail{StartedAt: base, FinishedAt: base.Add(2100 * time.Millisecond)})
+}
+
+// SetDetail sets what Inspect answers for a container.
+func (c *Client) SetDetail(id string, d cc.ContainerDetail) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.details == nil {
+		c.details = map[string]cc.ContainerDetail{}
+	}
+	c.details[id] = d
+}
+
+// InspectCalls is the number of Inspect calls.
+func (c *Client) InspectCalls() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.inspectCalls
+}
+
+// Inspect implements ComposeClient.
+func (c *Client) Inspect(_ context.Context, id string) (cc.ContainerDetail, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.inspectCalls++
+	return c.details[id], nil
+}

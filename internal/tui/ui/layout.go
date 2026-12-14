@@ -42,7 +42,7 @@ const (
 	wideMinW, wideMinH = 120, 30
 	heroRows           = 4
 	// cardRows is what the card beside the table needs.
-	cardRows = 12
+	cardRows = 16
 	// panelMin is the least height worth a panel.
 	panelMin = 6
 )

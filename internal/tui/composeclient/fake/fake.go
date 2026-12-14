@@ -52,6 +52,8 @@ type Client struct {
 	realFS       bool
 	scripts      map[cc.Verb]script
 	answers      []bool
+	details      map[string]cc.ContainerDetail
+	inspectCalls int
 	opened       []cc.OpenTarget
 }
 

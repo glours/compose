@@ -147,6 +147,8 @@ type Model struct {
 
 	flash         flash
 	activity      []activityEntry
+	details       map[string]detailEntry
+	inspecting    []string
 	eventsGen     int
 	logsGen       int
 	opSeq         int

@@ -39,6 +39,14 @@ type serviceRow struct {
 	Ports      []string
 	Image      string
 	Containers []cc.Container
+	// Runs are the one-off containers (`compose run`) of the service: they never count in its state.
+	Runs []cc.Container
+	// Spec is what the model says of the service (zero for an orphan).
+	Spec cc.ServiceSpec
+	// Orphan marks containers of a service the file no longer defines.
+	Orphan bool
+	// Inactive marks a service the active profiles leave out.
+	Inactive bool
 }
 
 // severity orders statuses from least to most worrying, to roll replicas up.
@@ -54,15 +62,16 @@ func severity(k theme.Kind) int {
 		return 3
 	case theme.Stopped:
 		return 2
-	case theme.Running, theme.Healthy:
+	case theme.Running, theme.Healthy, theme.Completed:
 		return 1
 	default:
 		return 0
 	}
 }
 
-// serviceRows rolls the containers up per service, in alphabetical order. The
-// model's services come first so the table has its rows before any container exists.
+// serviceRows rolls the containers up per service, in alphabetical order. The model's services come
+// first so the table has its rows before any container exists; the services the profiles leave out
+// follow (unless something of them runs), and containers of services the file no longer has are orphans.
 func (m Model) serviceRows() []serviceRow {
 	byName := map[string]*serviceRow{}
 	var names []string
@@ -76,39 +85,75 @@ func (m Model) serviceRows() []serviceRow {
 	}
 	for _, s := range m.project.Services {
 		r := add(s.Name)
-		r.Desired, r.Ports = s.Replicas, s.Ports
+		r.Desired, r.Ports, r.Spec = s.Replicas, s.Ports, s
 	}
 	for _, c := range m.containers {
-		if c.OneOff || c.Service == "" {
+		if c.Service == "" {
+			continue
+		}
+		if c.OneOff {
+			if r, ok := byName[c.Service]; ok {
+				r.Runs = append(r.Runs, c)
+			}
 			continue
 		}
 		r := add(c.Service)
 		r.Containers = append(r.Containers, c)
 	}
+	for _, s := range m.project.Inactive {
+		if r, ok := byName[s.Name]; ok { // something of it runs: the profile is active in practice
+			r.Spec = s
+			continue
+		}
+		r := add(s.Name)
+		r.Spec, r.Inactive, r.Ports = s, true, s.Ports
+	}
+	known := len(m.project.Services) + len(m.project.Inactive)
 	slices.Sort(names)
 	rows := make([]serviceRow, 0, len(names))
 	for _, n := range names {
 		r := byName[n]
-		r.rollUp()
+		r.Orphan = known > 0 && !m.project.LabelOnly && r.Spec.Name == ""
+		r.rollUp(m.detailOf)
 		rows = append(rows, *r)
 	}
+	// the inactive services go last: they are not part of what runs
+	slices.SortStableFunc(rows, func(a, b serviceRow) int {
+		if a.Inactive != b.Inactive {
+			if a.Inactive {
+				return 1
+			}
+			return -1
+		}
+		return 0
+	})
 	return rows
 }
 
-func (r *serviceRow) rollUp() {
+func (r *serviceRow) rollUp(detail func(cc.Container) cc.ContainerDetail) {
 	r.Desired = max(r.Desired, len(r.Containers))
-	if len(r.Containers) == 0 {
+	switch {
+	case len(r.Containers) == 0 && r.Inactive:
+		r.Kind, r.State = theme.Inactive, "profile "+strings.Join(r.Spec.Profiles, ",")
+		return
+	case len(r.Containers) == 0:
 		r.State = "not created"
 		return
 	}
 	worst := -1
+	completed := 0
 	for _, c := range r.Containers {
-		k := theme.Classify(c.State, c.Health, c.ExitCode)
+		d := detail(c)
+		k, text := containerKind(c, d)
 		if c.State == cc.StateRunning || c.State == cc.StateRestarting {
 			r.Running++
 		}
+		if k == theme.Stopped && c.ExitCode == 0 && r.Spec.OneShot {
+			completed++
+			k, text = theme.Completed, completedText(d)
+		}
 		if sev := severity(k); sev > worst {
-			worst, r.Kind, r.State, r.Health = sev, k, c.State, c.Health
+			worst, r.Kind, r.State, r.Health = sev, k, text, c.Health
 		}
 		if r.Image == "" {
 			r.Image = c.Image
@@ -117,6 +162,58 @@ func (r *serviceRow) rollUp() {
 			r.Ports = c.Ports
 		}
 	}
+	if r.Image == "" || r.Spec.Image != "" {
+		r.Image = r.Spec.Image
+	}
+}
+
+// containerKind is the status of a container and the words for it. Exits by a signal (the
+// aftermath of `stop` and `kill`) are a stop, not a failure, unless the engine says it was OOM-killed.
+func containerKind(c cc.Container, d cc.ContainerDetail) (theme.Kind, string) {
+	switch {
+	case c.State == cc.StateRestarting:
+		text := "restarting"
+		if d.RestartCount > 0 {
+			text += fmt.Sprintf(" ×%d", d.RestartCount)
+		}
+		return theme.Restarting, text
+	case c.State == cc.StateExited && d.OOMKilled:
+		return theme.Failed, "OOM killed"
+	case c.State == cc.StateExited:
+		switch c.ExitCode {
+		case 0:
+			return theme.Stopped, "exited (0)"
+		case 130:
+			return theme.Stopped, "stopped (SIGINT)"
+		case 137:
+			return theme.Stopped, "stopped (SIGKILL)"
+		case 143:
+			return theme.Stopped, "stopped (SIGTERM)"
+		}
+		return theme.Failed, fmt.Sprintf("exited (%d)", c.ExitCode)
+	}
+	return theme.Classify(c.State, c.Health, c.ExitCode), c.State
+}
+
+// completedText says a one-shot service finished well, and how long it took when we know.
+func completedText(d cc.ContainerDetail) string {
+	if dur := d.Duration(); dur > 0 {
+		return "completed (0) · " + formatDuration(dur)
+	}
+	return "completed (0)"
+}
+
+// formatDuration is a duration for a table: 2.1s, 1m04s, 2h05m.
+func formatDuration(d time.Duration) string {
+	switch {
+	case d < time.Second:
+		return fmt.Sprintf("%dms", d.Milliseconds())
+	case d < time.Minute:
+		return fmt.Sprintf("%.1fs", d.Seconds())
+	case d < time.Hour:
+		return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
+	}
+	return fmt.Sprintf("%dh%02dm", int(d.Hours()), int(d.Minutes())%60)
 }
 
 func (m Model) servicesTable(width, height int) []string {
@@ -143,7 +240,7 @@ func (m Model) servicesTable(width, height int) []string {
 			tok, glyphKind, state = bk.Token(), bk, text
 		}
 		out[i] = row{Cells: []cell{
-			{Text: s.Name, Fg: m.th.P().Svc[i%8], Bold: true},
+			{Text: s.Name + orphanTag(s), Fg: m.th.P().Svc[i%8], Bold: true},
 			{Text: m.th.Glyph(glyphKind) + " " + state, Tok: tok},
 			{Text: health, Tok: healthToken(s.Health)},
 			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Sub},
@@ -202,18 +299,32 @@ func (m Model) serviceCard(w, h int) []string {
 		lines[0] += " " + pill(th, healthToken(r.Health), r.Health)
 	}
 	lines = append(lines, "")
-	var spec cc.ServiceSpec
-	for _, s := range m.project.Services {
-		if s.Name == r.Name {
-			spec = s
-		}
+	spec := r.Spec
+	fields := []field{{"Replicas", plain(th, theme.Sub, fmt.Sprintf("%d running of %d", r.Running, r.Desired))}}
+	if len(r.Ports) > 0 {
+		fields = append(fields, field{"Ports", plain(th, theme.Sub, strings.Join(r.Ports, ", "))})
 	}
-	fields := []field{
-		{"Replicas", plain(th, theme.Sub, fmt.Sprintf("%d running of %d", r.Running, r.Desired))},
-		{"Ports", plain(th, theme.Sub, dash(strings.Join(r.Ports, ", ")))},
-		{"Image", plain(th, theme.Sub, dash(r.Image))},
-		{"Healthcheck", plain(th, theme.Sub, yesNo(spec.HasHealthcheck))},
-		{"Watch", plain(th, theme.Sub, yesNo(spec.HasWatch))},
+	fields = append(fields, field{"Image", plain(th, theme.Sub, dash(r.Image))})
+	if spec.HasHealthcheck {
+		fields = append(fields, field{"Healthcheck", plain(th, theme.Sub, "yes")})
+	}
+	if spec.HasWatch {
+		fields = append(fields, field{"Watch", plain(th, theme.Sub, "yes")})
+	}
+	if spec.HasBuild {
+		fields = append(fields, field{"Build", plain(th, theme.Sub, "from the Dockerfile")})
+	}
+	if spec.Restart != "" {
+		fields = append(fields, field{"Restart", plain(th, theme.Sub, spec.Restart)})
+	}
+	if len(spec.Profiles) > 0 {
+		fields = append(fields, field{"Profiles", plain(th, theme.Sub, strings.Join(spec.Profiles, ", "))})
+	}
+	if spec.OneShot {
+		fields = append(fields, field{"Runs to completion", plain(th, theme.Sub, "yes: others wait for it")})
+	}
+	if r.Orphan {
+		fields = append(fields, field{"Orphan", plain(th, theme.Warn, "no longer in the compose file")})
 	}
 	lines = append(lines, fieldLines(th, fields, cw)...)
 	if len(spec.DependsOn) > 0 {
@@ -229,11 +340,14 @@ func (m Model) serviceCard(w, h int) []string {
 	if len(r.Containers) > 0 {
 		lines = append(lines, "", plain(th, theme.Muted, "Containers"))
 		for _, c := range r.Containers {
-			k := theme.Classify(c.State, c.Health, c.ExitCode)
-			text := c.State
-			if c.State == cc.StateExited {
-				text += fmt.Sprintf(" (%d)", c.ExitCode)
-			}
+			k, text := containerKind(c, m.detailOf(c))
+			lines = append(lines, "  "+th.Mark(k)+" "+strings.TrimPrefix(c.Name, m.project.Name+"-")+" "+plain(th, theme.Muted, text))
+		}
+	}
+	if len(r.Runs) > 0 {
+		lines = append(lines, "", plain(th, theme.Muted, "One-off runs"))
+		for _, c := range r.Runs {
+			k, text := containerKind(c, m.detailOf(c))
 			lines = append(lines, "  "+th.Mark(k)+" "+strings.TrimPrefix(c.Name, m.project.Name+"-")+" "+plain(th, theme.Muted, text))
 		}
 	}
@@ -248,12 +362,7 @@ func (m Model) serviceBrief(w, rows int) []string {
 	if !ok {
 		return nil
 	}
-	var spec cc.ServiceSpec
-	for _, s := range m.project.Services {
-		if s.Name == r.Name {
-			spec = s
-		}
-	}
+	spec := r.Spec
 	out := []string{
 		plain(th, theme.Faint, strings.Repeat(th.Sym().Rule, w)),
 		th.ServiceHue(m.svcCur.Row).Bold(true).Render(r.Name) + "  " + plain(th, r.Kind.Token(), th.Glyph(r.Kind)+" "+r.State),
@@ -401,4 +510,11 @@ func (m Model) eventActivity(e cc.Event) (activityEntry, bool) {
 		return activityEntry{}, false
 	}
 	return a, true
+}
+
+func orphanTag(r serviceRow) string {
+	if r.Orphan {
+		return " (orphan)"
+	}
+	return ""
 }

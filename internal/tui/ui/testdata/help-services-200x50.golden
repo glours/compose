@@ -11,17 +11,17 @@
 │   web      ✔ running  healthy    1/1   3000→3000    shop-web                                                            │ │                                                                          │
 │   worker   ● running  -          2/2   -            shop-wor╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮                                                             │
 │                                                             │ Actions                                                                  │nning                                                        │
-╰─────────────────────────────────────────────────────────────│  o          Browse the file system for a Compose file or project         │─────────────────────────────────────────────────────────────╯
-╭─ activity ──────────────────────────────────────────────────│  r          Restart the service                                          │───────────────────────────────────── events and operations ─╮
-│ Nothing yet: container events and the operations you run sho│  u          Create and start the service (up -d <service>)               │                                                             │
+│                                                             │  o          Browse the file system for a Compose file or project         │                                                             │
+│                                                             │  r          Restart the service                                          │                                                             │
+│                                                             │  u          Create and start the service (up -d <service>)               │                                                             │
 │                                                             │  s          Stop the containers, keeping them (stop)                     │                                                             │
-│                                                             │  l          Follow the logs of the service                               │                                                             │
-│                                                             │  U          Create and start the whole project (up -d)                   │                                                             │
-╰─────────────────────────────────────────────────────────────│  S          Start the stopped containers (start)                         │─────────────────────────────────────────────────────────────╯
-                                                              │  ctrl+d     Bring the project down, after a confirmation (down)          │                                                              
-                                                              │                                                                          │                                                              
-                                                              │ Move                                                                     │                                                              
-                                                              │  j   ↓      Move down (logs: towards newer lines)                        │                                                              
+╰─────────────────────────────────────────────────────────────│  l          Follow the logs of the service                               │─────────────────────────────────────────────────────────────╯
+╭─ activity ──────────────────────────────────────────────────│  U          Create and start the whole project (up -d)                   │───────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run sho│  S          Start the stopped containers (start)                         │                                                             │
+│                                                             │  ctrl+d     Bring the project down, after a confirmation (down)          │                                                             │
+│                                                             │                                                                          │                                                             │
+│                                                             │ Move                                                                     │                                                             │
+╰─────────────────────────────────────────────────────────────│  j   ↓      Move down (logs: towards newer lines)                        │─────────────────────────────────────────────────────────────╯
                                                               │  G   end    Jump to the last row (logs: and follow)                      │                                                              
                                                               │  k   ↑      Move up (logs: towards older lines)                          │                                                              
                                                               │  g   home   Jump to the first row                                        │                                                              
@@ -34,9 +34,9 @@
                                                               │                                                                          │                                                              
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
-                                                              │ ✗ failed   ■ stopped   ‖ paused   · not created                          │                                                              
+                                                              │ ✗ failed   ■ stopped   ‖ paused   ✓ completed                            │                                                              
+                                                              │ ○ inactive (profile)   · not created                                     │                                                              
                                                               ╰──────────────────────────────────────────────────────────────────────────╯                                                              
-                                                                                                                                                                                                        
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         

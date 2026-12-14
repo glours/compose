@@ -11,17 +11,17 @@
 │   web      ✔ running│  S          Start the stopped containers (start)                         │                     │
 │   worker   ● running│  ctrl+d     Bring the project down, after a confirmation (down)          │                     │
 │                     │                                                                          │                     │
-╰─────────────────────│ Move                                                                     │─────────────────────╯
-╭─ activity ──────────│  j   ↓      Move down (logs: towards newer lines)                        │ents and operations ─╮
-│ Nothing yet: contain│  G   end    Jump to the last row (logs: and follow)                      │                     │
+│                     │ Move                                                                     │                     │
+│                     │  j   ↓      Move down (logs: towards newer lines)                        │                     │
+│                     │  G   end    Jump to the last row (logs: and follow)                      │                     │
 │                     │  k   ↑      Move up (logs: towards older lines)                          │                     │
-│                     │  g   home   Jump to the first row                                        │                     │
-│                     │  PgDn       Page down (PgUp: page up)                                    │                     │
-╰─────────────────────│                                                                          │─────────────────────╯
-                      │ Anywhere                                                                 │                      
-                      │  esc        Go back                                                      │                      
-                      │  ?          Show or hide this help                                       │                      
-                      │  q          Quit (ctrl+c quits at once)                                  │                      
+╰─────────────────────│  g   home   Jump to the first row                                        │─────────────────────╯
+╭─ activity ──────────│  PgDn       Page down (PgUp: page up)                                    │ents and operations ─╮
+│ Nothing yet: contain│                                                                          │                     │
+│                     │ Anywhere                                                                 │                     │
+│                     │  esc        Go back                                                      │                     │
+│                     │  ?          Show or hide this help                                       │                     │
+╰─────────────────────│  q          Quit (ctrl+c quits at once)                                  │─────────────────────╯
                       │                                                                          │                      
                       │ Status                                                                   │                      
                       │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                      

@@ -163,3 +163,10 @@ func openPathCmd(c cc.ComposeClient, s *subs, seq uint64, t cc.OpenTarget) tea.C
 		return pathOpenedMsg{seq: seq, target: t, project: p, err: err}
 	}
 }
+
+func inspectCmd(c cc.ComposeClient, s *subs, id, key string) tea.Cmd {
+	return func() tea.Msg {
+		d, err := c.Inspect(s.root, id)
+		return inspectMsg{id: id, key: key, detail: d, err: err}
+	}
+}

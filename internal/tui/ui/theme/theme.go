@@ -56,6 +56,9 @@ const (
 	Failed
 	Stopped
 	Paused
+	// Completed is a run-to-completion service that ended well; Inactive one the active profiles leave out.
+	Completed
+	Inactive
 )
 
 // Theme resolves tokens and glyphs for one terminal.
@@ -290,8 +293,8 @@ func (t Theme) Sym() Symbols {
 
 // Glyph is the glyph of a status.
 func (t Theme) Glyph(k Kind) string {
-	utf := [...]string{"·", "✔", "●", "◔", "↻", "✗", "■", "‖"}
-	ascii := [...]string{".", "+", "*", "~", "@", "x", "#", "="}
+	utf := [...]string{"·", "✔", "●", "◔", "↻", "✗", "■", "‖", "✓", "○"}
+	ascii := [...]string{".", "+", "*", "~", "@", "x", "#", "=", "v", "-"}
 	if t.ASCII {
 		return ascii[k]
 	}
@@ -301,7 +304,7 @@ func (t Theme) Glyph(k Kind) string {
 // Token is the colour role of a status.
 func (k Kind) Token() Token {
 	switch k {
-	case Healthy, Running:
+	case Healthy, Running, Completed:
 		return OK
 	case Starting, Restarting:
 		return Warn

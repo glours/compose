@@ -78,6 +78,8 @@ type ComposeClient interface {
 	Events(ctx context.Context, project string, since time.Time) (<-chan Event, <-chan error)
 	// Logs streams log lines under the same channel contract as Events.
 	Logs(ctx context.Context, project string, req LogRequest) (<-chan LogLine, <-chan error)
+	// Inspect reads what the engine knows about one container and the listing does not (gaps G2, G16, G17).
+	Inspect(ctx context.Context, id string) (ContainerDetail, error)
 	// Run performs a mutation. Progress is streamed; the channel is closed after
 	// a final OpEvent with Done set.
 	Run(ctx context.Context, a Action) <-chan OpEvent
@@ -106,6 +108,16 @@ type ServiceSpec struct {
 	HasWatch       bool
 	Ports          []string
 	DependsOn      []string
+	// Image is the image the service runs (named, or the one Compose builds it to); HasBuild says it is built.
+	Image    string
+	HasBuild bool
+	// Restart is the restart policy as written ("", "no", "always"…).
+	Restart string
+	// Profiles are the profiles the service belongs to; empty means it always runs.
+	Profiles []string
+	// OneShot marks a service meant to run to completion: it does not restart and something
+	// depends on it with service_completed_successfully.
+	OneShot bool
 }
 
 // Project is the Compose model the TUI works on.
@@ -114,6 +126,8 @@ type Project struct {
 	ConfigFiles []string
 	WorkingDir  string
 	Services    []ServiceSpec
+	// Inactive are the services the active profiles leave out: not created, startable by naming them.
+	Inactive []ServiceSpec
 	// LabelOnly means there is no model: services come from the containers.
 	LabelOnly bool
 	// FileMissing means the model was recorded on containers but its files are gone.
@@ -271,4 +285,21 @@ func ClassifyResource(id string) (ResourceKind, string) {
 		return ResourceVolume, name
 	}
 	return ResourceOther, id
+}
+
+// ContainerDetail is what an inspect adds to the listing of a container.
+type ContainerDetail struct {
+	StartedAt, FinishedAt time.Time
+	RestartCount          int
+	OOMKilled             bool
+	// Error is the engine's reason a container could not start or died.
+	Error string
+}
+
+// Duration is how long the container ran (zero while it runs or when it never started).
+func (d ContainerDetail) Duration() time.Duration {
+	if d.StartedAt.IsZero() || d.FinishedAt.IsZero() || d.FinishedAt.Before(d.StartedAt) {
+		return 0
+	}
+	return d.FinishedAt.Sub(d.StartedAt)
 }
