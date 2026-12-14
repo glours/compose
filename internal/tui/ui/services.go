@@ -138,10 +138,13 @@ func (m Model) servicesTable(width, height int) []string {
 		if health == "" {
 			health = "-"
 		}
-		tok := s.Kind.Token()
+		tok, glyphKind := s.Kind.Token(), s.Kind
+		if bk, text, ok := m.opBadge(s.Name); ok { // an operation is working on it: say what
+			tok, glyphKind, state = bk.Token(), bk, text
+		}
 		out[i] = row{Cells: []cell{
 			{Text: s.Name, Fg: m.th.P().Svc[i%8], Bold: true},
-			{Text: m.th.Glyph(s.Kind) + " " + state, Tok: tok},
+			{Text: m.th.Glyph(glyphKind) + " " + state, Tok: tok},
 			{Text: health, Tok: healthToken(s.Health)},
 			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Sub},
 			{Text: dash(strings.Join(s.Ports, ",")), Tok: theme.Sub},

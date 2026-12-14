@@ -27,7 +27,6 @@ import (
 
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
 	"github.com/docker/compose/v5/internal/tui/logbuf"
-	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
 
 // handleData applies the results of Cmds and the stream messages.
@@ -85,8 +84,7 @@ func (m Model) handleData(msg tea.Msg) (Model, tea.Cmd) {
 	case opStartMsg:
 		return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock)
 	case opProgressMsg:
-		m = m.setFlash(flashInfo, fmt.Sprintf("↻ %s… %s %s", m.opLabel, msg.ev.Resource, msg.ev.Text), m.flash.CLI)
-		return m, waitOpCmd(msg.id, msg.started, msg.ch, m.opts.Clock)
+		return m.onOpProgress(msg)
 	case opDoneMsg:
 		return m.onOpDone(msg)
 	}
@@ -238,17 +236,6 @@ func (m Model) onLogs(msg logsBatchMsg) (Model, tea.Cmd) {
 		m.logs.fromEnd += len(msg.batch.Items) // keep the viewport still while scrolled back
 	}
 	return m, waitLogsCmd(msg.gen, msg.out, msg.errc)
-}
-
-func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
-	m.running = max(0, m.running-1)
-	cmd := tea.Batch(stopCmd(m.subs, opKey(msg.id), 0), containersCmd(m.client, m.subs, m.project.Name))
-	if msg.err != nil {
-		m = m.withActivity(activityEntry{At: m.opts.Clock(), Kind: theme.Failed, Subject: "operation", Text: fmt.Sprintf("%s failed: %s", m.opLabel, firstLine(msg.err.Error()))})
-		return m.setFlash(flashError, fmt.Sprintf("✗ %s failed: %s", m.opLabel, firstLine(msg.err.Error())), m.flash.CLI), cmd
-	}
-	m = m.withActivity(activityEntry{At: m.opts.Clock(), Kind: theme.Healthy, Subject: "operation", Text: fmt.Sprintf("%s done in %.1fs", m.opLabel, msg.elapsed.Seconds())})
-	return m.setFlash(flashOK, fmt.Sprintf("✔ %s done in %.1fs", m.opLabel, msg.elapsed.Seconds()), m.flash.CLI), cmd
 }
 
 func firstLine(s string) string {

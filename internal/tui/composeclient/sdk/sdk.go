@@ -357,18 +357,63 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 	if err != nil {
 		return err
 	}
+	model := c.model(a.Project)
+	if model != nil && len(a.Services) > 0 {
+		if model, err = model.WithServicesEnabled(a.Services...); err != nil {
+			return err
+		}
+	}
 	switch a.Verb {
 	case cc.VerbRestart:
-		model := c.model(a.Project)
-		if model != nil && len(a.Services) > 0 {
-			if model, err = model.WithServicesEnabled(a.Services...); err != nil {
-				return err
-			}
-		}
 		return svc.Restart(ctx, a.Project, api.RestartOptions{Project: model, Services: a.Services})
+	case cc.VerbStart:
+		return svc.Start(ctx, a.Project, api.StartOptions{Project: model, AttachTo: a.Services, Services: a.Services})
+	case cc.VerbStop:
+		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services})
+	case cc.VerbUp:
+		return upOptions(model, a).run(ctx, svc)
 	default:
 		return fmt.Errorf("unsupported action %q", a.Verb)
 	}
+}
+
+// upRun is `docker compose up -d [services]` with the CLI's defaults (gap G8): detached (never
+// attached: G9), diverged containers recreated, anonymous volumes kept, missing images built.
+type upRun struct {
+	model *types.Project
+	a     cc.Action
+	err   error
+}
+
+func upOptions(model *types.Project, a cc.Action) upRun {
+	r := upRun{model: model, a: a}
+	if model == nil {
+		r.err = errors.New("up needs the compose file: this project is known from its containers only")
+	}
+	return r
+}
+
+func (r upRun) run(ctx context.Context, svc api.Compose) error {
+	if r.err != nil {
+		return r.err
+	}
+	model := r.model
+	if len(r.a.Services) > 0 {
+		var err error
+		if model, err = model.WithSelectedServices(r.a.Services); err != nil {
+			return err
+		}
+	}
+	return svc.Up(ctx, model, api.UpOptions{
+		Create: api.CreateOptions{
+			Build:                &api.BuildOptions{Services: model.ServiceNames(), Deps: true},
+			Services:             r.a.Services,
+			Recreate:             api.RecreateDiverged,
+			RecreateDependencies: api.RecreateDiverged,
+			Inherit:              true,
+		},
+		Start: api.StartOptions{Project: model, Services: r.a.Services},
+	})
 }
 
 // opProcessor turns the SDK's progress events into OpEvents. It never blocks the
@@ -386,7 +431,10 @@ func (p *opProcessor) On(events ...api.Resource) {
 		if len(p.out) >= cap(p.out)-1 {
 			return
 		}
-		p.out <- cc.OpEvent{Resource: e.ID, Text: strings.TrimSpace(e.Text + " " + e.Details), Failed: e.Status == api.Error}
+		p.out <- cc.OpEvent{
+			Resource: e.ID, Text: strings.TrimSpace(e.Text + " " + e.Details), Failed: e.Status == api.Error,
+			Status: cc.OpStatus(e.Status), Percent: e.Percent, Parent: e.ParentID,
+		}
 	}
 }
 

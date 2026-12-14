@@ -1,0 +1,113 @@
+/*
+   Copyright 2026 Docker Compose CLI authors
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+*/
+
+package sdk
+
+import (
+	"context"
+	"testing"
+
+	"github.com/compose-spec/compose-go/v2/types"
+	"gotest.tools/v3/assert"
+
+	cc "github.com/docker/compose/v5/internal/tui/composeclient"
+	"github.com/docker/compose/v5/pkg/api"
+	"github.com/docker/compose/v5/pkg/compose"
+)
+
+// recorder is an api.Compose that remembers the options of the operations.
+type recorder struct {
+	api.Compose
+	up    *api.UpOptions
+	upFor *types.Project
+	start *api.StartOptions
+	stop  *api.StopOptions
+}
+
+func (r *recorder) Up(_ context.Context, p *types.Project, o api.UpOptions) error {
+	r.up, r.upFor = &o, p
+	return nil
+}
+
+func (r *recorder) Start(_ context.Context, _ string, o api.StartOptions) error {
+	r.start = &o
+	return nil
+}
+
+func (r *recorder) Stop(_ context.Context, _ string, o api.StopOptions) error {
+	r.stop = &o
+	return nil
+}
+
+func opsClient(t *testing.T, rec *recorder) *Client {
+	t.Helper()
+	c := &Client{cfg: Config{NewService: func(...compose.Option) (api.Compose, error) { return rec, nil }}, models: map[string]*types.Project{}}
+	c.models["shop"] = &types.Project{Name: "shop", Services: types.Services{
+		"api": {Name: "api", WorkloadSpec: types.WorkloadSpec{DependsOn: types.DependsOnConfig{"db": {Condition: types.ServiceConditionStarted}}}},
+		"db":  {Name: "db"}, "web": {Name: "web"},
+	}}
+	return c
+}
+
+func drain(ch <-chan cc.OpEvent) error {
+	var err error
+	for ev := range ch {
+		if ev.Done {
+			err = ev.Err
+		}
+	}
+	return err
+}
+
+func TestUpIsDetachedWithTheCLIDefaults(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbUp, Project: "shop"})))
+	o := rec.up
+	assert.Assert(t, o != nil)
+	assert.Assert(t, o.Start.Attach == nil, "never attached (gap G9)")
+	assert.Equal(t, o.Create.Recreate, api.RecreateDiverged)
+	assert.Equal(t, o.Create.RecreateDependencies, api.RecreateDiverged)
+	assert.Assert(t, o.Create.Inherit, "anonymous volumes are kept, like the CLI")
+	assert.Assert(t, o.Create.Build != nil && o.Create.Build.Deps)
+	assert.Equal(t, len(rec.upFor.Services), 3)
+}
+
+func TestUpOfAServiceNarrowsTheProjectToItAndItsDependencies(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbUp, Project: "shop", Services: []string{"api"}})))
+	assert.DeepEqual(t, rec.up.Create.Services, []string{"api"})
+	assert.DeepEqual(t, rec.upFor.ServiceNames(), []string{"api", "db"})
+}
+
+func TestUpWithoutAModelSaysSo(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	err := drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbUp, Project: "unknown"}))
+	assert.ErrorContains(t, err, "up needs the compose file")
+	assert.Assert(t, rec.up == nil)
+}
+
+func TestStartAndStopCarryTheServices(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStop, Project: "shop", Services: []string{"web"}})))
+	assert.DeepEqual(t, rec.stop.Services, []string{"web"})
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStart, Project: "other", Services: []string{"x"}})))
+	assert.DeepEqual(t, rec.start.Services, []string{"x"})
+	assert.Assert(t, rec.start.Project == nil, "a project we hold no model of is started from its labels")
+}

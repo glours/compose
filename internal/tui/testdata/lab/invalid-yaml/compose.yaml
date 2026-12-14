@@ -1,0 +1,4 @@
+services:
+  a:
+    image: busybox:1.37
+   command: oops

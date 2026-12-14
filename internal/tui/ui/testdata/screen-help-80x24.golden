@@ -4,21 +4,21 @@
 │  │ Actions                                                                │  │
 │ ▸│  o          Browse the file system for a Compose file or project       │  │
 │  │  r          Restart the service                                        │  │
+│  │  u          Create and start the service (up -d <service>)             │  │
+│  │  s          Stop the containers, keeping them (stop)                   │  │
 │  │  l          Follow the logs of the service                             │  │
+│  │  U          Create and start the whole project (up -d)                 │  │
+│  │  S          Start the stopped containers (start)                       │  │
 │  │                                                                        │  │
 │  │ Move                                                                   │  │
 │  │  j   ↓      Move down (logs: towards newer lines)                      │  │
 │  │  G   end    Jump to the last row (logs: and follow)                    │  │
 │  │  k   ↑      Move up (logs: towards older lines)                        │  │
-│  │  g   home   Jump to the first row                                      │  │
-│  │  PgDn       Page down (PgUp: page up)                                  │  │
-│  │                                                                        │  │
-│  │ Anywhere                                                               │  │
-│ ─│  esc        Go back                                                    │─ │
-│ a│  ?          Show or hide this help                                     │  │
-│ I│  q          Quit (ctrl+c quits at once)                                │  │
-│ P│                                                                        │  │
-╰──│ Status                                                                 │──╯
+│ ─│  g   home   Jump to the first row                                      │─ │
+│ a│  PgDn       Page down (PgUp: page up)                                  │  │
+│ I│                                                                        │  │
+│ P│ Anywhere                                                               │  │
+╰──│  esc        Go back                                                    │──╯
    ╰────────────────────────────────────────────────────────────────────────╯on 
-  o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back       
-  ?  help   q  quit                                                             
+  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start     
+  j/k  move   G  end  │   esc  back   ?  help   q  quit                         

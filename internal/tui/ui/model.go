@@ -145,8 +145,7 @@ type Model struct {
 	eventsGen     int
 	logsGen       int
 	opSeq         int
-	opLabel       string
-	running       int
+	ops           []op
 	containersSeq uint64
 	quitArmed     bool
 	openSeq       uint64

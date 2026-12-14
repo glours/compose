@@ -171,6 +171,9 @@ type Verb string
 // The verbs the TUI knows.
 const (
 	VerbRestart Verb = "restart"
+	VerbUp      Verb = "up"
+	VerbStart   Verb = "start"
+	VerbStop    Verb = "stop"
 )
 
 // Action is a mutation to perform.
@@ -187,16 +190,66 @@ func (a Action) CLI() string {
 		parts = append(parts, "-p", a.Project)
 	}
 	parts = append(parts, string(a.Verb))
+	if a.Verb == VerbUp {
+		parts = append(parts, "-d") // always detached: the TUI never attaches (gap G9)
+	}
 	parts = append(parts, a.Services...)
 	return strings.Join(parts, " ")
 }
+
+// OpStatus is the state of one resource of an operation.
+type OpStatus int
+
+// The states of a resource, as the SDK reports them.
+const (
+	OpWorking OpStatus = iota
+	OpDone
+	OpWarning
+	OpError
+)
 
 // OpEvent reports the progress of an Action.
 type OpEvent struct {
 	Resource string
 	Text     string
 	Failed   bool
+	// Status, Percent and Parent come from the SDK: a layer being pulled has its image as Parent.
+	Status  OpStatus
+	Percent int
+	Parent  string
 	// Done marks the final event; Err is set when the action failed.
 	Done bool
 	Err  error
+}
+
+// ResourceKind is what an operation's resource is.
+type ResourceKind int
+
+// The kinds of resource the SDK reports on.
+const (
+	ResourceOther ResourceKind = iota
+	ResourceContainer
+	ResourceImage
+	ResourceNetwork
+	ResourceVolume
+)
+
+// ClassifyResource splits the SDK's resource id ("Container shop-api-1",
+// "Image busybox:1.37") into its kind and name (gap G24: it carries no service).
+func ClassifyResource(id string) (ResourceKind, string) {
+	kind, name, ok := strings.Cut(id, " ")
+	if !ok {
+		return ResourceOther, id
+	}
+	switch kind {
+	case "Container":
+		return ResourceContainer, name
+	case "Image":
+		return ResourceImage, name
+	case "Network":
+		return ResourceNetwork, name
+	case "Volume":
+		return ResourceVolume, name
+	}
+	return ResourceOther, id
 }

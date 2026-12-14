@@ -23,6 +23,7 @@ import (
 	"gotest.tools/v3/assert"
 
 	"github.com/docker/compose/v5/internal/tui/composeclient/fake"
+	"github.com/docker/compose/v5/internal/tui/ui/theme"
 )
 
 // A journey is a user task on the shop fixture, counted in keystrokes (UX_PROPOSALS §1.6):
@@ -30,7 +31,9 @@ import (
 type journey struct {
 	name string
 	keys []string
-	done func(t *testing.T, h *harness)
+	// setup prepares the fake (a stopped stack, say) before the TUI starts.
+	setup func(f *fake.Client)
+	done  func(t *testing.T, h *harness)
 }
 
 const (
@@ -40,6 +43,16 @@ const (
 
 // journeys are registered by the iteration that implements them.
 var journeys = []journey{
+	{
+		name:  "J1 start the stack",
+		keys:  []string{"U"},
+		setup: func(f *fake.Client) { f.SetContainers(nil) },
+		done: func(t *testing.T, h *harness) {
+			assert.Assert(t, strings.Contains(h.m.flash.CLI, "$ docker compose -p shop up -d"), h.m.flash.CLI)
+			h.until("up done", func(m Model) bool { return m.runningOps() == 0 })
+			assert.Assert(t, strings.Contains(h.m.flash.Text, "8 created"), h.m.flash.Text)
+		},
+	},
 	{
 		name: "J4 restart worker",
 		keys: []string{"enter", "G", "r"},
@@ -78,7 +91,11 @@ func TestJourneys(t *testing.T) {
 	for _, j := range journeys {
 		t.Run(j.name, func(t *testing.T) {
 			assert.Assert(t, len(j.keys) <= journeyMax, "%s takes %d keystrokes, budget is %d", j.name, len(j.keys), journeyMax)
-			h := newHarness(t, fake.New(), nil)
+			f := fake.New()
+			if j.setup != nil {
+				j.setup(f)
+			}
+			h := newHarness(t, f, nil)
 			h.listLoaded()
 			h.press(j.keys...)
 			j.done(t, h)
@@ -93,4 +110,23 @@ func TestJourneyBudget(t *testing.T) {
 		total += len(j.keys)
 	}
 	assert.Assert(t, total <= journeyTotalMax, "journeys take %d keystrokes, budget is %d", total, journeyTotalMax)
+}
+
+// stopJourney is J8: stop one service. Guarded by the per-journey limit, outside Σ (like J7).
+func TestJourneyStopOneService(t *testing.T) {
+	keys := []string{"enter", "G", "s"}
+	assert.Assert(t, len(keys) <= journeyMax)
+	h := newHarness(t, fake.New(), nil)
+	h.listLoaded()
+	h.press(keys...)
+	assert.Assert(t, strings.Contains(h.m.flash.CLI, "$ docker compose -p shop stop worker"), h.m.flash.CLI)
+	h.until("stopped", func(m Model) bool {
+		for _, r := range m.serviceRows() {
+			if r.Name == "worker" {
+				return m.runningOps() == 0 && r.Kind == theme.Stopped
+			}
+		}
+		return false
+	})
+	assert.Equal(t, h.keys, len(keys))
 }

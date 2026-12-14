@@ -50,6 +50,7 @@ type Client struct {
 	tree         map[string]Node
 	readDirCalls int
 	realFS       bool
+	scripts      map[cc.Verb]script
 	opened       []cc.OpenTarget
 }
 
@@ -319,34 +320,6 @@ func (c *Client) Logs(ctx context.Context, _ string, req cc.LogRequest) (<-chan 
 		}
 	}()
 	return s.ch, s.errc
-}
-
-// Run implements ComposeClient.
-func (c *Client) Run(ctx context.Context, a cc.Action) <-chan cc.OpEvent {
-	c.mu.Lock()
-	c.actions = append(c.actions, a)
-	c.mu.Unlock()
-	out := make(chan cc.OpEvent, 16)
-	go func() {
-		defer close(out)
-		for _, s := range a.Services {
-			out <- cc.OpEvent{Resource: s, Text: "Restarting"}
-		}
-		select {
-		case <-time.After(c.OpDelay):
-		case <-ctx.Done():
-			out <- cc.OpEvent{Done: true, Err: ctx.Err()}
-			return
-		}
-		for _, s := range a.Services {
-			out <- cc.OpEvent{Resource: s, Text: "Started"}
-		}
-		c.mu.Lock()
-		err := c.opErr
-		c.mu.Unlock()
-		out <- cc.OpEvent{Done: true, Err: err}
-	}()
-	return out
 }
 
 // OpenProjectCalls is the number of OpenProject calls.

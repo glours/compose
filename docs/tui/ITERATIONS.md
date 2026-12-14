@@ -277,3 +277,59 @@ tout de même une meilleure option": use `charm.land/bubbles/v2/filepicker` (its
   real file system (sdk).
 * **Grid before → after**: unchanged (2 discoverability 4, 7 consistency 5). Σ 33.
 * **Decision**: keep: a human directive, with the limits above.
+
+### F4 (human feedback f21a5d91, round 4): lifecycle, awkward cases, jobs
+
+The human's scenarios for the improvement loop: active and inactive projects and services;
+services that must be built or pulled before `up`; invalid compose files; repeated `up`;
+compose files that change while the TUI is open; `stop` of a stack or of single services;
+orphans, crash loops, missing images, port conflicts, one-off containers, profiles; and
+**jobs** (run-to-completion services). Seven iterations (IT1–IT7), each a gap taken from
+those scenarios; the plan is the planner's, the decisions below are taken without the
+human with the planner's recommendations.
+
+* **Decisions**: keys `U` (up the project) / `u` (up the service) / `S` start / `s` stop on
+  projects and services (all mutating, so hidden and refused read-only); `ctrl+d` down and
+  `ctrl+r` reload later; **up is always detached with the CLI's defaults** (G8, G9), up/start/
+  stop run at once (they are recoverable), only down gets a confirmation (IT2); file changes
+  by polling `stat` every 2 s (fsnotify is a non-Charm dependency); the "config changed, up
+  will recreate X" preview is a dry-run `Up` (G21); **jobs**: both the `jobs:` section and
+  run-to-completion services are shown; schedules are displayed, never registered or edited
+  by the TUI beyond what `up` already does (H1); a dry-run `Up` is acceptable as the change
+  detector (H2). Auxiliary journeys J8 (stop one service), J9 (re-run a job) and J10 (apply a
+  changed file) are guarded by the ≤ 6 rule and stay outside Σ, like J7.
+* **Fixture**: `internal/tui/testdata/lab` (project `lab`): web → api → migrate (one-shot,
+  `service_completed_successfully`), a `build:` service, a service whose image has to be
+  pulled, and profiles `debug`, `crash` (restart loop), `clash` (published port clash with
+  shop-lite) and `broken` (missing image); `invalid-yaml`, `invalid-schema` and `missing-var`
+  hold the three kinds of unloadable file.
+
+#### IT1 — operations core: up, start, stop, with per-resource progress and a converge summary
+
+* **Gap**: one verb (restart), one operation label for the whole model, no progress per
+  service, no way to start a stopped stack, to `up` again, or to stop one service.
+* **Hypothesis**: with up/start/stop on the project and on a service, and the SDK's per-resource
+  events folded per service, active and inactive stacks become manageable and J1 is one key.
+* **Change**: `Verb{Up,Start,Stop}`; `OpEvent` keeps the SDK's status, percentage and parent;
+  `ClassifyResource` splits "Container x" / "Image y" (G24: progress is keyed by resource,
+  not service, so containers are matched to services by name); the sdk runs `Up` detached
+  with the CLI's defaults (diverged → recreate, anonymous volumes inherited, missing images
+  built, deps included; a service narrows the project to itself and its dependencies, and
+  enables its profile), `Start` and `Stop` with the services, an unloaded project is started
+  and stopped from its labels but cannot be `up`ed. The ui keeps a bounded list of operations
+  (`ui/ops.go`): two concurrent operations no longer share a label; the services table shows
+  the word of the operation in place of the state while it works (`◔ Creating`, `◔ Stopping`),
+  the projects list shows `◔ up…`; when an operation ends the flash and the activity say what
+  an `up` did (`up shop: 6 unchanged · 1 recreated (mail) · 1 created (cache) · 3.2s`), by the
+  words each container went through (a created container ends as "Started", like a recreated
+  one). An operation started from the list no longer lists the containers of "no project"
+  (that made the engine look down, found on the real stack).
+* **Verification**: `ops_test.go` (CLI strings, resource classifier, converge summary from a
+  scripted `up`, the badge while running, two operations, read-only/stale gating, label-only
+  projects, the list's verbs), `sdk/ops_test.go` with a recording `api.Compose` (detached,
+  defaults, narrowing, start/stop arguments), goldens regenerated; J1 = `U` (stack down,
+  1 key), J8 = `enter G s` (3, outside Σ); a pty run on the real `lab` stack: up pulls,
+  builds and converges, the list follows.
+* **Grid before → after**: 3 keystrokes: J1 registered (Σ 3 + 1 = 4 of the 20 budget);
+  2 discoverability 4 → 4 (the verbs are in the footer and help); 8 resilience unchanged.
+* **Decision**: keep.

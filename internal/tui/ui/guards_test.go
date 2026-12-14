@@ -29,7 +29,7 @@ import (
 func TestQuitWhileOperationRunningNeedsConfirmation(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
-	h.m.running = 1
+	h.m.ops = []op{{ID: 1}}
 	h.press("q")
 	assert.Assert(t, !h.m.quitting)
 	assert.Assert(t, strings.Contains(h.m.flash.Text, "press q again"), h.m.flash.Text)
@@ -40,7 +40,7 @@ func TestQuitWhileOperationRunningNeedsConfirmation(t *testing.T) {
 func TestQuitConfirmationIsDisarmedByAnotherKey(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
-	h.m.running = 1
+	h.m.ops = []op{{ID: 1}}
 	h.press("q", "j", "q")
 	assert.Assert(t, !h.m.quitting)
 }
@@ -48,7 +48,7 @@ func TestQuitConfirmationIsDisarmedByAnotherKey(t *testing.T) {
 func TestCtrlCAlwaysQuits(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
-	h.m.running = 1
+	h.m.ops = []op{{ID: 1}}
 	h.send(tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl})
 	assert.Assert(t, h.m.quitting)
 }
@@ -58,10 +58,10 @@ func TestKeysAreIgnoredWhenTooSmall(t *testing.T) {
 	h.loaded()
 	h.resize(60, 10)
 	h.press("r")
-	assert.Equal(t, h.m.running, 0)
+	assert.Equal(t, h.m.runningOps(), 0)
 	h.resize(80, 24)
 	h.press("r")
-	assert.Equal(t, h.m.running, 1)
+	assert.Equal(t, h.m.runningOps(), 1)
 }
 
 func TestSanitizeBoundsLineLength(t *testing.T) {

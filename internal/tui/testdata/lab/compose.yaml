@@ -1,0 +1,46 @@
+# The "lab" project: every awkward case the TUI must handle, on busybox. Default profile = a healthy stack
+# with a one-shot migration; the profiles add the broken parts (see docs/tui/ITERATIONS.md).
+name: lab
+services:
+  web:
+    image: busybox:1.37
+    command: ["sh", "-c", "echo web up; while true; do sleep 5; done"]
+    depends_on:
+      api:
+        condition: service_started
+  api:
+    image: busybox:1.37
+    command: ["sh", "-c", "echo api up; while true; do sleep 5; done"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  migrate:
+    image: busybox:1.37
+    restart: "no"
+    command: ["sh", "-c", "echo migrating; sleep 2; echo done"]
+  built:
+    build:
+      dockerfile_inline: |
+        FROM busybox:1.37
+        RUN echo built > /built
+    command: ["sh", "-c", "cat /built; while true; do sleep 5; done"]
+  pulled:
+    image: busybox:1.36
+    command: ["sh", "-c", "echo pulled; while true; do sleep 5; done"]
+  debug:
+    profiles: [debug]
+    image: busybox:1.37
+    command: ["sh", "-c", "while true; do sleep 5; done"]
+  crashy:
+    profiles: [crash]
+    image: busybox:1.37
+    restart: always
+    command: ["sh", "-c", "echo boom; exit 1"]
+  portclash:
+    profiles: [clash]
+    image: busybox:1.37
+    ports: ["18080:80"]
+    command: ["sh", "-c", "while true; do sleep 5; done"]
+  missing:
+    profiles: [broken]
+    image: localhost:5999/nope:1

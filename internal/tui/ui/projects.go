@@ -97,7 +97,7 @@ func (m Model) projectsTable(width, height int) []string {
 		dir, names := splitFiles(pr.Stack.ConfigFiles, m.opts.Home)
 		rows[i] = row{Cells: []cell{
 			{Text: pr.Stack.Name + projectTag(pr), Tok: theme.Plain, Bold: true},
-			{Text: m.th.Glyph(kind) + " " + text, Tok: kind.Token()},
+			m.projectStateCell(pr.Stack.Name, kind, text),
 			{Text: dash(dir), Tok: theme.Sub},
 			{Text: filesSummary(names, 40), Tok: theme.Muted},
 		}}
@@ -464,4 +464,14 @@ func (m Model) projectBrief(w, rows int) []string {
 		out = append(out, fieldLines(th, []field{{"Services", strings.Join(svc, " ")}}, w)...)
 	}
 	return out[:min(len(out), rows)]
+}
+
+// projectStateCell is the state of a project, or what an operation is doing to it.
+func (m Model) projectStateCell(name string, kind theme.Kind, text string) cell {
+	for _, o := range m.ops {
+		if !o.Done && o.Action.Project == name {
+			return cell{Text: m.th.Glyph(theme.Starting) + " " + o.label() + "…", Tok: theme.Warn}
+		}
+	}
+	return cell{Text: m.th.Glyph(kind) + " " + text, Tok: kind.Token()}
 }

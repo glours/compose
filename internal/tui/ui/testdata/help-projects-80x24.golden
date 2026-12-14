@@ -1,24 +1,24 @@
   ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
 ╭─ projects ───────────────────────────────────────────────────────────────────╮
-│  ╭─ keys · projects ──────────────────────────────────── ? or esc closes ─╮  │
+│  ╭─ keys · projects ────────────────────── j/k scrolls · ? or esc closes ─╮  │
 │ ▸│ Actions                                                                │  │
 │  │  ⏎   l   right   Open the project, directory or Compose file           │  │
 │  │  o               Browse the file system for a Compose file or project  │  │
+│  │  s               Stop the containers, keeping them (stop)              │  │
+│  │  U               Create and start the whole project (up -d)            │  │
+│  │  S               Start the stopped containers (start)                  │  │
 │  │                                                                        │  │
 │  │ Move                                                                   │  │
 │  │  j   ↓           Move down (logs: towards newer lines)                 │  │
 │  │  G   end         Jump to the last row (logs: and follow)               │  │
 │  │  k   ↑           Move up (logs: towards older lines)                   │  │
-│  │  g   home        Jump to the first row                                 │  │
-│  │  PgDn            Page down (PgUp: page up)                             │  │
-│  │                                                                        │  │
-│  │ Anywhere                                                               │  │
-│ ─│  ?               Show or hide this help                                │─ │
-│ s│  q               Quit (ctrl+c quits at once)                           │  │
+│ ─│  g   home        Jump to the first row                                 │─ │
+│ s│  PgDn            Page down (PgUp: page up)                             │  │
 │ D│                                                                        │  │
-│ F│ Status                                                                 │  │
-│ S│ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
-│  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
-╰──╰────────────────────────────────────────────────────────────────────────╯──╯
-                                                                     4 projects 
-  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            
+│ F│ Anywhere                                                               │  │
+│ S│  ?               Show or hide this help                                │  │
+│  │  q               Quit (ctrl+c quits at once)                           │  │
+╰──│                                                                        │──╯
+   ╰────────────────────────────────────────────────────────────────────────╯ts 
+  ⏎  open   o  browse   s  stop   U  up all   S  start  │   j/k  move   G  end  
+  ?  help   q  quit                                                             

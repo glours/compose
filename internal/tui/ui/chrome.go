@@ -134,8 +134,8 @@ func (m Model) chips() string {
 		if n := m.failing(); n > 0 {
 			add(theme.Error, fmt.Sprintf("%s %d need attention", th.Glyph(theme.Failed), n))
 		}
-		if m.running > 0 {
-			parts = append(parts, pill(th, theme.Accent, fmt.Sprintf("OPS %d", m.running)))
+		if n := m.runningOps(); n > 0 {
+			parts = append(parts, pill(th, theme.Accent, fmt.Sprintf("OPS %d", n)))
 		}
 	case viewLogs:
 		if m.logs.follow {

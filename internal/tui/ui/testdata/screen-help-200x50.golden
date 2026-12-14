@@ -10,14 +10,16 @@
 │   queue    ✔ running  healthy    1/1   15672→15672  shop-queue                                                          │ │ Watch        yes                                                         │
 │   web      ✔ running  healthy    1/1   3000→3000    shop-web                                                            │ │                                                                          │
 │   worker   ● running  -          2/2   -            shop-worker                                                         │ │ Containers                                                               │
-│                                                                                                                         │ │   ✗ api-1 running                                                        │
-╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────╯
-╭─ activity ──────────────────────────────────────────────────╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮───────────────────────────────────── events and operations ─╮
-│ Nothing yet: container events and the operations you run sho│ Actions                                                                  │                                                             │
-│                                                             │  o          Browse the file system for a Compose file or project         │                                                             │
-│                                                             │  r          Restart the service                                          │                                                             │
+│                                                             ╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮nning                                                        │
+╰─────────────────────────────────────────────────────────────│ Actions                                                                  │─────────────────────────────────────────────────────────────╯
+╭─ activity ──────────────────────────────────────────────────│  o          Browse the file system for a Compose file or project         │───────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run sho│  r          Restart the service                                          │                                                             │
+│                                                             │  u          Create and start the service (up -d <service>)               │                                                             │
+│                                                             │  s          Stop the containers, keeping them (stop)                     │                                                             │
 │                                                             │  l          Follow the logs of the service                               │                                                             │
-╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
+╰─────────────────────────────────────────────────────────────│  U          Create and start the whole project (up -d)                   │─────────────────────────────────────────────────────────────╯
+                                                              │  S          Start the stopped containers (start)                         │                                                              
+                                                              │                                                                          │                                                              
                                                               │ Move                                                                     │                                                              
                                                               │  j   ↓      Move down (logs: towards newer lines)                        │                                                              
                                                               │  G   end    Jump to the last row (logs: and follow)                      │                                                              
@@ -44,7 +46,5 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
-                                                                                                                                                                                                        
-                                                                                                                                                                                                        
                                                                                                                                                        8 services · 9 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                                                           
+  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                  

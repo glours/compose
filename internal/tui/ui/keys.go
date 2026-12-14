@@ -18,7 +18,6 @@ package ui
 
 import (
 	"slices"
-	"strings"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -47,6 +46,10 @@ const (
 	actHidden
 	actRoot
 	actOpenDir
+	actUpService
+	actUpProject
+	actStartOp
+	actStopOp
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -99,6 +102,13 @@ var bindings = []binding{
 	{ID: actRoot, Keys: []string{"/"}, Cap: "/", Label: "root", Help: "Go to the root of the file system (the drive root on Windows)", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
 	{ID: actHidden, Keys: []string{"."}, Cap: ".", Label: "hidden", Help: "Show or hide hidden entries", Views: []viewID{viewBrowse}, Group: groupAct, Prio: 2},
 	{ID: actRestart, Keys: []string{"r"}, Cap: "r", Label: "restart", Help: "Restart the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1, Mutating: true},
+	{ID: actUpService, Keys: []string{"u"}, Cap: "u", Label: "up", Help: "Create and start the service (up -d <service>)", Views: []viewID{viewServices}, Group: groupAct, Prio: 1, Mutating: true},
+	{
+		ID: actUpProject, Keys: []string{"U"}, Cap: "U", Label: "up all", Help: "Create and start the whole project (up -d)",
+		Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2, Mutating: true,
+	},
+	{ID: actStartOp, Keys: []string{"S"}, Cap: "S", Label: "start", Help: "Start the stopped containers (start)", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2, Mutating: true},
+	{ID: actStopOp, Keys: []string{"s"}, Cap: "s", Label: "stop", Help: "Stop the containers, keeping them (stop)", Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 1, Mutating: true},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
 	{ID: actBottom, Keys: []string{"G", "end"}, Cap: "G", Label: "end", Help: "Jump to the last row (logs: and follow)", Views: allViews, Group: groupNav, Prio: 2},
@@ -148,7 +158,7 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	armed := m.quitArmed
 	m.quitArmed = false
 	switch {
-	case key == "ctrl+c", key == "q" && (m.running == 0 || armed):
+	case key == "ctrl+c", key == "q" && (m.runningOps() == 0 || armed):
 		m.quitting = true
 		return m, tea.Sequence(stopAllCmd(m.subs), tea.Quit)
 	case key == "q":
@@ -240,27 +250,55 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 	case actLogs:
 		next, cmd := m.openLogs()
 		return next, cmd, true
+	case actUpService, actUpProject, actStartOp, actStopOp:
+		next, cmd := m.serviceAction(opVerb(id), id == actUpProject)
+		return next, cmd, true
 	}
 	return m, nil, false
 }
 
-func (m Model) restart() (Model, tea.Cmd) {
-	svc, ok := m.selectedService()
+// mutate is the gate of every mutation: read-only mode, an unreachable engine, a missing target.
+func (m Model) mutate(a cc.Action, label string) (Model, tea.Cmd) {
 	switch {
 	case m.opts.ReadOnly:
-		return m.setFlash(flashWarn, "read-only mode: restart is disabled", ""), nil
+		return m.setFlash(flashWarn, "read-only mode: "+label+" is disabled", ""), nil
 	case m.stale:
-		return m.setFlash(flashWarn, "engine unreachable: restart is disabled", ""), nil
-	case !ok:
+		return m.setFlash(flashWarn, "engine unreachable: "+label+" is disabled", ""), nil
+	case a.Project == "":
 		return m, nil
 	}
-	a := cc.Action{Verb: cc.VerbRestart, Project: m.project.Name, Services: []string{svc.Name}}
-	m.opSeq++
-	m.running++
-	m.opLabel = string(a.Verb) + " " + strings.Join(a.Services, " ")
-	m = m.setFlash(flashInfo, "↻ "+m.opLabel+"…", "$ "+a.CLI())
-	return m, runCmd(m.client, m.subs, m.opSeq, a, m.opts.Clock)
+	return m.startOp(a)
 }
+
+// serviceAction is a verb on the selected service (or on the whole project when whole is set).
+func (m Model) serviceAction(v cc.Verb, whole bool) (Model, tea.Cmd) {
+	a := cc.Action{Verb: v, Project: m.project.Name}
+	if !whole {
+		svc, ok := m.selectedService()
+		if !ok {
+			return m, nil
+		}
+		a.Services = []string{svc.Name}
+	}
+	if v == cc.VerbUp && m.project.LabelOnly {
+		return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", ""), nil
+	}
+	return m.mutate(a, string(v))
+}
+
+// projectAction is a verb on the project under the cursor of the list.
+func (m Model) projectAction(v cc.Verb) (Model, tea.Cmd) {
+	r, ok := m.selectedRow()
+	if !ok {
+		return m, nil
+	}
+	if v == cc.VerbUp && r.Model == nil {
+		return m.setFlash(flashWarn, "open "+r.Stack.Name+" first (enter): up needs its compose file", ""), nil
+	}
+	return m.mutate(cc.Action{Verb: v, Project: r.Stack.Name}, string(v))
+}
+
+func (m Model) restart() (Model, tea.Cmd) { return m.serviceAction(cc.VerbRestart, false) }
 
 func (m Model) openLogs() (Model, tea.Cmd) {
 	svc, ok := m.selectedService()
@@ -321,6 +359,10 @@ func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 		next, cmd := m.openBrowser()
 		return next, cmd, true
 	}
+	if id == actUpProject || id == actStartOp || id == actStopOp {
+		next, cmd := m.projectAction(opVerb(id))
+		return next, cmd, true
+	}
 	if id != actOpen {
 		return m, nil, false
 	}
@@ -333,4 +375,14 @@ func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 		return next, cmd, true
 	}
 	return m, openCmd(m.client, m.subs, r.Stack), true
+}
+
+func opVerb(id actionID) cc.Verb {
+	switch id {
+	case actStartOp:
+		return cc.VerbStart
+	case actStopOp:
+		return cc.VerbStop
+	}
+	return cc.VerbUp
 }

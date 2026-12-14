@@ -12,7 +12,6 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
 │ ──────────────────────────────────────────────────────────────────────────── │
 │ shop (cwd)  ● running 9                                                      │
 │ Directory  /src/shop                                                         │
@@ -21,4 +20,5 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
                                                                      4 projects 
-  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            
+  ⏎  open   o  browse   s  stop   U  up all   S  start  │   j/k  move   G  end  
+  ?  help   q  quit                                                             

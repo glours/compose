@@ -11,21 +11,22 @@
 │   legacy      ■ exited 2   /src/legacy  compose.yaml                                                                    │ │ Source     working directory                                             │
 │                                                                                                                         │ │ Files      compose.yaml                                                  │
 │                                                                                                                         │ │ Services   8                                                             │
-│                                                                                                                         │ │                                                                          │
-│                                                                                                                         │ │  ⏎  open                                                                 │
 │                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮                                                             │
-╰─────────────────────────────────────────────────────────────│ Actions                                                                  │─────────────────────────────────────────────────────────────╯
-╭─ services · shop ───────────────────────────────────────────│  ⏎   l   right   Open the project, directory or Compose file             │────────────────────────────────── 8 from the Compose model ─╮
-│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  o               Browse the file system for a Compose file or project    │                                                             │
-│   api      ×1        8080→8080    -           healthcheck, w│                                                                          │                                                             │
-│   cache    ×1        -            -           healthcheck   │ Move                                                                     │                                                             │
-│   db       ×1        -            -           healthcheck   │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
-│   mail     ×1        8025→8025    -           -             │  G   end         Jump to the last row (logs: and follow)                 │                                                             │
-│   proxy    ×1        80,443       -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
-│   queue    ×1        15672→15672  -           healthcheck   │  g   home        Jump to the first row                                   │                                                             │
-│   web      ×1        3000→3000    -           healthcheck, w│  PgDn            Page down (PgUp: page up)                               │                                                             │
-│   worker   ×2        -            -           -             │                                                                          │                                                             │
-╰─────────────────────────────────────────────────────────────│ Anywhere                                                                 │─────────────────────────────────────────────────────────────╯
+│                                                             │ Actions                                                                  │                                                             │
+│                                                             │  ⏎   l   right   Open the project, directory or Compose file             │                                                             │
+╰─────────────────────────────────────────────────────────────│  o               Browse the file system for a Compose file or project    │─────────────────────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────│  s               Stop the containers, keeping them (stop)                │────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  U               Create and start the whole project (up -d)              │                                                             │
+│   api      ×1        8080→8080    -           healthcheck, w│  S               Start the stopped containers (start)                    │                                                             │
+│   cache    ×1        -            -           healthcheck   │                                                                          │                                                             │
+│   db       ×1        -            -           healthcheck   │ Move                                                                     │                                                             │
+│   mail     ×1        8025→8025    -           -             │  j   ↓           Move down (logs: towards newer lines)                   │                                                             │
+│   proxy    ×1        80,443       -           healthcheck   │  G   end         Jump to the last row (logs: and follow)                 │                                                             │
+│   queue    ×1        15672→15672  -           healthcheck   │  k   ↑           Move up (logs: towards older lines)                     │                                                             │
+│   web      ×1        3000→3000    -           healthcheck, w│  g   home        Jump to the first row                                   │                                                             │
+│   worker   ×2        -            -           -             │  PgDn            Page down (PgUp: page up)                               │                                                             │
+╰─────────────────────────────────────────────────────────────│                                                                          │─────────────────────────────────────────────────────────────╯
+                                                              │ Anywhere                                                                 │                                                              
                                                               │  ?               Show or hide this help                                  │                                                              
                                                               │  q               Quit (ctrl+c quits at once)                             │                                                              
                                                               │                                                                          │                                                              
@@ -45,6 +46,5 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
-                                                                                                                                                                                                        
                                                                                                                                                                                              4 projects 
-  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit                                                                                                                                    
+  ⏎  open   o  browse   s  stop   U  up all   S  start  │   j/k  move   G  end  │   ?  help   q  quit                                                                                                   
