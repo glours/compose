@@ -212,6 +212,18 @@ func (m Model) alertSpec() alert {
 			{Text: th.Glyph(theme.Failed) + " cannot load the compose file", Tok: theme.Error, Bold: true},
 			{Text: " — " + invalidSummary(*m.project.LoadErr, m.opts.Home) + " · fix it and save: the TUI reloads by itself", Tok: theme.Sub},
 		}}
+	case m.view() == viewServices && m.hasProject && m.opFailed():
+		o, _ := m.failedOp()
+		a := alert{on: true, tone: theme.Error, left: []seg{
+			{Text: th.Glyph(theme.Failed) + " " + o.label() + " failed", Tok: theme.Error, Bold: true},
+			{Text: " — " + opFailure(o.Err), Tok: theme.Sub},
+		}}
+		for _, b := range viewBindings(viewServices, m.opts.ReadOnly) {
+			if b.ID == actUpProject || b.ID == actLogs {
+				a.cap = append(a.cap, b)
+			}
+		}
+		return a
 	case m.view() == viewServices && m.hasProject && m.changed[m.project.Name]:
 		return alert{on: true, tone: theme.Warn, left: []seg{
 			{Text: th.Glyph(theme.Starting) + " " + m.project.Name + " changed on disk", Tok: theme.Warn, Bold: true},
@@ -262,4 +274,9 @@ func (m Model) serviceAlert() alert {
 		}
 	}
 	return a
+}
+
+func (m Model) opFailed() bool {
+	o, failed := m.failedOp()
+	return failed && o.Action.Project == m.project.Name
 }

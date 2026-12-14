@@ -138,8 +138,9 @@ func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
 	}
 	cmd := tea.Batch(refresh...)
 	if msg.err != nil {
-		m = m.withActivity(activityEntry{At: m.opts.Clock(), Kind: theme.Failed, Subject: "operation", Text: fmt.Sprintf("%s failed: %s", label, firstLine(msg.err.Error()))})
-		return m.setFlash(flashError, fmt.Sprintf("✗ %s failed: %s", label, firstLine(msg.err.Error())), m.flash.CLI), cmd
+		why := opFailure(msg.err)
+		m = m.withActivity(activityEntry{At: m.opts.Clock(), Kind: theme.Failed, Subject: "operation", Text: fmt.Sprintf("%s failed: %s", label, why)})
+		return m.setFlash(flashError, fmt.Sprintf("✗ %s failed: %s", label, why), m.flash.CLI), cmd
 	}
 	text := fmt.Sprintf("%s done in %.1fs", label, msg.elapsed.Seconds())
 	if summary != "" {
@@ -147,6 +148,24 @@ func (m Model) onOpDone(msg opDoneMsg) (Model, tea.Cmd) {
 	}
 	m = m.withActivity(activityEntry{At: m.opts.Clock(), Kind: theme.Healthy, Subject: "operation", Text: text})
 	return m.setFlash(flashOK, "✔ "+text, m.flash.CLI), cmd
+}
+
+// opFailure is the error of an operation in a sentence: what to do when we know, else its first line.
+func opFailure(err error) string {
+	msg := firstLine(err.Error())
+	if _, hint := classifyOpError(err.Error()); hint != "" {
+		return hint
+	}
+	return msg
+}
+
+// failedOp is the last operation, when it failed: its banner stays until something else is started.
+func (m Model) failedOp() (op, bool) {
+	if len(m.ops) == 0 {
+		return op{}, false
+	}
+	o := m.ops[len(m.ops)-1]
+	return o, o.Done && o.Err != nil
 }
 
 // converge says what an up did, per outcome: "6 unchanged · 1 recreated (mail) · 1 created (cache)".
@@ -209,24 +228,68 @@ func (m Model) serviceOf(container, project string) string {
 	return rest
 }
 
-// opBadge is what a running operation says about a service, to show in place of its state.
+// opBadge is what an operation says about a service, to show in place of its state: while it runs,
+// and, for what failed, until the next operation.
 func (m Model) opBadge(service string) (theme.Kind, string, bool) {
 	for i := len(m.ops) - 1; i >= 0; i-- {
 		o := m.ops[i]
-		if o.Done {
+		if o.Done && (o.Err == nil || i != len(m.ops)-1) {
 			continue
 		}
 		for _, id := range slices.Backward(o.order) {
 			r := o.res[id]
-			if r.Kind == cc.ResourceContainer && m.serviceOf(r.Name, o.Action.Project) == service {
-				return opKind(r), r.Text, true
+			if !m.resourceIsOf(r, service, o.Action.Project) || (o.Done && r.Status != cc.OpError) {
+				continue
 			}
+			text := r.Text
+			if r.Kind == cc.ResourceImage {
+				text = m.imageText(o, r)
+			}
+			if r.Status == cc.OpError {
+				text = "failed"
+			}
+			return opKind(r), text, true
 		}
-		if len(o.Action.Services) == 0 || slices.Contains(o.Action.Services, service) {
+		if !o.Done && (len(o.Action.Services) == 0 || slices.Contains(o.Action.Services, service)) {
 			return theme.Starting, "…", true // asked for, nothing reported yet
 		}
 	}
 	return 0, "", false
+}
+
+// resourceIsOf is whether a resource of an operation concerns the service: its container, or its image.
+func (m Model) resourceIsOf(r resState, service, project string) bool {
+	switch r.Kind {
+	case cc.ResourceContainer:
+		return m.serviceOf(r.Name, project) == service
+	case cc.ResourceImage:
+		for _, s := range append(slices.Clone(m.project.Services), m.project.Inactive...) {
+			if s.Name == service && s.Image == r.Name {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// imageText is the word of an image being pulled or built, with the share of its layers done.
+func (m Model) imageText(o op, r resState) string {
+	if r.Status != cc.OpWorking {
+		return r.Text
+	}
+	done, total := 0, 0
+	for _, id := range o.order {
+		if c := o.res[id]; c.Parent == r.ID {
+			total++
+			if c.Status == cc.OpDone || c.Percent >= 100 {
+				done++
+			}
+		}
+	}
+	if total == 0 {
+		return r.Text
+	}
+	return fmt.Sprintf("%s %d%%", r.Text, 100*done/total)
 }
 
 // opKind is the status a resource word stands for.

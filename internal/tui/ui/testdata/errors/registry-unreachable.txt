@@ -1,0 +1,1 @@
+Error response from daemon: failed to resolve reference "localhost:5999/nope:1": failed to do request: Head "https://localhost:5999/v2/nope/manifests/1": dial tcp [::1]:5999: connect: connection refused

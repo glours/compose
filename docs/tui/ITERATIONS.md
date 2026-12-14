@@ -455,3 +455,24 @@ human with the planner's recommendations.
 * **Grid before → after**: 3 keystrokes: J3 registered at 5 (Σ J1 + J3 + J4 + J6 = 11 of 20);
   2 discoverability 4 → 4. Σ 34.
 * **Decision**: keep.
+
+#### IT5b — pull/build progress per service and a failure taxonomy
+
+* **Gap**: an `up` that pulls or builds was silent on the services that needed it, and a failure was
+  the daemon's raw sentence (`driver failed programming external connectivity … Bind for 0.0.0.0:18080
+  failed: port is already allocated`) with nothing to do about it; the failed service looked as it did.
+* **Change**: image resources are matched to the services that run the image (the model's image name),
+  so the row says `◔ Pulling 50%` (share of the layers done) or `◔ Building`; a service whose
+  resource failed shows `✗ failed` until the next operation, and the services view keeps a banner for the
+  last operation when it failed (`✗ up portclash failed — port 18080 is already in use on this machine:
+  stop what uses it or change ports:` with `U up all` / `l logs`). `classifyOpError` (G23: operation errors
+  are plain strings) reads **real messages captured from the daemon** (`ui/testdata/errors`): port
+  conflict (port extracted), registry unreachable (registry host extracted), `denied`/unauthorized
+  (`docker login <registry>`), image or tag that does not exist, failed build, disk full; anything
+  else keeps its first line. The flash and the activity use the same sentence.
+* **Verification**: `errors_test.go` on the captured messages, `progress_test.go` (layers → percent,
+  an up of one service says nothing of the others, failure explained + kept until the next operation,
+  no banner while an operation runs, goldens `services-pulling-*`); real engine: lab with
+  `--profile clash --profile broken` against the running shop-lite: both failures appear as above.
+* **Grid before → after**: 8 resilience 5 → 5; 2 discoverability 4 → 4 (a failure says what to do). Σ 34.
+* **Decision**: keep.

@@ -1,0 +1,1 @@
+Error response from daemon: write /var/lib/docker/tmp/x: no space left on device

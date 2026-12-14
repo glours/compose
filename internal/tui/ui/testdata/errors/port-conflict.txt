@@ -1,0 +1,1 @@
+Error response from daemon: failed to set up container networking: driver failed programming external connectivity on endpoint lab-portclash-1 (601489c161eb3d81e255dfeb5261e54ab22a56fa9345fa44454263fea5509171): Bind for 0.0.0.0:18080 failed: port is already allocated
