@@ -128,6 +128,9 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		m.browse.gen++ // an answer still in flight is stale
 		m.openSeq++
+		if strings.HasPrefix(m.flash.Text, "opening ") {
+			m.flash = flash{}
+		}
 	case actParent:
 		if b.dir.Parent == "" {
 			return m, nil, true

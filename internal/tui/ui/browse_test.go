@@ -290,3 +290,11 @@ func TestBrowseNonDefaultComposeFileOpensThatFileOnly(t *testing.T) {
 	h.until("opened", func(m Model) bool { return m.hasProject && m.project.Name == "blog" })
 	assert.DeepEqual(t, f.Opened(), []cc.OpenTarget{{Dir: "/src/blog", Files: []string{"/src/blog/docker-compose.yml"}}})
 }
+
+func TestBrowseEscClearsThePendingOpeningFlash(t *testing.T) {
+	h := browser(t)
+	h.press("enter")
+	assert.Assert(t, strings.HasPrefix(h.m.flash.Text, "opening "), h.m.flash.Text)
+	h.press("esc")
+	assert.Equal(t, h.m.flash.Text, "")
+}
