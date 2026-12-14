@@ -254,7 +254,13 @@ tout de même une meilleure option": use `charm.land/bubbles/v2/filepicker` (its
      `name → target`, a dangling link shows `name →`), no preselection of the directory we
      came from nor of the project row (the cursor starts on the first entry), no `..`
      row, no "list cut at N entries" in the list (only in the card).
-  5. *Sizes.* `ShowSize`/`ShowPermissions` are off (we never showed them); `go-humanize` is
+  5. *Robustness the wrapper adds.* The picker restores the parent's cursor before the
+     parent's listing arrives, and its `Open` then indexes the child's files (a panic we
+     reproduced): the browser ignores `⏎`/`l`/`→` until the listing is there. After a
+     resize the picker only recomputes the bottom of its window, so the cursor is walked
+     back into view from the top. A failing revert (the last readable directory vanished)
+     climbs instead of looping.
+  6. *Sizes.* `ShowSize`/`ShowPermissions` are off (we never showed them); `go-humanize` is
      still linked because the picker's `View` formats sizes unconditionally.
 * **Not carried over** from the unpushed first attempt of this round: a typed-path field,
   a list of known project directories, a `..` row. They were additions for the (withdrawn)

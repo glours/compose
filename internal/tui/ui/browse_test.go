@@ -215,7 +215,7 @@ func TestBrowseFastNavigationNeverShowsAnotherDirectorysFiles(t *testing.T) {
 	h.press("backspace")
 	h.inDir("/src")
 	h.goTo("blog")
-	h.press("enter", "backspace", "enter", "backspace") // answers of four reads, in any order
+	h.press("enter", "backspace", "enter") // answers of reads in flight, in any order; the last enter has no listing to open yet
 	h.inDir("/src")
 	hl := h.m.browse.pk.HighlightedPath()
 	_, err := os.Lstat(hl)
@@ -227,7 +227,7 @@ func TestBrowseDropsTheAnswerOfADirectoryWeLeft(t *testing.T) {
 	shop := h.real("/src/shop")
 	next, _ := h.m.Update(dirMsg{gen: h.m.browse.gen - 1, path: h.real("/src/blog")})
 	assert.Equal(t, next.(Model).browse.dir.Path, shop)
-	next, _ = h.m.Update(pickerMsg{gen: h.m.browse.gen - 1})
+	next, _ = h.m.Update(pickerMsg{pgen: h.m.browse.pgen - 1})
 	assert.Equal(t, next.(Model).browse.pk.CurrentDirectory, shop)
 	h.press("esc")
 	next, _ = h.m.Update(dirMsg{gen: h.m.browse.gen, path: h.real("/src/blog")})
@@ -397,4 +397,69 @@ func TestBrowseOnlyTheSelectedRowHasTheSurface(t *testing.T) {
 		}
 	}
 	assert.Equal(t, n, 1, "one selected row")
+}
+
+func TestBrowseKeysWaitForTheListingAfterGoingBack(t *testing.T) {
+	// the picker restores the cursor of the parent at once but still holds the child's files:
+	// an open before the listing arrives must not index them (it used to crash the picker)
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("shop")
+	h.press("enter")
+	h.inDir("/src/shop")
+	h.press("backspace", "enter", "l", "right") // no message delivered in between
+	h.inDir("/src")
+	assert.Equal(t, h.m.browse.pk.CurrentDirectory, h.real("/src"), "the early opens are ignored")
+}
+
+func TestBrowseHiddenToggleWhileReadingKeepsTheTwoInStep(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter", ".") // the read of blog is still on its way
+	h.inDir("/src/blog")
+	assert.Equal(t, h.m.browse.dir.Path, h.m.browse.pk.CurrentDirectory, "what compose sees is the directory on screen")
+	h.press("o")
+	h.until("opened", func(m Model) bool { return m.hasProject })
+	assert.DeepEqual(t, h.fake.Opened(), []cc.OpenTarget{{Dir: h.real("/src/blog")}})
+}
+
+func TestBrowseOpenDirWaitsForTheDirectoryOnScreen(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("blog")
+	h.press("enter", "o") // blog is not read yet: o must not open /src
+	assert.Equal(t, len(h.fake.Opened()), 0)
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "still reading"), h.m.flash.Text)
+}
+
+func TestBrowseDoesNotLoopWhenTheLastReadableDirectoryVanishes(t *testing.T) {
+	h := browser(t)
+	assert.NilError(t, os.Chmod(h.real("/src/secret"), 0o755))
+	assert.NilError(t, os.RemoveAll(h.real("/src"))) // the start directory and the home directory are gone
+	h.press("~")
+	h.until("settled", func(m Model) bool {
+		return !m.browse.loading && m.browse.dir.Path != "" && m.browse.dir.Path == m.browse.pk.CurrentDirectory
+	})
+	assert.Equal(t, h.m.browse.dir.Path, h.root, "it climbs to the first directory that can be read")
+	assert.Assert(t, h.fake.ReadDirCalls() < 20, "%d reads", h.fake.ReadDirCalls())
+}
+
+func TestBrowseCursorStaysVisibleWhenTheScreenShrinks(t *testing.T) {
+	h := browser(t)
+	h.press("backspace")
+	h.inDir("/src")
+	h.goTo("big")
+	h.press("enter")
+	h.inDir("/src/big")
+	h.resize(200, 50)
+	h.press("G")
+	assert.Assert(t, strings.Contains(h.screen(), "▸ svc2299.yaml"), h.screen())
+	h.resize(80, 24)
+	assert.Assert(t, strings.Contains(h.screen(), "▸ svc2299.yaml"), "the cursor is still on screen after a shrink:\n"+h.screen())
+	h.press("k")
+	assert.Assert(t, strings.Contains(h.screen(), "▸ svc2298.yaml"), h.screen())
 }

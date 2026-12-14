@@ -43,6 +43,11 @@ type browseState struct {
 	hidden    bool
 	// gen numbers the directory changes; the answers of a directory we have left are dropped.
 	gen int
+	// pgen numbers the reads of the picker: only the answer to the latest one counts.
+	pgen int
+	// waiting is whether the picker's listing is on its way: until it arrives the picker still holds
+	// the previous one, which its keys must not act on.
+	waiting bool
 	// want is the directory being read.
 	want    string
 	loading bool
@@ -51,7 +56,7 @@ type browseState struct {
 // pickerMsg carries a message of the file picker (its directory listing) with the
 // generation it was asked in: the picker itself cannot tell a stale answer.
 type pickerMsg struct {
-	gen   int
+	pgen  int
 	inner tea.Msg
 }
 
@@ -74,7 +79,7 @@ func (m Model) browseStart() string {
 }
 
 func (m Model) openBrowser() (Model, tea.Cmd) {
-	m.browse = browseState{gen: m.browse.gen} // the numbering never goes back: an old answer stays stale
+	m.browse = browseState{gen: m.browse.gen, pgen: m.browse.pgen} // the numbering never goes back: an old answer stays stale
 	m.stack = append(slices.Clone(m.stack), viewBrowse)
 	return m.gotoDir(m.browseStart())
 }
@@ -132,28 +137,32 @@ func pickerStyles(th theme.Theme) filepicker.Styles {
 
 // gotoDir shows a directory: a fresh picker on it, and the read of what Compose sees there.
 func (m Model) gotoDir(path string) (Model, tea.Cmd) {
+	path = filepath.Clean(path)
 	m.browse.gen++
 	m.browse.want, m.browse.loading = path, true
 	m.browse.pk = m.newPicker(path)
-	return m, tea.Batch(m.pickCmd(m.browse.pk.Init()), readDirCmd(m.client, m.subs, m.browse.gen, path))
+	return m, tea.Batch(m.browse.tag(m.browse.pk.Init()), readDirCmd(m.client, m.subs, m.browse.gen, path))
 }
 
-// pickCmd tags the Cmd of the picker with the current generation.
-func (m Model) pickCmd(cmd tea.Cmd) tea.Cmd {
+// tag numbers the Cmd of the picker (a directory read): its answer counts only while it is the latest.
+func (b *browseState) tag(cmd tea.Cmd) tea.Cmd {
 	if cmd == nil {
 		return nil
 	}
-	gen := m.browse.gen
-	return func() tea.Msg { return pickerMsg{gen: gen, inner: cmd()} }
+	b.pgen++
+	b.waiting = true
+	pgen := b.pgen
+	return func() tea.Msg { return pickerMsg{pgen: pgen, inner: cmd()} }
 }
 
 func (m Model) onPicker(msg pickerMsg) (Model, tea.Cmd) {
-	if msg.gen != m.browse.gen || m.view() != viewBrowse {
+	if msg.pgen != m.browse.pgen || m.view() != viewBrowse {
 		return m, nil
 	}
 	var cmd tea.Cmd
 	m.browse.pk, cmd = m.browse.pk.Update(msg.inner)
-	return m, m.pickCmd(cmd)
+	m.browse.waiting = false
+	return m, m.browse.tag(cmd)
 }
 
 // onDir is the answer of the read of what Compose sees in the directory.
@@ -167,16 +176,16 @@ func (m Model) onDir(msg dirMsg) (Model, tea.Cmd) {
 		// the picker went there already: bring it back to the last directory we could read, or climb
 		// from an unreadable first one until one can be read
 		back := b.dir.Path
-		if back == "" {
+		m = m.setFlash(flashError, fmt.Sprintf("cannot open %s: %s", homeRel(msg.path, m.opts.Home), firstLine(msg.err.Error())), "")
+		if back == "" || back == msg.path {
+			// no readable directory to go back to (or it is the one that failed): climb until one can be read
+			m.browse.dir = cc.Dir{}
 			if parent := filepath.Dir(msg.path); parent != msg.path {
 				return m.gotoDir(parent)
 			}
+			return m, nil
 		}
-		m = m.setFlash(flashError, fmt.Sprintf("cannot open %s: %s", homeRel(msg.path, m.opts.Home), firstLine(msg.err.Error())), "")
-		if back != "" {
-			return m.gotoDir(back)
-		}
-		return m, nil
+		return m.gotoDir(back)
 	}
 	b.raw, b.truncated = msg.raw, msg.truncated
 	b.dir = cc.BuildDir(msg.path, msg.raw, b.hidden, msg.truncated)
@@ -189,6 +198,9 @@ func (m Model) browseNav() (Model, tea.Cmd) {
 	b := &m.browse
 	if b.pk.KeyMap.Open.Keys() == nil {
 		return m, nil // no picker yet
+	}
+	if key.Matches(m.key, b.pk.KeyMap.Open) && (b.waiting || b.pk.HighlightedPath() == "") {
+		return m, nil // there is nothing to open yet: the listing is on its way (the picker would act on the previous one)
 	}
 	before := b.pk.CurrentDirectory
 	var cmd tea.Cmd
@@ -203,9 +215,9 @@ func (m Model) browseNav() (Model, tea.Cmd) {
 	if after := b.pk.CurrentDirectory; after != before {
 		b.gen++
 		b.want, b.loading = after, true
-		return m, tea.Batch(m.pickCmd(cmd), readDirCmd(m.client, m.subs, b.gen, after))
+		return m, tea.Batch(b.tag(cmd), readDirCmd(m.client, m.subs, b.gen, after))
 	}
-	return m, m.pickCmd(cmd)
+	return m, b.tag(cmd)
 }
 
 func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
@@ -217,6 +229,7 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 	case actBack:
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		m.browse.gen++ // an answer still in flight is stale
+		m.browse.pgen++
 		m.openSeq++
 		if strings.HasPrefix(m.flash.Text, "opening ") {
 			m.flash = flash{}
@@ -233,9 +246,12 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 	case actHidden:
 		b.hidden = !b.hidden
 		b.dir = cc.BuildDir(b.dir.Path, b.raw, b.hidden, b.truncated)
-		next, cmd := m.gotoDirKeepRead(b.pk.CurrentDirectory)
-		return next, cmd, true
+		b.pk.ShowHidden = b.hidden // the picker keeps its place and reads again
+		return m, b.tag(b.pk.Init()), true
 	case actOpenDir:
+		if b.loading || b.dir.Path != b.pk.CurrentDirectory {
+			return m.setFlash(flashInfo, "still reading the directory…", ""), nil, true
+		}
 		if len(b.dir.Project) == 0 {
 			return m.setFlash(flashWarn, "no Compose file in "+homeRel(b.dir.Path, m.opts.Home), ""), nil, true
 		}
@@ -247,17 +263,12 @@ func (m Model) browseAction(id actionID) (Model, tea.Cmd, bool) {
 	return m, nil, true
 }
 
-// gotoDirKeepRead shows a directory again (a fresh picker) without reading what Compose sees there again.
-func (m Model) gotoDirKeepRead(path string) (Model, tea.Cmd) {
-	m.browse.gen++
-	m.browse.pk = m.newPicker(path)
-	m.browse.want, m.browse.loading = path, false
-	return m, m.pickCmd(m.browse.pk.Init())
-}
-
 // openFile opens a Compose file picked in the browser: the directory when it is the file
 // Compose would take there, that file alone otherwise.
 func (m Model) openFile(path string) (Model, tea.Cmd) {
+	if m.browse.loading || m.browse.dir.Path != m.browse.pk.CurrentDirectory {
+		return m.setFlash(flashInfo, "still reading the directory…", ""), nil
+	}
 	dir, name := filepath.Dir(path), filepath.Base(path)
 	if p := m.browse.dir.Project; dir == m.browse.dir.Path && len(p) > 0 && filepath.Base(p[0]) == name {
 		return m.openTarget(cc.OpenTarget{Dir: dir})
@@ -388,4 +399,32 @@ func shellQuote(s string) string {
 		return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 	}
 	return s
+}
+
+// resized gives the picker a new height and keeps its cursor in view: the picker only recomputes the
+// bottom of its window, so the cursor is brought back by walking from the top to the entry it was on.
+func (b browseState) resized(height int) browseState {
+	name := filepath.Base(b.pk.HighlightedPath())
+	b.pk.SetHeight(height)
+	b.pk, _ = b.pk.Update(tea.WindowSizeMsg{})
+	if b.pk.HighlightedPath() == "" || len(b.pk.KeyMap.GoToTop.Keys()) == 0 || len(b.pk.KeyMap.Down.Keys()) == 0 {
+		return b
+	}
+	b.pk, _ = b.pk.Update(keyMsg(b.pk.KeyMap.GoToTop.Keys()[0]))
+	for range maxWalk {
+		if filepath.Base(b.pk.HighlightedPath()) == name {
+			break
+		}
+		b.pk, _ = b.pk.Update(keyMsg(b.pk.KeyMap.Down.Keys()[0]))
+	}
+	return b
+}
+
+// maxWalk bounds the walk of resized.
+const maxWalk = 1 << 20
+
+// keyMsg is the key press of a one-rune key name.
+func keyMsg(name string) tea.KeyPressMsg {
+	r := []rune(name)
+	return tea.KeyPressMsg{Code: r[0], Text: name}
 }

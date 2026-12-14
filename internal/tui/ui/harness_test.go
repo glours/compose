@@ -130,6 +130,9 @@ func (h *harness) press(keys ...string) {
 	for _, k := range keys {
 		h.keys++
 		kp, ok := named[k]
+		if !ok && strings.HasPrefix(k, "ctrl+") && len(k) == len("ctrl+x") {
+			kp, ok = tea.KeyPressMsg{Code: rune(k[len(k)-1]), Mod: tea.ModCtrl}, true
+		}
 		if !ok {
 			kp = tea.KeyPressMsg{Code: rune(k[0]), Text: k}
 		}

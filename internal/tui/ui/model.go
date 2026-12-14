@@ -221,8 +221,9 @@ func (m Model) normalized() Model {
 	m.projCur = m.projCur.clamp(len(m.projectRows()), h)
 	m.svcCur = m.svcCur.clamp(len(m.serviceRows()), h)
 	if m.view() == viewBrowse && m.browse.pk.KeyMap.Open.Keys() != nil {
-		m.browse.pk.SetHeight(m.layout().tableRows(viewBrowse))
-		m.browse.pk, _ = m.browse.pk.Update(tea.WindowSizeMsg{}) // the picker recomputes its window
+		if h := m.layout().tableRows(viewBrowse); m.browse.pk.Height() != h {
+			m.browse = m.browse.resized(h)
+		}
 	}
 	if m.logs.ring != nil {
 		m.logs.fromEnd = max(0, min(m.logs.fromEnd, max(0, m.logs.ring.Len()-1)))
