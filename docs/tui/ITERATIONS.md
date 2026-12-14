@@ -65,6 +65,70 @@ stale-stream isolation, help, "every screen shows its keys"), goldens
 pseudo-terminal run from an empty directory on a real engine.
 *Effect*: criteria 2 and 8 (and the human's "no project" scenario). Kept.
 
+### H1 — human feedback: visual quality (priority)
+
+*Gap* (verbatim from the human, about the other prototypes, which applies to
+Deck as well): "Bon est-ce qu'on ne pourrait pas améliorer les 2 autres TUI
+pour avoir un graphique du même genre [as the Cockpit prototype] car là la
+version navigator par exemple c'est bof bof". The Deck of the previous slices
+was flat: bold/faint/reverse only, a 70-column services box that was mostly
+empty, a logs panel with ~35 blank rows and an Activity panel with 6 blank
+rows at 200×50 (about 90 % of the screen blank), a plain-text header and a
+footer of tiny hints in one corner.
+*Change*, keeping Deck's own layout (services left, Logs/Health right,
+Activity below) and not turning it into Cockpit:
+
+* **Theme** (`theme/`): the Cockpit palette as semantic tokens for dark and
+  light (`Palette`), roles (what text means) and surfaces (what it sits on:
+  plain, selected row, raised modal, keycap, danger/caution/good banner,
+  accent fill). A `Pen` per surface paints flat segments (every segment and
+  every padding space of a filled area goes through the area's pen, so no hole
+  is left by an inner reset). `Dimmed()` blends the tokens toward the
+  background for what is behind a modal. Without colour (`NO_COLOR`) the same
+  cues are attributes and glyphs: reverse for the selection and the keycaps,
+  faint for muted text, heavy borders for the focused panel, `[Logs]`
+  brackets for the active tab. ASCII mode keeps ASCII-only chrome (`#`/`-`
+  progress bar, `=` focused border).
+* **Primitives** (`widgets.go`): `panel` (rounded border, title and right
+  title embedded in the top edge, optional footer; exactly w×h for any
+  title), keycap footer (`hints`: whole hints only, priority ordered), pills,
+  coloured log rows (service hue, level token, HTTP status codes), progress
+  bar with a gradient.
+* **Dashboard**: header with a `Compose Deck` pill, project, coloured state
+  counts and right-aligned pills (READ-ONLY, watch, label-only, context, engine
+  + clock; the lowest priority goes first when the width is short); a tinted
+  problem banner with the actions (`! issue`, `r restart`); the services panel
+  is sized to its rows and under it come a card of the selected service
+  (state, ports, depends_on, containers, recent errors, recent logs) and a
+  project card (state map, progress bar `n/m ready`, files, volumes, engine,
+  legend); the Activity panel is as tall as its entries, with a progress bar
+  for a running operation; logs take the rest. At 80×24 the left column is the
+  services panel plus a small card, with no ellipsis (the density check).
+* **Other screens in the same system**: Health tab (status pill, sections with
+  muted meta, coloured probes), `?` help (raised panel, keycaps), down dialog
+  (raised, red border and `DESTROYS DATA` pill when destructive, the command on
+  a keycap-coloured line, volume names listed with `+N more` rather than cut),
+  projects (list sized to its rows + a card of the selected project), browser,
+  engine-down. The screen behind a modal is dimmed. Short screens are centred
+  when the terminal is large.
+* Keys and journeys are untouched (`Update` was not changed).
+
+*Verification*: all goldens regenerated and read (the colourless text is the
+same information in a better layout); `colour_test.go` asserts the colours per
+token in dark and light (selected row on FocusBg, banner on ErrBg, keycaps on
+KeyBg, `ERROR` bold red, a 200 green, dimming behind a dialog), `NO_COLOR`
+emitting no colour with reverse/heavy/faint cues, and that every screen at
+many sizes (wide runes, combining marks, control characters, ASCII, dark and
+light, modals) is exactly the terminal's size and ASCII-only in ASCII mode;
+`theme_test.go` (tokens, dimming, NO_COLOR, ASCII chrome, no colour built
+outside `theme`). Colour screenshots: `docs/tui/tapes/shots.sh` renders every
+screen, dark and light, 80×24 / 120×30 / 200×50 through VHS; `visual.tape`
+records the real stack. `phase3` and `journeys` still pass.
+*Effect*: criterion 7 (visual consistency) stays at 5 and now covers every
+screen with one set of tokens; the other criteria are unchanged (38/40; key to
+frame p95 still 2.5 ms). **Decision**: kept; a `w` wrap toggle for the logs
+(criterion 4 → 5) remains in the backlog.
+
 ### I1 — J1: `U` up (criteria 3, 2)
 
 `U` runs `Up` with the defaults of `up -d` (G8: full model with the
@@ -166,7 +230,7 @@ Criteria stand at 4 where the harness is honest about a limit:
 
 | Iteration | What | Criteria |
 |-----------|------|----------|
-| I6 | Light/dark/16-colour goldens (NO_COLOR and ASCII are covered; the theme tokens exist for both backgrounds) | 7 |
+| I6 | 16-colour goldens (dark/light colours are asserted in `colour_test.go`; goldens stay colourless) | 7 |
 | I8 | "Compose file removed under the TUI" banner (only `U`/`W` report the failed load) | 8 |
 | I11 | Containers [2] / Resources [3] panels, CPU/MEM columns (G1, G11), `Stats`, `Config` tabs | 4 |
 | I12 | More verbs: stop/start, recreate, rebuild, open port, shell (`tea.Exec`) | — |
@@ -181,7 +245,8 @@ Criteria stand at 4 where the harness is honest about a limit:
 * Probe timeout (3 s) also bounds the first connection probe: a very slow
   remote context reads as unreachable.
 * C1 control characters (U+0080–U+009F) are not stripped from log text.
-* The adapter decisions of `cmd/compose/tui.go` have no unit test.
+* Of the adapter decisions of `cmd/compose/tui.go` only `targetOptions` is unit
+  tested; the project-vs-list branching of `runTUI` and `newTUIBackend` are not.
 * `U` does not mirror `COMPOSE_REMOVE_ORPHANS`/`COMPOSE_IGNORE_ORPHANS` or the
   stop timeout of `up`; the inherited `--dry-run` is not marked on screen.
 * A label-only project opened while `COMPOSE_FILE` is set loads the working

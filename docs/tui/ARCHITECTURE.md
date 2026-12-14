@@ -11,7 +11,7 @@ internal/tui/
   client/sdk/           real client over api.Compose (the only importer of pkg/api)
   client/fake/          scriptable fake + the 8-service `shop` fixture
   logbuf/               per-service ring buffers, merged tail, line sanitiser
-  theme/                the only place that builds colours; glyph sets
+  theme/                the only place that builds colours: palette, pens, glyph sets
   *.go                  Model/Update/View, pumps, supervisor, keymap
 ```
 
@@ -43,6 +43,30 @@ internal/tui/
   `--ansi never`, `COMPOSE_ANSI=never` or `NO_COLOR`
   (`tea.WithColorProfile(colorprofile.Ascii)`: bold/reverse/faint stay), and
   glyphs/borders fall back to ASCII on a non-UTF-8 locale.
+
+## Look
+
+`theme` holds the Cockpit palette as semantic tokens (dark and light), the
+roles (`Fg`, `Sub`, `Muted`, `Accent`, `OK`, `Warn`, `Err`…) and the surfaces
+text sits on (`Plain`, `Focus`, `Raised`, `Key`, `Danger`, `Caution`, `Good`,
+`AccentFill`). Views never build a colour: they ask the pen of a surface to
+paint a string with a role (`m.th.On(theme.Raised).Bold(theme.Err, "…")`).
+Segments are flat and each starts from a reset, so a filled area (banner,
+selected row, modal) is painted without holes only if every segment and every
+padding space goes through that area's pen (`Pen.Pad`/`Pen.Sp`). Without
+colour the same cues are attributes and glyphs (reverse, faint, heavy border,
+`[Logs]`), and in ASCII mode the chrome is ASCII only.
+
+`widgets.go` holds the few primitives: `panel` (titled border, exactly w×h),
+`hints` (keycap footer, whole hints only), pills, coloured log rows. `view.go`
+lays out the dashboard (services panel sized to its rows, the cards of the
+selected service and of the project, logs, Activity sized to its entries; a
+compact layout below 120×30) and `cards.go` draws the cards. Behind a modal the
+base screen is rendered from a copy of the model with the dimmed theme, which
+keeps `View` pure.
+
+Colour screenshots: `docs/tui/tapes/shots.sh` (VHS) renders every screen from
+`TestShots` (`TUI_SHOTS=<dir>`); `visual.tape` records the real stack.
 
 ## Screens and sessions
 

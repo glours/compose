@@ -12,7 +12,7 @@ docker run --rm \
   -v "$root/bin/build/docker-compose":/usr/local/bin/docker-compose:ro \
   -w "$root" \
   ghcr.io/charmbracelet/vhs "docs/tui/tapes/$1.tape"
-sudo chown -R "$(id -u):$(id -g)" docs/tui/tapes 2>/dev/null || true
+sudo chown -R "$(id -u):$(id -g)" docs/tui/tapes docs/tui/shots 2>/dev/null || true
 # Assertions: every line of <tape>.expect must appear in the recorded text.
 if [ -f "docs/tui/tapes/$1.expect" ]; then
   while IFS= read -r want; do
