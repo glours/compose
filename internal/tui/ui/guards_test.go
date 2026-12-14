@@ -89,6 +89,10 @@ func TestSubsNeverGoBackToAnOlderGeneration(t *testing.T) {
 	late := s.start("logs", 3) // the start that lost the race against the stop
 	assert.Assert(t, late.Err() != nil)
 	assert.NilError(t, s.start("logs", 5).Err())
+
+	live := s.start("logs", 7)
+	s.stop("logs", 6) // a delayed stop of the previous view
+	assert.NilError(t, live.Err(), "does not kill a newer stream")
 }
 
 func TestContainersAnswersAreNotAppliedOutOfOrder(t *testing.T) {

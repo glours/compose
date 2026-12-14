@@ -168,11 +168,11 @@ func (m Model) onOpened(msg openedMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) onContainers(msg containersMsg) (Model, tea.Cmd) {
-	if msg.err != nil {
-		return m.markStale(msg.err)
-	}
 	if msg.project != m.project.Name || msg.seq < m.containersSeq {
 		return m, nil // another project, or an answer overtaken by a newer one
+	}
+	if msg.err != nil {
+		return m.markStale(msg.err)
 	}
 	m.containersSeq = msg.seq
 	m.containers, m.loaded = msg.containers, true

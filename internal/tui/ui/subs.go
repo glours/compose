@@ -30,16 +30,22 @@ import (
 // generation of the model that issued it, and a key never goes back to an older
 // generation: a late start of a superseded stream gets an already cancelled
 // context.
+// entry is a live stream and the generation that started it.
+type entry struct {
+	gen    int
+	cancel context.CancelFunc
+}
+
 type subs struct {
 	root    context.Context
 	mu      sync.Mutex
-	cancels map[string]context.CancelFunc
+	cancels map[string]entry
 	floor   map[string]int
 	seq     atomic.Uint64
 }
 
 func newSubs(root context.Context) *subs {
-	return &subs{root: root, cancels: map[string]context.CancelFunc{}, floor: map[string]int{}}
+	return &subs{root: root, cancels: map[string]entry{}, floor: map[string]int{}}
 }
 
 // next numbers the refreshes in the order their Cmds start.
@@ -55,20 +61,20 @@ func (s *subs) start(key string, gen int) context.Context {
 		return ctx
 	}
 	s.floor[key] = gen
-	if old := s.cancels[key]; old != nil {
-		old()
+	if old, ok := s.cancels[key]; ok {
+		old.cancel()
 	}
-	s.cancels[key] = cancel
+	s.cancels[key] = entry{gen: gen, cancel: cancel}
 	return ctx
 }
 
-// stop cancels the stream registered under key and every start of an older generation.
+// stop cancels the stream registered under key, unless it is newer than gen, and every later start of an older generation.
 func (s *subs) stop(key string, gen int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.floor[key] = max(s.floor[key], gen)
-	if cancel := s.cancels[key]; cancel != nil {
-		cancel()
+	if e, ok := s.cancels[key]; ok && e.gen <= gen { // a newer stream is not ours to stop
+		e.cancel()
 		delete(s.cancels, key)
 	}
 }
@@ -77,8 +83,8 @@ func (s *subs) stop(key string, gen int) {
 func (s *subs) stopAll() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for k, cancel := range s.cancels {
-		cancel()
+	for k, e := range s.cancels {
+		e.cancel()
 		delete(s.cancels, k)
 	}
 }
