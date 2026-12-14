@@ -30,9 +30,12 @@ type column struct {
 	Title    string
 	Priority int
 	Right    bool
+	// Flex marks the column that gives up width first (never column 0 when one is set).
+	Flex bool
+	// Shrink fits a text to a width; the default cuts with an ellipsis at the end.
+	Shrink func(s string, w int) string
 }
 
-// cell is one cell of a row.
 type cell struct {
 	Text string
 	Tok  theme.Token
@@ -74,7 +77,13 @@ func (c cursor) moved(delta, n, height int) cursor {
 	return c.clamp(n, height)
 }
 
-// layoutColumns picks the columns that fit in width and their widths.
+const (
+	gutterWidth = 2 // cursor marker and a space
+	columnGap   = 2
+)
+
+// layoutColumns decides which columns fit in width and how wide they are: the
+// least important are dropped first, then the flex column (or the first one) shrinks.
 func layoutColumns(cols []column, rows []row, width int) (keep []int, widths []int) {
 	full := make([]int, len(cols))
 	for i, c := range cols {
@@ -88,9 +97,9 @@ func layoutColumns(cols []column, rows []row, width int) (keep []int, widths []i
 		keep[i] = i
 	}
 	total := func() int {
-		t := 0
+		t := columnGap * (len(keep) - 1)
 		for _, i := range keep {
-			t += full[i] + 1
+			t += full[i]
 		}
 		return t
 	}
@@ -114,13 +123,24 @@ func layoutColumns(cols []column, rows []row, width int) (keep []int, widths []i
 		widths[k] = full[i]
 	}
 	if over := total() - width; over > 0 {
-		widths[0] = max(4, widths[0]-over)
+		target := 0
+		for k, i := range keep {
+			if cols[i].Flex {
+				target = k
+			}
+		}
+		widths[target] = max(4, widths[target]-over)
 	}
 	return keep, widths
 }
 
-func pad(s string, w int, right bool) string {
-	s = ansi.Truncate(s, w, "…")
+func pad(s string, w int, right bool, shrink func(string, int) string) string {
+	if ansi.StringWidth(s) > w {
+		if shrink != nil {
+			s = shrink(s, w)
+		}
+		s = ansi.Truncate(s, w, "…")
+	}
 	gap := strings.Repeat(" ", max(0, w-ansi.StringWidth(s)))
 	if right {
 		return gap + s
@@ -128,32 +148,35 @@ func pad(s string, w int, right bool) string {
 	return s + gap
 }
 
-// renderTable renders the header and the visible rows as lines of exactly width cells.
+// renderTable draws the header row and the visible rows. The selected row keeps
+// the colour of its cells: it is told apart by the marker, bold and a subtle background.
 func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, height int) []string {
-	inner := width - 1 // one-cell gutter holding the cursor marker
-	keep, widths := layoutColumns(cols, rows, inner)
+	keep, widths := layoutColumns(cols, rows, max(1, width-gutterWidth))
 	line := func(texts func(i int) (string, theme.Token), selected bool) string {
 		var b strings.Builder
 		for k, i := range keep {
 			text, tok := texts(i)
-			cellText := pad(text, widths[k], cols[i].Right) + " "
-			if selected {
-				b.WriteString(cellText)
-			} else {
-				b.WriteString(th.Style(tok).Render(cellText))
+			if k > 0 {
+				b.WriteString(strings.Repeat(" ", columnGap))
 			}
+			st := th.Style(tok)
+			if selected {
+				st = st.Inherit(th.SelectedRow())
+			}
+			b.WriteString(st.Render(pad(text, widths[k], cols[i].Right, cols[i].Shrink)))
 		}
-		out := ansi.Truncate(b.String(), inner, "")
-		out += strings.Repeat(" ", max(0, inner-ansi.StringWidth(out)))
+		out := b.String()
+		marker := "  "
 		if selected {
-			return th.Selected().Render(">" + ansi.Strip(out))
+			marker = th.Style(theme.Accent).Inherit(th.SelectedRow()).Render(th.Cursor()) + th.SelectedRow().Render(" ")
+			out += th.SelectedRow().Render(strings.Repeat(" ", max(0, width-gutterWidth-ansi.StringWidth(out))))
 		}
-		return " " + out
+		return marker + out
 	}
 
 	lines := make([]string, 0, height)
-	header := line(func(i int) (string, theme.Token) { return cols[i].Title, theme.Plain }, false)
-	lines = append(lines, th.Header().Render(ansi.Strip(header)))
+	head := line(func(i int) (string, theme.Token) { return cols[i].Title, theme.Muted }, false)
+	lines = append(lines, th.Header().Render(ansi.Strip(head)))
 	end := min(len(rows), cur.Offset+height-1)
 	for ri := cur.Offset; ri < end; ri++ {
 		r := rows[ri]

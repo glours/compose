@@ -117,6 +117,33 @@ func (t Theme) Header() lipgloss.Style { return lipgloss.NewStyle().Bold(true) }
 // Selected is the style of the row under the cursor.
 func (t Theme) Selected() lipgloss.Style { return lipgloss.NewStyle().Reverse(true) }
 
+// SelectedRow is the style of the row under the cursor: bold with a subtle
+// background, applied under the cell colours (a reverse bar would hide them).
+func (t Theme) SelectedRow() lipgloss.Style {
+	s := lipgloss.NewStyle().Bold(true)
+	if t.NoColor {
+		return s
+	}
+	return s.Background(t.pick("254", "237"))
+}
+
+// Keycap is the style of a key in the footer and the help.
+func (t Theme) Keycap() lipgloss.Style {
+	s := lipgloss.NewStyle().Bold(true)
+	if t.NoColor {
+		return s
+	}
+	return s.Foreground(t.pick("4", "14")).Background(t.pick("254", "238"))
+}
+
+// Cursor is the gutter marker of the selected row.
+func (t Theme) Cursor() string {
+	if t.ASCII {
+		return ">"
+	}
+	return "▸"
+}
+
 // ServiceHue is the stable colour of the n-th service in log prefixes.
 func (t Theme) ServiceHue(n int) lipgloss.Style {
 	if t.NoColor {

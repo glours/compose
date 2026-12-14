@@ -57,3 +57,26 @@ criterion 7 (visual hierarchy) **4** (not 5). Σ 31 → **28**.
   `TestEscFromServicesReturnsToTheList`, `TestCwdProjectNotCreatedIsStillListed`; J4 = 3.
 * **Grid before → after**: unchanged (every journey stays ≤ 6). Kept: a human directive.
 * **Decision**: keep.
+
+#### IB — one layout, keycap footer, `?` help, header without hints
+
+* **Gap**: item 3. The only help was a legend squeezed into the header (truncated at
+  200×50 to `<enter>open <esc>back <q>quit`); a dead `enter open` was advertised on
+  services; no `?`.
+* **Hypothesis**: a footer that wraps and never truncates, generated from the same
+  table that dispatches keys, plus a help overlay, make every key discoverable.
+* **Change**: `bindings` is the single source of dispatch, footer and help (`lookup`,
+  `dispatch`, `viewBindings`); `layout()` is the only vertical split (header 1, body,
+  flash 1, footer 1–3 rows) used by rendering and cursor arithmetic; keycap footer
+  (items dropped by priority, never cut; `? help  q quit` as the last resort); `?`
+  overlay (swallows every other key, scrolls, marks disabled keys in read-only mode,
+  status glyph legend); one-line header whose right side (engine, version, badges) is
+  never cut; breadcrumbs moved to the bottom border; selected row = marker + bold +
+  subtle background, cell colours kept (no reverse-video bar).
+* **Verification**: `TestBindingsAreUniquePerView`, `TestEveryBindingIsHandled` (no dead
+  key can be advertised), `TestFooterNeverTruncatesAnItem` (80/100/120/200 × 2/3 rows),
+  `TestFooterWrapsInsteadOfTruncating`, `TestLayoutAgreesWithTheCursorArithmetic`,
+  `TestHeaderKeepsTheEngineStatus`, `TestHelp*`, `TestSelectedRowKeepsTheCellColours`;
+  goldens `services-*`, `projects-*`, `help-{projects,services}-{80x24,200x50}`.
+* **Grid before → after**: 2 discoverability 2 → 4; 7 hierarchy 4 → 5. Σ 28 → 31.
+* **Decision**: keep.

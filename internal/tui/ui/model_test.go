@@ -33,7 +33,7 @@ func TestServicesViewLoads(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
 	screen := h.screen()
-	for _, want := range []string{"services(shop)[8]", "✗ api", "unhealthy", "✔ cache", "● mail", "2/2", "<r>restart"} {
+	for _, want := range []string{"services(shop)[8]", "✗ api", "unhealthy", "✔ cache", "● mail", "2/2", " r  restart"} {
 		assert.Assert(t, strings.Contains(screen, want), "missing %q in:\n%s", want, screen)
 	}
 }
@@ -158,7 +158,7 @@ func TestReadOnlyDisablesRestart(t *testing.T) {
 	f := fake.New()
 	h := newHarness(t, f, func(o *Options) { o.ReadOnly = true })
 	h.loaded()
-	assert.Assert(t, !strings.Contains(h.screen(), "<r>restart"), "legend hides mutating keys")
+	assert.Assert(t, !strings.Contains(h.screen(), " r  restart"), "legend hides mutating keys")
 	assert.Assert(t, strings.Contains(h.screen(), "READ-ONLY"))
 	h.press("r")
 	assert.Equal(t, len(f.Actions()), 0)
@@ -224,7 +224,7 @@ func TestNoProjectOpensProjectsView(t *testing.T) {
 	h.press("j", "j", "j", "enter") // shop
 	h.until("opened", func(m Model) bool { return m.hasProject && m.loaded })
 	assert.Equal(t, h.m.view(), viewServices)
-	assert.Assert(t, strings.Contains(h.screen(), "<projects> <shop> <services>"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "projects › shop › services"), h.screen())
 	h.press("esc")
 	assert.Equal(t, h.m.view(), viewProjects)
 }

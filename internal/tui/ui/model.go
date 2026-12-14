@@ -144,6 +144,8 @@ type Model struct {
 	running       int
 	containersSeq uint64
 	quitArmed     bool
+	help          bool
+	helpOff       int
 	psPending     bool
 	retrying      bool
 	lastEventAt   time.Time

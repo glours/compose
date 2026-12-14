@@ -52,7 +52,7 @@ func sanitize(s string) string {
 // maxLineBytes bounds the memory of the log ring: lines are cut when they enter it.
 const maxLineBytes = 8 << 10
 
-func (m Model) logsHeight() int { return max(1, m.h-5-2) }
+func (m Model) logsHeight() int { return max(1, m.layout().bodyRows-2) }
 
 // shortName is a container name without the project prefix: "api-1".
 func (m Model) shortName(l logEntry) string {
@@ -81,7 +81,7 @@ func (m Model) logsLines(width, height int) []string {
 			out = append(out, m.th.Style(theme.Muted).Render(ansi.Truncate("── "+l.Text+" ──", width, "…")))
 			continue
 		}
-		name := pad(m.shortName(l), prefix, false)
+		name := pad(m.shortName(l), prefix, false, nil)
 		hue := slices.Index(services, l.Service)
 		out = append(out, ansi.Truncate(m.th.ServiceHue(max(hue, 0)).Render(name)+"  "+l.Text, width, "…"))
 	}

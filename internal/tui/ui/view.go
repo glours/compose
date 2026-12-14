@@ -30,8 +30,6 @@ import (
 const (
 	minWidth  = 80
 	minHeight = 24
-	// headerLeft is the width of the context block of the header.
-	headerLeft = 34
 )
 
 // View implements tea.Model.
@@ -46,75 +44,58 @@ func (m Model) render() string {
 	if m.w < minWidth || m.h < minHeight {
 		return fmt.Sprintf("terminal too small (needs %d×%d, have %d×%d)", minWidth, minHeight, m.w, m.h)
 	}
+	lay := m.layout()
+	body := m.body(lay.bodyRows)
+	if m.help {
+		box, x, y := m.helpBox(lay.bodyRows)
+		body = overlay(body, box, x, y, m.w)
+	}
 	lines := make([]string, 0, m.h)
-	lines = append(lines, m.header()...)
-	lines = append(lines, "")
-	lines = append(lines, m.body(m.h-5)...)
-	lines = append(lines, m.crumbs(), m.flashLine())
+	lines = append(lines, m.header())
+	lines = append(lines, body...)
+	lines = append(lines, m.flashLine())
+	lines = append(lines, lay.footer...)
 	for i, l := range lines {
 		lines[i] = ansi.Truncate(l, m.w, "")
 	}
 	return strings.Join(lines, "\n")
 }
 
-func (m Model) header() []string {
+// header is one line: what we are looking at on the left, the engine and the
+// mode badges on the right, which are never cut.
+func (m Model) header() string {
 	engine := m.th.Style(theme.OK).Render(m.th.Glyph(theme.Running)) + " engine"
+	if v := m.engine.info.Version; v != "" {
+		engine += " " + v
+	}
 	if m.stale {
 		engine = m.th.Style(theme.Error).Render(m.th.Glyph(theme.Failed)) + " engine down"
 	}
-	name := "no project"
-	if m.hasProject {
-		name = m.project.Name
-	}
-	ctx := m.engine.info.Context
-	line1 := " " + name
-	if ctx != "" {
-		line1 += " · " + ctx
-	}
-	line1 += " · " + engine
-
-	var line2 strings.Builder
-	line2.WriteString(" ")
-	switch {
-	case m.hasProject && m.project.LabelOnly:
-		line2.WriteString("label-only")
-	case m.hasProject && len(m.project.ConfigFiles) > 0:
-		line2.WriteString(filepath.Base(m.project.ConfigFiles[0]))
-	}
+	var right strings.Builder
+	right.WriteString(engine)
 	for _, b := range []struct {
 		on  bool
 		txt string
 		tok theme.Token
 	}{{m.opts.ReadOnly, "READ-ONLY", theme.Warn}, {m.opts.DryRun, "DRY-RUN", theme.Warn}, {m.stale, "STALE", theme.Error}} {
 		if b.on {
-			line2.WriteString(" " + m.th.Style(b.tok).Bold(true).Render(b.txt))
+			right.WriteString("  " + m.th.Style(b.tok).Bold(true).Render(b.txt))
 		}
 	}
-
-	leg1, leg2 := splitLegend(legend(m.view(), m.opts.ReadOnly), m.w-headerLeft-1)
-	return []string{
-		padTo(line1, headerLeft) + leg1,
-		padTo(line2.String(), headerLeft) + leg2,
+	name := "projects"
+	if m.view() != viewProjects && m.hasProject {
+		name = m.project.Name
 	}
+	left := " " + m.th.Header().Render(name)
+	if ctx := m.engine.info.Context; ctx != "" {
+		left += m.th.Style(theme.Muted).Render(" · " + ctx)
+	}
+	return padTo(left, m.w-ansi.StringWidth(right.String())-2) + "  " + right.String()
 }
 
 func padTo(s string, w int) string {
 	s = ansi.Truncate(s, w, "…")
 	return s + strings.Repeat(" ", max(0, w-ansi.StringWidth(s)))
-}
-
-// splitLegend packs the legend items on two lines of at most width cells.
-func splitLegend(items []string, width int) (string, string) {
-	var l1, l2 string
-	for _, it := range items {
-		switch {
-		case l2 == "" && ansi.StringWidth(l1)+ansi.StringWidth(it) < width:
-			l1 += it + " "
-		default:
-			l2 += it + " "
-		}
-	}
-	return strings.TrimSpace(l1), strings.TrimSpace(l2)
 }
 
 func (m Model) body(h int) []string {
@@ -133,12 +114,22 @@ func (m Model) body(h int) []string {
 		title := "logs(" + strings.Join(m.logs.targets, ",") + ")"
 		return m.frame(title, right, m.logsLines(m.w-2, inner), h)
 	default:
-		right := ""
+		var right []string
+		switch {
+		case m.project.LabelOnly:
+			right = append(right, "label-only")
+		case len(m.project.ConfigFiles) > 0:
+			f := filepath.Base(m.project.ConfigFiles[0])
+			if n := len(m.project.ConfigFiles); n > 1 {
+				f += fmt.Sprintf(" +%d", n-1)
+			}
+			right = append(right, f)
+		}
 		if m.stale {
-			right = "stale"
+			right = append(right, "stale")
 		}
 		title := fmt.Sprintf("services(%s)[%d]", m.project.Name, len(m.serviceRows()))
-		return m.frame(title, right, m.servicesTable(m.w-2, inner), h)
+		return m.frame(title, strings.Join(right, " · "), m.servicesTable(m.w-2, inner), h)
 	}
 }
 
@@ -166,23 +157,30 @@ func (m Model) frame(title, right string, lines []string, h int) []string {
 		l = ansi.Truncate(l, inner, "")
 		out = append(out, b[3]+l+strings.Repeat(" ", max(0, inner-ansi.StringWidth(l)))+b[3])
 	}
-	out = append(out, b[4]+strings.Repeat(b[1], inner)+b[5])
+	bottom := b[1] + " " + m.th.Style(theme.Muted).Render(m.crumbs()) + " "
+	bottom += strings.Repeat(b[1], max(0, inner-ansi.StringWidth(bottom)))
+	out = append(out, b[4]+ansi.Truncate(bottom, inner, "")+b[5])
 	return out
 }
 
+// crumbs is the path of views that led here, for the bottom border of the frame.
 func (m Model) crumbs() string {
+	sep := " › "
+	if m.th.ASCII {
+		sep = " > "
+	}
 	var parts []string
 	for _, v := range m.stack {
 		switch v {
 		case viewProjects:
-			parts = append(parts, "<projects>")
+			parts = append(parts, "projects")
 		case viewServices:
-			parts = append(parts, "<"+m.project.Name+">", "<services>")
+			parts = append(parts, m.project.Name, "services")
 		case viewLogs:
-			parts = append(parts, "<logs>")
+			parts = append(parts, "logs")
 		}
 	}
-	return " " + m.th.Style(theme.Muted).Render(strings.Join(parts, " "))
+	return strings.Join(parts, sep)
 }
 
 func (m Model) flashLine() string {

@@ -1,0 +1,24 @@
+ projects · desktop-linux                                          ● engine 29.0
+┌─projects[4] ─────────────────────────────────────────────────────────────────┐
+│  ┌────────────────────────────────────────────────────────────────────────┐  │
+│▸ │ Keys — projects                                                        │  │
+│  │                                                                        │  │
+│  │  ⏎          Open the project                                           │  │
+│  │                                                                        │  │
+│  │  j   ↓      Move down (logs: towards newer lines)                      │  │
+│  │  G   end    Jump to the last row (logs: and follow)                    │  │
+│  │  k   ↑      Move up (logs: towards older lines)                        │  │
+│  │  g   home   Jump to the first row                                      │  │
+│  │  PgDn       Page down                                                  │  │
+│  │  PgUp       Page up                                                    │  │
+│  │                                                                        │  │
+│  │  ?          Show or hide this help                                     │  │
+│  │  q          Quit (ctrl+c quits at once)                                │  │
+│  │                                                                        │  │
+│  │ Status                                                                 │  │
+│  │ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
+│  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
+│  └─ ? or esc closes ──────────────────────────────────────────────────────┘  │
+└─ projects ───────────────────────────────────────────────────────────────────┘
+
+  ⏎  open   j/k  move   G  end   ?  help   q  quit

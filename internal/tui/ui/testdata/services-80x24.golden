@@ -1,23 +1,24 @@
- shop · desktop-linux · ● engine  <enter>open <r>restart <l>logs <esc>back
- compose.yaml                     <q>quit
+ shop · desktop-linux                                              ● engine 29.0
+┌─services(shop)[8] ───────────────────────────────────────────── compose.yaml ┐
+│  SERVICE   STATE    HEALTH     REPL  PORTS        IMAGE                      │
+│▸ ✗ api     running  unhealthy  1/1   8080→8080    shop-api                   │
+│  ✔ cache   running  healthy    1/1   -            shop-cache                 │
+│  ✔ db      running  healthy    1/1   -            shop-db                    │
+│  ● mail    running  -          1/1   8025→8025    shop-mail                  │
+│  ✔ proxy   running  healthy    1/1   80,443       shop-proxy                 │
+│  ✔ queue   running  healthy    1/1   15672→15672  shop-queue                 │
+│  ✔ web     running  healthy    1/1   3000→3000    shop-web                   │
+│  ● worker  running  -          2/2   -            shop-worker                │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└─ projects › shop › services ─────────────────────────────────────────────────┘
 
-┌─services(shop)[8] ───────────────────────────────────────────────────────────┐
-│ SERVICE  STATE   HEALTH    REPL PORTS       IMAGE                            │
-│>✗ api    running unhealthy 1/1  8080→8080   shop-api                         │
-│ ✔ cache  running healthy   1/1  -           shop-cache                       │
-│ ✔ db     running healthy   1/1  -           shop-db                          │
-│ ● mail   running -         1/1  8025→8025   shop-mail                        │
-│ ✔ proxy  running healthy   1/1  80,443      shop-proxy                       │
-│ ✔ queue  running healthy   1/1  15672→15672 shop-queue                       │
-│ ✔ web    running healthy   1/1  3000→3000   shop-web                         │
-│ ● worker running -         2/2  -           shop-worker                      │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-└──────────────────────────────────────────────────────────────────────────────┘
- <projects> <shop> <services>
+  r  restart   l  logs   j/k  move   G  end   esc  back   ?  help   q  quit

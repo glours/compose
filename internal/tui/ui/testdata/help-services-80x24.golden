@@ -1,0 +1,24 @@
+ shop · desktop-linux                                              ● engine 29.0
+┌─s┌────────────────────────────────────────────────────────────────────────┐l ┐
+│  │ Keys — services                                                        │  │
+│▸ │                                                                        │  │
+│  │  r          Restart the service                                        │  │
+│  │  l          Follow the logs of the service                             │  │
+│  │                                                                        │  │
+│  │  j   ↓      Move down (logs: towards newer lines)                      │  │
+│  │  G   end    Jump to the last row (logs: and follow)                    │  │
+│  │  k   ↑      Move up (logs: towards older lines)                        │  │
+│  │  g   home   Jump to the first row                                      │  │
+│  │  PgDn       Page down                                                  │  │
+│  │  PgUp       Page up                                                    │  │
+│  │                                                                        │  │
+│  │  esc        Go back                                                    │  │
+│  │  ?          Show or hide this help                                     │  │
+│  │  q          Quit (ctrl+c quits at once)                                │  │
+│  │                                                                        │  │
+│  │ Status                                                                 │  │
+│  │ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
+│  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
+└─ └─ ? or esc closes ──────────────────────────────────────────────────────┘──┘
+
+  r  restart   l  logs   j/k  move   G  end   esc  back   ?  help   q  quit

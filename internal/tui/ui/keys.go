@@ -17,7 +17,6 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
@@ -26,34 +25,100 @@ import (
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
 )
 
-// binding is one entry of the keymap; the header legend and the help are
-// generated from this table so they cannot drift from the behaviour.
+type actionID int
+
+const (
+	actDown actionID = iota + 1
+	actUp
+	actTop
+	actBottom
+	actPgDown
+	actPgUp
+	actOpen
+	actBack
+	actRestart
+	actLogs
+	actFollow
+	actHelp
+	actQuit
+)
+
+// group orders the footer and the help: what you do, how you move, the rest.
+type group int
+
+const (
+	groupAct group = iota
+	groupNav
+	groupGlobal
+)
+
+// binding is one entry of the keymap. Dispatch, footer and help are all
+// generated from this table, so they cannot drift from the behaviour.
 type binding struct {
-	Key      string
-	Label    string
-	Views    []viewID
+	ID actionID
+	// Keys are tea.KeyPressMsg.String() values; the first one is shown first.
+	Keys []string
+	// Cap is the keycap in the footer and Label its text; an empty Cap keeps the binding out of the footer.
+	Cap, Label string
+	// Help is the sentence of the help overlay.
+	Help string
+	// Views the binding applies to; nil means every view.
+	Views []viewID
+	Group group
+	// Prio is 1 for keys always shown in the footer, 2 when there is room, 3 for the help only.
+	Prio     int
 	Mutating bool
 }
 
+var (
+	listViews = []viewID{viewProjects, viewServices}
+	allViews  = []viewID{viewProjects, viewServices, viewLogs}
+)
+
 var bindings = []binding{
-	{Key: "enter", Label: "open", Views: []viewID{viewProjects, viewServices}},
-	{Key: "r", Label: "restart", Views: []viewID{viewServices}, Mutating: true},
-	{Key: "l", Label: "logs", Views: []viewID{viewServices}},
-	{Key: "s", Label: "follow", Views: []viewID{viewLogs}},
-	{Key: "G", Label: "end", Views: []viewID{viewLogs}},
-	{Key: "esc", Label: "back", Views: []viewID{viewProjects, viewServices, viewLogs}},
-	{Key: "q", Label: "quit", Views: []viewID{viewProjects, viewServices, viewLogs}},
+	{ID: actOpen, Keys: []string{"enter"}, Cap: "enter", Label: "open", Help: "Open the project", Views: []viewID{viewProjects}, Group: groupAct, Prio: 1},
+	{ID: actRestart, Keys: []string{"r"}, Cap: "r", Label: "restart", Help: "Restart the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1, Mutating: true},
+	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
+	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
+	{ID: actBottom, Keys: []string{"G", "end"}, Cap: "G", Label: "end", Help: "Jump to the last row (logs: and follow)", Views: allViews, Group: groupNav, Prio: 2},
+	{ID: actDown, Keys: []string{"j", "down"}, Cap: "j/k", Label: "move", Help: "Move down (logs: towards newer lines)", Views: allViews, Group: groupNav, Prio: 1},
+	{ID: actUp, Keys: []string{"k", "up"}, Help: "Move up (logs: towards older lines)", Views: allViews, Group: groupNav, Prio: 3},
+	{ID: actTop, Keys: []string{"g", "home"}, Help: "Jump to the first row", Views: listViews, Group: groupNav, Prio: 3},
+	{ID: actPgDown, Keys: []string{"pgdown"}, Help: "Page down", Views: allViews, Group: groupNav, Prio: 3},
+	{ID: actPgUp, Keys: []string{"pgup"}, Help: "Page up", Views: allViews, Group: groupNav, Prio: 3},
+	{ID: actBack, Keys: []string{"esc"}, Cap: "esc", Label: "back", Help: "Go back", Views: []viewID{viewServices, viewLogs}, Group: groupGlobal, Prio: 1},
+	{ID: actHelp, Keys: []string{"?"}, Cap: "?", Label: "help", Help: "Show or hide this help", Group: groupGlobal, Prio: 1},
+	{ID: actQuit, Keys: []string{"q"}, Cap: "q", Label: "quit", Help: "Quit (ctrl+c quits at once)", Group: groupGlobal, Prio: 1},
 }
 
-// legend renders the keys that apply to a view.
-func legend(v viewID, readOnly bool) []string {
-	var out []string
-	for _, b := range bindings {
-		if !slices.Contains(b.Views, v) || (b.Mutating && readOnly) {
-			continue
+func (b binding) appliesTo(v viewID) bool { return b.Views == nil || slices.Contains(b.Views, v) }
+
+// lookup resolves a key: the bindings of the view win over the global ones.
+func lookup(v viewID, key string) (binding, bool) {
+	for _, global := range []bool{false, true} {
+		for _, b := range bindings {
+			if (b.Views == nil) == global && b.appliesTo(v) && slices.Contains(b.Keys, key) {
+				return b, true
+			}
 		}
-		out = append(out, fmt.Sprintf("<%s>%s", b.Key, b.Label))
 	}
+	return binding{}, false
+}
+
+// viewBindings are the bindings that apply to a view, in the order of the footer.
+func viewBindings(v viewID, readOnly bool) []binding {
+	var out []binding
+	for _, b := range bindings {
+		if b.appliesTo(v) && (!b.Mutating || !readOnly) {
+			out = append(out, b)
+		}
+	}
+	slices.SortStableFunc(out, func(a, b binding) int {
+		if a.Group != b.Group {
+			return int(a.Group) - int(b.Group)
+		}
+		return a.Prio - b.Prio
+	})
 	return out
 }
 
@@ -72,18 +137,38 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	case m.w < minWidth || m.h < minHeight:
 		return m, nil // the screen shows only the "too small" notice: do not act on what cannot be seen
 	}
-	switch m.view() {
-	case viewProjects:
-		return m.projectsKey(key)
-	case viewServices:
-		return m.servicesKey(key)
-	case viewLogs:
-		return m.logsKey(key)
+	if m.help {
+		return m.helpKey(key), nil
 	}
-	return m, nil
+	b, ok := lookup(m.view(), key)
+	if !ok {
+		return m, nil
+	}
+	if b.Mutating && m.opts.ReadOnly {
+		return m.setFlash(flashWarn, "read-only mode: "+b.Label+" is disabled", ""), nil
+	}
+	next, cmd, _ := m.dispatch(b.ID)
+	return next, cmd
 }
 
-func (m Model) tableHeight() int { return max(1, m.h-5-2-1) } // frame lines minus borders and the header row
+// dispatch performs an action in the current view; handled is false when the view has no use for it.
+func (m Model) dispatch(id actionID) (_ Model, _ tea.Cmd, handled bool) {
+	if id == actHelp {
+		m.help, m.helpOff = true, 0
+		return m, nil, true
+	}
+	switch m.view() {
+	case viewProjects:
+		return m.projectsAction(id)
+	case viewServices:
+		return m.servicesAction(id)
+	case viewLogs:
+		return m.logsAction(id)
+	}
+	return m, nil, false
+}
+
+func (m Model) tableHeight() int { return max(1, m.layout().bodyRows-3) } // frame borders and the header row
 
 // selectedService is the service under the cursor.
 func (m Model) selectedService() (serviceRow, bool) {
@@ -94,30 +179,42 @@ func (m Model) selectedService() (serviceRow, bool) {
 	return rows[m.svcCur.Row], true
 }
 
-func (m Model) servicesKey(key string) (Model, tea.Cmd) {
-	n, h := len(m.serviceRows()), m.tableHeight()
-	switch key {
-	case "j", "down":
-		m.svcCur = m.svcCur.moved(1, n, h)
-	case "k", "up":
-		m.svcCur = m.svcCur.moved(-1, n, h)
-	case "g", "home":
-		m.svcCur = m.svcCur.moved(-n, n, h)
-	case "G", "end":
-		m.svcCur = m.svcCur.moved(n, n, h)
-	case "pgdown":
-		m.svcCur = m.svcCur.moved(h, n, h)
-	case "pgup":
-		m.svcCur = m.svcCur.moved(-h, n, h)
-	case "esc":
-		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
-		return m, stacksCmd(m.client, m.subs) // the list shows the state the project is in now
-	case "r":
-		return m.restart()
-	case "l":
-		return m.openLogs()
+// moveCursor applies a navigation action to a cursor over n rows.
+func moveCursor(c cursor, id actionID, n, h int) (cursor, bool) {
+	switch id {
+	case actDown:
+		return c.moved(1, n, h), true
+	case actUp:
+		return c.moved(-1, n, h), true
+	case actTop:
+		return c.moved(-n, n, h), true
+	case actBottom:
+		return c.moved(n, n, h), true
+	case actPgDown:
+		return c.moved(h, n, h), true
+	case actPgUp:
+		return c.moved(-h, n, h), true
 	}
-	return m, nil
+	return c, false
+}
+
+func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
+	var moved bool
+	if m.svcCur, moved = moveCursor(m.svcCur, id, len(m.serviceRows()), m.tableHeight()); moved {
+		return m, nil, true
+	}
+	switch id {
+	case actBack:
+		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
+		return m, stacksCmd(m.client, m.subs), true // the list shows the state the project is in now
+	case actRestart:
+		next, cmd := m.restart()
+		return next, cmd, true
+	case actLogs:
+		next, cmd := m.openLogs()
+		return next, cmd, true
+	}
+	return m, nil, false
 }
 
 func (m Model) restart() (Model, tea.Cmd) {
@@ -133,7 +230,7 @@ func (m Model) restart() (Model, tea.Cmd) {
 	a := cc.Action{Verb: cc.VerbRestart, Project: m.project.Name, Services: []string{svc.Name}}
 	m.opSeq++
 	m.running++
-	m.opLabel = fmt.Sprintf("%s %s", a.Verb, strings.Join(a.Services, " "))
+	m.opLabel = string(a.Verb) + " " + strings.Join(a.Services, " ")
 	m = m.setFlash(flashInfo, "↻ "+m.opLabel+"…", "$ "+a.CLI())
 	return m, runCmd(m.client, m.subs, m.opSeq, a, m.opts.Clock)
 }
@@ -149,30 +246,32 @@ func (m Model) openLogs() (Model, tea.Cmd) {
 	return m, startLogsCmd(m.client, m.subs, m.logsGen, m.project.Name, req, m.opts.LogInterval, 2000)
 }
 
-func (m Model) logsKey(key string) (Model, tea.Cmd) {
+func (m Model) logsAction(id actionID) (Model, tea.Cmd, bool) {
 	h := m.logsHeight()
-	switch key {
-	case "esc":
+	switch id {
+	case actBack:
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		m.logsGen++ // anything still in flight is stale
-		return m, stopCmd(m.subs, "logs", m.logsGen)
-	case "s":
+		return m, stopCmd(m.subs, "logs", m.logsGen), true
+	case actFollow:
 		m.logs.follow = !m.logs.follow
 		if m.logs.follow {
 			m.logs.fromEnd = 0
 		}
-	case "G", "end":
+	case actBottom:
 		m.logs.follow, m.logs.fromEnd = true, 0
-	case "k", "up":
+	case actUp:
 		m = m.scrollLogs(1)
-	case "j", "down":
+	case actDown:
 		m = m.scrollLogs(-1)
-	case "pgup":
+	case actPgUp:
 		m = m.scrollLogs(h)
-	case "pgdown":
+	case actPgDown:
 		m = m.scrollLogs(-h)
+	default:
+		return m, nil, false
 	}
-	return m, nil
+	return m, nil, true
 }
 
 // scrollLogs moves the viewport back (positive) or forward; going back stops following.
@@ -185,27 +284,22 @@ func (m Model) scrollLogs(delta int) Model {
 	return m
 }
 
-func (m Model) projectsKey(key string) (Model, tea.Cmd) {
+func (m Model) projectsAction(id actionID) (Model, tea.Cmd, bool) {
 	rows := m.projectRows()
-	n, h := len(rows), m.tableHeight()
-	switch key {
-	case "j", "down":
-		m.projCur = m.projCur.moved(1, n, h)
-	case "k", "up":
-		m.projCur = m.projCur.moved(-1, n, h)
-	case "g", "home":
-		m.projCur = m.projCur.moved(-n, n, h)
-	case "G", "end":
-		m.projCur = m.projCur.moved(n, n, h)
-	case "enter":
-		if m.projCur.Row >= n {
-			return m, nil
-		}
-		r := rows[m.projCur.Row]
-		if r.Model != nil {
-			return m.openProject(*r.Model)
-		}
-		return m, openCmd(m.client, m.subs, r.Stack)
+	var moved bool
+	if m.projCur, moved = moveCursor(m.projCur, id, len(rows), m.tableHeight()); moved {
+		return m, nil, true
 	}
-	return m, nil
+	if id != actOpen {
+		return m, nil, false
+	}
+	if m.projCur.Row >= len(rows) {
+		return m, nil, true
+	}
+	r := rows[m.projCur.Row]
+	if r.Model != nil {
+		next, cmd := m.openProject(*r.Model)
+		return next, cmd, true
+	}
+	return m, openCmd(m.client, m.subs, r.Stack), true
 }
