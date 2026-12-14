@@ -61,7 +61,7 @@ func browser(t *testing.T) *harness {
 func TestBrowseOpensOnTheWorkingDirectory(t *testing.T) {
 	h := browser(t)
 	screen := h.screen()
-	assert.Assert(t, strings.Contains(screen, "open(~/shop)[3]"), screen)
+	assert.Assert(t, strings.Contains(screen, "open · ~/shop"), screen)
 	assert.Assert(t, strings.Contains(screen, "▶ open this directory"), screen)
 	assert.Assert(t, strings.Contains(screen, "compose.yaml · .env"), screen)
 	assert.Assert(t, h.m.browse.rows()[h.m.browse.cur.Row].This, "the directory of a project is preselected")

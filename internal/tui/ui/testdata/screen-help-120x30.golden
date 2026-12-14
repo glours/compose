@@ -1,0 +1,30 @@
+  ◆ compose  projects › shop › services  │ ~/shop  compose.yaml                   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention                                                  l  logs  r  restart 
+╭─ services · shop ──────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────── service ─╮
+│   SERVICE  STATE      HEALTH     REPL  PORTS        IMAGE           │ │  ✗ running   unhealthy                       │
+│ ▸ api      ✗ running╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮                     │
+│   cache    ✔ running│ Actions                                                                  │f 1                  │
+│   db       ✔ running│  o          Browse the file system for a Compose file or project         │                     │
+│   mail     ● running│  r          Restart the service                                          │                     │
+│   proxy    ✔ running│  l          Follow the logs of the service                               │                     │
+│   queue    ✔ running│                                                                          │                     │
+│   web      ✔ running│ Move                                                                     │                     │
+│   worker   ● running│  j   ↓      Move down (logs: towards newer lines)                        │                     │
+│                     │  G   end    Jump to the last row (logs: and follow)                      │                     │
+╰─────────────────────│  k   ↑      Move up (logs: towards older lines)                          │─────────────────────╯
+╭─ activity ──────────│  g   home   Jump to the first row                                        │ents and operations ─╮
+│ Nothing yet: contain│  PgDn       Page down (PgUp: page up)                                    │                     │
+│                     │                                                                          │                     │
+│                     │ Anywhere                                                                 │                     │
+│                     │  esc        Go back                                                      │                     │
+╰─────────────────────│  ?          Show or hide this help                                       │─────────────────────╯
+                      │  q          Quit (ctrl+c quits at once)                                  │                      
+                      │                                                                          │                      
+                      │ Status                                                                   │                      
+                      │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                      
+                      │ ✗ failed   ■ stopped   ‖ paused   · not created                          │                      
+                      ╰──────────────────────────────────────────────────────────────────────────╯                      
+                                                                                                                        
+                                                                                                                        
+                                                                              8 services · 9 containers  │  ✗ 1 failing 
+  o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                           

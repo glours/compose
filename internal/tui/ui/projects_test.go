@@ -104,6 +104,6 @@ func TestProjectDetailsFollowTheSelection(t *testing.T) {
 	h.resize(200, 50)
 	h.press("j", "j")
 	screen := h.screen()
-	assert.Assert(t, strings.Contains(screen, "split") && strings.Contains(screen, "+1 more"), screen)
-	assert.Assert(t, strings.Contains(screen, "~/work/a/compose.yaml"), screen)
+	assert.Assert(t, strings.Contains(screen, "split"), screen)
+	assert.Assert(t, strings.Contains(screen, "Files") && strings.Contains(screen, "compose.override.yaml"), screen)
 }

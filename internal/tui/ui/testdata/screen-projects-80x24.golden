@@ -1,0 +1,24 @@
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+╭─ projects ───────────────────────────────────────────────────────────────────╮
+│   PROJECT     STATUS       DIRECTORY  FILES                                  │
+│ ▸ shop (cwd)  ● running 9  ~/shop     compose.yaml                           │
+│   blog        ● running 2  ~/blog     compose.yaml                           │
+│   infra       ● running 5  ~/infra    compose.yaml                           │
+│   legacy      ■ exited 2   ~/legacy   compose.yaml                           │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ shop (cwd)  ● running 9                                                      │
+│ Directory  ~/shop                                                            │
+│ Files      compose.yaml                                                      │
+│ Services  api cache db mail proxy queue web worker                           │
+│ ~/shop  compose.yaml                                                         │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                                                                     4 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            

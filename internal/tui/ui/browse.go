@@ -217,27 +217,58 @@ func (m Model) onPathOpened(msg pathOpenedMsg) (Model, tea.Cmd) {
 	return next, tea.Batch(cmd, stacksCmd(m.client, m.subs))
 }
 
-// browseBody is the framed listing of the directory.
-func (m Model) browseBody(h int) []string {
+// browseBody is the framed listing of the directory and, on a wide screen,
+// a card on what Compose would do with it.
+func (m Model) browseBody(lay layout) []string {
+	th := m.th
 	b := m.browse
-	title := fmt.Sprintf("open(%s)[%d]", ellipsizePath(homeRel(b.dir.Path, m.opts.Home), max(10, m.w/2)), len(b.rows()))
+	title := th.Header().Render("open") + plain(th, theme.Muted, " · ") + plain(th, theme.Sub, ellipsizePath(homeRel(b.dir.Path, m.opts.Home), max(10, m.w/2)))
 	var right string
 	switch {
 	case b.loading:
-		right = "reading " + homeRel(b.want, m.opts.Home) + "…"
+		right = plain(th, theme.Muted, "reading "+homeRel(b.want, m.opts.Home)+"…")
 	case b.truncated || b.dir.Truncated:
-		right = fmt.Sprintf("list cut at %d entries", len(b.dir.Entries))
+		right = plain(th, theme.Warn, fmt.Sprintf("list cut at %d entries", len(b.dir.Entries)))
 	}
 	cols := []column{{Title: "NAME"}, {Title: "", Priority: 1, Flex: true}}
 	rows := make([]row, 0, len(b.rows()))
 	for _, r := range b.rows() {
 		rows = append(rows, m.browseRowCells(r))
 	}
-	table := renderTable(m.th, cols, rows, b.cur, m.w-2, h-2)
-	if len(rows) == 0 && !b.loading {
-		table = append(table[:min(len(table), 1)], "  "+m.th.Style(theme.Muted).Render("empty directory (. shows hidden entries)"))
+	w, h := m.w, lay.bodyRows
+	if lay.wide {
+		w, h = lay.mainW, lay.main
 	}
-	return m.frame(title, right, table, h)
+	table := renderTable(th, cols, rows, b.cur, w-4, h-2)
+	if len(rows) == 0 && !b.loading {
+		table = append(table[:min(len(table), 1)], "  "+plain(th, theme.Muted, "empty directory (. shows hidden entries)"))
+	}
+	out := box(th, title, right, table, w, h, theme.Border)
+	if lay.wide {
+		out = joinCols(th, out, lay.mainW, m.dirCard(lay.sideW, lay.main), 1)
+	}
+	return out
+}
+
+// dirCard says what `docker compose` would do in the directory.
+func (m Model) dirCard(w, h int) []string {
+	th := m.th
+	b := m.browse
+	cw := w - 4
+	var lines []string
+	if len(b.dir.Project) == 0 {
+		lines = []string{plain(th, theme.Muted, "No Compose file in this directory."), "", plain(th, theme.Muted, "Enter opens a folder; on a Compose file it opens that project.")}
+	} else {
+		lines = []string{pill(th, theme.OK, th.Glyph(theme.Healthy)+" Compose project"), ""}
+		fields := []field{{"Compose picks", plain(th, theme.Accent, strings.Join(baseNames(b.dir.Project), " + "))}}
+		fields = append(fields, field{".env", plain(th, theme.Sub, yesNo(b.dir.HasDotEnv))})
+		if len(b.dir.Ignored) > 0 {
+			fields = append(fields, field{"Ignored", plain(th, theme.Warn, strings.Join(b.dir.Ignored, ", "))})
+		}
+		lines = append(lines, fieldLines(th, fields, cw)...)
+		lines = append(lines, "", plain(th, theme.Muted, "Equivalent CLI"), "  "+plain(th, theme.Sub, "$ docker compose --project-directory "+homeRel(b.dir.Path, m.opts.Home)))
+	}
+	return box(th, th.Header().Render("directory"), plain(th, theme.Muted, "what compose sees"), lines, w, min(h, len(lines)+2), theme.Accent)
 }
 
 func (m Model) browseRowCells(r browseRow) row {
@@ -249,15 +280,16 @@ func (m Model) browseRowCells(r browseRow) row {
 		if ig := m.browse.dir.Ignored; len(ig) > 0 {
 			note += " · ignores " + strings.Join(ig, ", ")
 		}
-		return row{Cells: []cell{{Text: "▶ open this directory", Tok: theme.Accent}, {Text: note, Tok: theme.Muted}}}
+		return row{Cells: []cell{{Text: "▶ open this directory", Tok: theme.Accent, Bold: true}, {Text: note, Tok: theme.Muted}}}
 	}
 	e := r.Entry
-	name, tok, note := e.Name, theme.Plain, ""
+	name, tok, note, bold := e.Name, theme.Plain, "", false
 	switch e.Kind {
 	case cc.EntryDir:
 		name += "/"
+		bold = true
 	case cc.EntryCompose:
-		tok, note = theme.Accent, "Compose file"
+		tok, note, bold = theme.Accent, "Compose file", true
 		if !m.isDefaultFile(e.Name) {
 			note = "Compose file (not the default: this file only)"
 		}
@@ -273,7 +305,7 @@ func (m Model) browseRowCells(r browseRow) row {
 		name = strings.TrimSuffix(name, "/") + "@"
 		note = "link"
 	}
-	return row{Cells: []cell{{Text: name, Tok: tok}, {Text: note, Tok: theme.Muted}}}
+	return row{Cells: []cell{{Text: name, Tok: tok, Bold: bold}, {Text: note, Tok: theme.Muted}}}
 }
 
 func baseNames(paths []string) []string {

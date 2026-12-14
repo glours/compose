@@ -1,9 +1,9 @@
- projects · desktop-linux                                          ● engine 29.0
-┌─projects[3] ─────────────────────────────────────────────────────────────────┐
-│  PROJECT   STATUS                  DIRECTORY                                 │
-│▸ avatars   ■ exited 3              ~/sources/avatars                         │
-│  payments  ◔ running 2 · exited 1  ~/…/monorepo/services/payments/deploy     │
-│  split     ● running 4             ~/work                                    │
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+╭─ projects ───────────────────────────────────────────────────────────────────╮
+│   PROJECT   STATUS                  DIRECTORY                                │
+│ ▸ avatars   ■ exited 3              ~/sources/avatars                        │
+│   payments  ◔ running 2 · exited 1  ~/…/monorepo/services/payments/deploy    │
+│   split     ● running 4             ~/work                                   │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -14,11 +14,11 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│  ~/sources/avatars  compose.yaml, compose.override.yaml                      │
-└─ projects ───────────────────────────────────────────────────────────────────┘
-
-  ⏎  open   o  browse   j/k  move   G  end   ?  help   q  quit
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ avatars  ■ exited 3                                                          │
+│ Directory  ~/sources/avatars                                                 │
+│ Files      compose.yaml, compose.override.yaml                               │
+│ ~/sources/avatars  compose.yaml, compose.override.yaml                       │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                                                                     3 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            

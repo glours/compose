@@ -1,50 +1,50 @@
- projects · desktop-linux                                                                                                                                                                  ● engine 29.0
-┌─projects[4] ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│  PROJECT     STATUS       DIRECTORY    FILES                                                                                                                                                         │
-│▸ shop (cwd)  ● running 9  /src/shop    compose.yaml                                                                                                                                                  │
-│  blog        ● running 2  /src/blog    compose.yaml                                                                                                                                                  │
-│  infra       ● running 5  /src/infra   compose.yaml                                                                                                                                                  │
-│  legacy      ■ exited 2   /src/legacy  compose.yaml                                                                                                                                                  │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                              ┌────────────────────────────────────────────────────────────────────────┐                                                              │
-│                                                              │ Keys — projects                                                        │                                                              │
-│                                                              │  ⏎          Open the project, directory or Compose file                │                                                              │
-│                                                              │  o          Browse the file system for a Compose file or project       │                                                              │
-│                                                              │                                                                        │                                                              │
-│                                                              │  j   ↓      Move down (logs: towards newer lines)                      │                                                              │
-│                                                              │  G   end    Jump to the last row (logs: and follow)                    │                                                              │
-│                                                              │  k   ↑      Move up (logs: towards older lines)                        │                                                              │
-│                                                              │  g   home   Jump to the first row                                      │                                                              │
-│                                                              │  PgDn       Page down (PgUp: page up)                                  │                                                              │
-│                                                              │                                                                        │                                                              │
-│                                                              │  ?          Show or hide this help                                     │                                                              │
-│                                                              │  q          Quit (ctrl+c quits at once)                                │                                                              │
-│                                                              │                                                                        │                                                              │
-│                                                              │ Status                                                                 │                                                              │
-│                                                              │ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │                                                              │
-│                                                              │ ✗ failed   ■ stopped   ‖ paused   · not created                        │                                                              │
-│                                                              └─ ? or esc closes ──────────────────────────────────────────────────────┘                                                              │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-└─ projects ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-┌─details ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┐
-│ shop (cwd)  ● running 9                                                                                                                                                                              │
-│ Files      /src/shop/compose.yaml                                                                                                                                                                    │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-│                                                                                                                                                                                                      │
-└──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────┘
-
-  ⏎  open   o  browse   j/k  move   G  end   ?  help   q  quit
+  ◆ compose  projects                                                                                                                                             context desktop-linux │ engine 29.0 ● 
+╭─ projects ────────────────────────────────────╮ ╭─ running ─────────────────────────────────────╮ ╭─ attention ───────────────────────────────────╮ ╭─ engine ───────────────────────────────────────╮
+│ 4 projects                                    │ │ 16 containers up                              │ │ 2 stopped or failing                          │ │ desktop-linux  29.0                            │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │ in 3 projects                                 │ │ stopped, paused, restarting, failed           │ │ unix:///var/run/docker.sock                    │
+╰───────────────────────────────────────────────╯ ╰───────────────────────────────────────────────╯ ╰───────────────────────────────────────────────╯ ╰────────────────────────────────────────────────╯
+╭─ projects ───────────────────────────────────────────────────────────────────────────────── ● 16 running · ■ 2 stopped ─╮ ╭─ shop (cwd) ─────────────────────────────────────────────────── project ─╮
+│   PROJECT     STATUS       DIRECTORY    FILES                                                                           │ │  ● running 9                                                             │
+│ ▸ shop (cwd)  ● running 9  /src/shop    compose.yaml                                                                    │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│   blog        ● running 2  /src/blog    compose.yaml                                                                    │ │                                                                          │
+│   infra       ● running 5  /src/infra   compose.yaml                                                                    │ │ Directory  /src/shop                                                     │
+│   legacy      ■ exited 2   /src/legacy  compose.yaml                                                                    │ │ Source     working directory                                             │
+│                                                                                                                         │ │ Files      compose.yaml                                                  │
+│                                                                                                                         │ │ Services   8                                                             │
+│                                                                                                                         │ │                                                                          │
+│                                                                                                                         │ │  ⏎  open                                                                 │
+│                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮                                                             │
+╰─────────────────────────────────────────────────────────────│ Actions                                                                  │─────────────────────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────│  ⏎          Open the project, directory or Compose file                  │────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS        │  o          Browse the file system for a Compose file or project         │                                                             │
+│   api      ×1        8080→8080    -           healthcheck, w│                                                                          │                                                             │
+│   cache    ×1        -            -           healthcheck   │ Move                                                                     │                                                             │
+│   db       ×1        -            -           healthcheck   │  j   ↓      Move down (logs: towards newer lines)                        │                                                             │
+│   mail     ×1        8025→8025    -           -             │  G   end    Jump to the last row (logs: and follow)                      │                                                             │
+│   proxy    ×1        80,443       -           healthcheck   │  k   ↑      Move up (logs: towards older lines)                          │                                                             │
+│   queue    ×1        15672→15672  -           healthcheck   │  g   home   Jump to the first row                                        │                                                             │
+│   web      ×1        3000→3000    -           healthcheck, w│  PgDn       Page down (PgUp: page up)                                    │                                                             │
+│   worker   ×2        -            -           -             │                                                                          │                                                             │
+╰─────────────────────────────────────────────────────────────│ Anywhere                                                                 │─────────────────────────────────────────────────────────────╯
+                                                              │  ?          Show or hide this help                                       │                                                              
+                                                              │  q          Quit (ctrl+c quits at once)                                  │                                                              
+                                                              │                                                                          │                                                              
+                                                              │ Status                                                                   │                                                              
+                                                              │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
+                                                              │ ✗ failed   ■ stopped   ‖ paused   · not created                          │                                                              
+                                                              ╰──────────────────────────────────────────────────────────────────────────╯                                                              
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                             4 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit                                                                                                                                    

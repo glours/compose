@@ -1,24 +1,24 @@
- shop · desktop-linux                                              ● engine 29.0
-┌─services(shop)[8] ───────────────────────────────────────────── compose.yaml ┐
-│  ┌────────────────────────────────────────────────────────────────────────┐  │
-│▸ │ Keys — services                                                        │  │
-│  │  o          Browse the file system for a Compose file or project       │  │
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ ╭─ keys · services ────────────────────── j/k scrolls · ? or esc closes ─╮ ─╮
+│  │ Actions                                                                │  │
+│ ▸│  o          Browse the file system for a Compose file or project       │  │
 │  │  r          Restart the service                                        │  │
 │  │  l          Follow the logs of the service                             │  │
 │  │                                                                        │  │
+│  │ Move                                                                   │  │
 │  │  j   ↓      Move down (logs: towards newer lines)                      │  │
 │  │  G   end    Jump to the last row (logs: and follow)                    │  │
 │  │  k   ↑      Move up (logs: towards older lines)                        │  │
 │  │  g   home   Jump to the first row                                      │  │
 │  │  PgDn       Page down (PgUp: page up)                                  │  │
 │  │                                                                        │  │
+│  │ Anywhere                                                               │  │
 │  │  esc        Go back                                                    │  │
 │  │  ?          Show or hide this help                                     │  │
 │  │  q          Quit (ctrl+c quits at once)                                │  │
 │  │                                                                        │  │
-│  │ Status                                                                 │  │
-│  └─ ? or esc closes · ↓ more ─────────────────────────────────────────────┘  │
-└─ projects › shop › services ─────────────────────────────────────────────────┘
-
-  o  browse   r  restart   l  logs   j/k  move   G  end   esc  back   ?  help
-  q  quit
+╰──│ Status                                                                 │──╯
+   ╰────────────────────────────────────────────────────────────────────────╯ng 
+  o  browse   r  restart   l  logs  │   j/k  move   G  end  │   esc  back       
+  ?  help   q  quit                                                             

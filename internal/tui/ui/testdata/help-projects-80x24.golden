@@ -1,24 +1,24 @@
- projects · desktop-linux                                          ● engine 29.0
-┌─projects[4] ─────────────────────────────────────────────────────────────────┐
-│  ┌────────────────────────────────────────────────────────────────────────┐  │
-│▸ │ Keys — projects                                                        │  │
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+╭─ projects ───────────────────────────────────────────────────────────────────╮
+│  ╭─ keys · projects ──────────────────────────────────── ? or esc closes ─╮  │
+│ ▸│ Actions                                                                │  │
 │  │  ⏎          Open the project, directory or Compose file                │  │
 │  │  o          Browse the file system for a Compose file or project       │  │
 │  │                                                                        │  │
+│  │ Move                                                                   │  │
 │  │  j   ↓      Move down (logs: towards newer lines)                      │  │
 │  │  G   end    Jump to the last row (logs: and follow)                    │  │
 │  │  k   ↑      Move up (logs: towards older lines)                        │  │
 │  │  g   home   Jump to the first row                                      │  │
 │  │  PgDn       Page down (PgUp: page up)                                  │  │
 │  │                                                                        │  │
-│  │  ?          Show or hide this help                                     │  │
-│  │  q          Quit (ctrl+c quits at once)                                │  │
-│  │                                                                        │  │
-│  │ Status                                                                 │  │
-│  │ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
-│  │ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
-│  └─ ? or esc closes ──────────────────────────────────────────────────────┘  │
-│  /src/shop  compose.yaml                                                     │
-└─ projects ───────────────────────────────────────────────────────────────────┘
-
-  ⏎  open   o  browse   j/k  move   G  end   ?  help   q  quit
+│  │ Anywhere                                                               │  │
+│ ─│  ?          Show or hide this help                                     │─ │
+│ s│  q          Quit (ctrl+c quits at once)                                │  │
+│ D│                                                                        │  │
+│ F│ Status                                                                 │  │
+│ S│ ✔ healthy   ● running   ◔ starting   ↻ restarting                      │  │
+│ /│ ✗ failed   ■ stopped   ‖ paused   · not created                        │  │
+╰──╰────────────────────────────────────────────────────────────────────────╯──╯
+                                                                     4 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            

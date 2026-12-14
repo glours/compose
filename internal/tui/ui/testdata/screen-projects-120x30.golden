@@ -1,0 +1,30 @@
+  ◆ compose  projects                                                             context desktop-linux │ engine 29.0 ● 
+╭─ projects ────────────────╮ ╭─ running ─────────────────╮ ╭─ attention ───────────────╮ ╭─ engine ───────────────────╮
+│ 4 projects                │ │ 16 containers up          │ │ 2 stopped or failing      │ │ desktop-linux  29.0        │
+│ ━━━━━━━━━━━━━━━━━━━━━━━━━ │ │ in 3 projects             │ │ stopped, paused, restart… │ │ unix:///var/run/docker.so… │
+╰───────────────────────────╯ ╰───────────────────────────╯ ╰───────────────────────────╯ ╰────────────────────────────╯
+╭─ projects ───────────────────────────── ● 16 running · ■ 2 stopped ─╮ ╭─ shop (cwd) ─────────────────────── project ─╮
+│   PROJECT     STATUS       DIRECTORY  FILES                         │ │  ● running 9                                 │
+│ ▸ shop (cwd)  ● running 9  ~/shop     compose.yaml                  │ │ ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ │
+│   blog        ● running 2  ~/blog     compose.yaml                  │ │                                              │
+│   infra       ● running 5  ~/infra    compose.yaml                  │ │ Directory  ~/shop                            │
+│   legacy      ■ exited 2   ~/legacy   compose.yaml                  │ │ Source     working directory                 │
+│                                                                     │ │ Files      compose.yaml                      │
+│                                                                     │ │ Services   8                                 │
+│                                                                     │ │                                              │
+│                                                                     │ │  ⏎  open                                     │
+│                                                                     │ │  o  browse                                   │
+╰─────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯
+╭─ services · shop ───────────────────────────────────────────────────────────────────────── 8 from the Compose model ─╮
+│   SERVICE  REPLICAS  PORTS        DEPENDS ON  CHECKS                                                                 │
+│   api      ×1        8080→8080    -           healthcheck, watch                                                     │
+│   cache    ×1        -            -           healthcheck                                                            │
+│   db       ×1        -            -           healthcheck                                                            │
+│   mail     ×1        8025→8025    -           -                                                                      │
+│   proxy    ×1        80,443       -           healthcheck                                                            │
+│   queue    ×1        15672→15672  -           healthcheck                                                            │
+│   web      ×1        3000→3000    -           healthcheck, watch                                                     │
+│   worker   ×2        -            -           -                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                             4 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit                                                    

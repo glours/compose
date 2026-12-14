@@ -17,6 +17,7 @@
 package ui
 
 import (
+	"image/color"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -39,6 +40,10 @@ type column struct {
 type cell struct {
 	Text string
 	Tok  theme.Token
+	// Fg overrides the colour of Tok (the hue of a service); nil keeps it.
+	Fg color.Color
+	// Bold makes the cell stand out (the name of the row).
+	Bold bool
 }
 
 // row is one row of a table.
@@ -164,18 +169,26 @@ func pad(s string, w int, right bool, shrink func(string, int) string) string {
 // the colour of its cells: it is told apart by the marker, bold and a subtle background.
 func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, height int) []string {
 	keep, widths := layoutColumns(cols, rows, max(1, width-gutterWidth))
-	line := func(texts func(i int) (string, theme.Token), selected bool) string {
+	line := func(texts func(i int) cell, selected bool) string {
 		var b strings.Builder
 		for k, i := range keep {
-			text, tok := texts(i)
+			c := texts(i)
 			if k > 0 {
-				b.WriteString(strings.Repeat(" ", columnGap))
+				gap := strings.Repeat(" ", columnGap)
+				if selected {
+					gap = th.SelectedRow().Render(gap)
+				}
+				b.WriteString(gap)
 			}
-			st := th.Style(tok)
+			st := th.Style(c.Tok)
+			if c.Fg != nil && !th.NoColor {
+				st = st.Foreground(c.Fg)
+			}
+			st = st.Bold(c.Bold)
 			if selected {
 				st = st.Inherit(th.SelectedRow())
 			}
-			b.WriteString(st.Render(pad(text, widths[k], cols[i].Right, cols[i].Shrink)))
+			b.WriteString(st.Render(pad(c.Text, widths[k], cols[i].Right, cols[i].Shrink)))
 		}
 		out := b.String()
 		marker := "  "
@@ -187,12 +200,11 @@ func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, h
 	}
 
 	lines := make([]string, 0, height)
-	head := line(func(i int) (string, theme.Token) { return cols[i].Title, theme.Muted }, false)
-	lines = append(lines, th.Header().Render(ansi.Strip(head)))
+	lines = append(lines, line(func(i int) cell { return cell{Text: cols[i].Title, Tok: theme.Muted} }, false))
 	end := min(len(rows), cur.Offset+height-1)
 	for ri := cur.Offset; ri < end; ri++ {
 		r := rows[ri]
-		lines = append(lines, line(func(i int) (string, theme.Token) { return r.Cells[i].Text, r.Cells[i].Tok }, ri == cur.Row))
+		lines = append(lines, line(func(i int) cell { return r.Cells[i] }, ri == cur.Row))
 	}
 	return lines
 }

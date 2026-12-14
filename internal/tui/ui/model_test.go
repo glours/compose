@@ -33,7 +33,7 @@ func TestServicesViewLoads(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
 	screen := h.screen()
-	for _, want := range []string{"services(shop)[8]", "✗ api", "unhealthy", "✔ cache", "● mail", "2/2", " r  restart"} {
+	for _, want := range []string{"services · shop", "✗ running", "unhealthy", "✔ running", "● running", "2/2", " r  restart"} {
 		assert.Assert(t, strings.Contains(screen, want), "missing %q in:\n%s", want, screen)
 	}
 }
@@ -61,7 +61,7 @@ func TestResizeRoundTrip(t *testing.T) {
 	assert.Assert(t, strings.Contains(wide, "IMAGE"), "wide screen adds the IMAGE column")
 	assert.Equal(t, len(strings.Split(wide, "\n")), 50)
 	h.resize(60, 20)
-	assert.Assert(t, strings.Contains(h.screen(), "terminal too small (needs 80×24, have 60×20)"))
+	assert.Assert(t, strings.Contains(h.screen(), "Terminal too small") && strings.Contains(h.screen(), "60×20 — docker compose tui needs 80×24"))
 	h.resize(80, 24)
 	assert.Equal(t, h.screen(), before)
 }
@@ -174,8 +174,8 @@ func TestLogsView(t *testing.T) {
 	h.press("l")
 	h.until("log line", func(m Model) bool { return m.logs.ring != nil && m.logs.ring.Len() == 1 })
 	screen := h.screen()
-	assert.Assert(t, strings.Contains(screen, "logs(api)"), screen)
-	assert.Assert(t, strings.Contains(screen, "api-1  ERROR pool: timeout"), screen)
+	assert.Assert(t, strings.Contains(screen, "logs · api"), screen)
+	assert.Assert(t, strings.Contains(screen, "api-1 │ ERROR pool: timeout"), screen)
 	assert.Assert(t, !strings.Contains(screen, "never shown"))
 
 	f.AddLog(cc.LogLine{Container: "shop-api-1", Service: "api", Text: "second"})
@@ -220,7 +220,7 @@ func TestNoProjectOpensProjectsView(t *testing.T) {
 	h := newHarness(t, f, nil)
 	h.until("projects", func(m Model) bool { return len(m.stacks) == 4 })
 	assert.Equal(t, h.m.view(), viewProjects)
-	assert.Assert(t, strings.Contains(h.screen(), "projects[4]"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "4 projects"), h.screen())
 	h.press("j", "j", "j", "enter") // shop
 	h.until("opened", func(m Model) bool { return m.hasProject && m.loaded })
 	assert.Equal(t, h.m.view(), viewServices)
@@ -244,13 +244,13 @@ func TestEngineDownThenBack(t *testing.T) {
 	f.SetPingErr(assertErr("connection refused"))
 	h := newHarness(t, f, nil)
 	h.until("stale", func(m Model) bool { return m.stale })
-	assert.Assert(t, strings.Contains(h.screen(), "engine down"), h.screen())
+	assert.Assert(t, strings.Contains(h.screen(), "engine ✗ down"), h.screen())
 	assert.Assert(t, strings.Contains(h.screen(), "engine unreachable — retrying"))
 	h.press("r")
 	assert.Equal(t, len(f.Actions()), 0, "mutating keys are disabled while stale")
 	f.SetPingErr(nil)
 	h.until("recovered", func(m Model) bool { return !m.stale && m.stacksLoaded && m.cwdResolved })
-	assert.Assert(t, !strings.Contains(h.screen(), "engine down"))
+	assert.Assert(t, !strings.Contains(h.screen(), "engine ✗ down"))
 }
 
 func TestEventStreamLostIsResubscribed(t *testing.T) {

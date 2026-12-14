@@ -29,7 +29,7 @@ var viewNames = map[viewID]string{viewProjects: "projects", viewServices: "servi
 
 // helpContent is the text of the help overlay, generated from the bindings.
 func (m Model) helpContent() []string {
-	out := []string{m.th.Header().Render("Keys — " + viewNames[m.view()])}
+	var out []string
 	caps := func(b binding) string {
 		var names []string
 		for _, k := range b.Keys {
@@ -44,6 +44,7 @@ func (m Model) helpContent() []string {
 		}
 	}
 	for _, g := range []group{groupAct, groupNav, groupGlobal} {
+		out = append(out, m.th.Style(theme.Accent).Bold(true).Render(map[group]string{groupAct: "Actions", groupNav: "Move", groupGlobal: "Anywhere"}[g]))
 		for _, b := range viewBindings(m.view(), false) {
 			if b.Group != g || b.Help == "" {
 				continue
@@ -53,11 +54,11 @@ func (m Model) helpContent() []string {
 			if b.Mutating && m.opts.ReadOnly {
 				text = m.th.Style(theme.Muted).Render(text + " (disabled: read-only)")
 			}
-			out = append(out, c+strings.Repeat(" ", width-ansi.StringWidth(c)+2)+text)
+			out = append(out, c+strings.Repeat(" ", width-ansi.StringWidth(c)+2)+m.th.Style(theme.Sub).Render(text))
 		}
 		out = append(out, "")
 	}
-	out = append(out, m.th.Header().Render("Status"))
+	out = append(out, m.th.Style(theme.Accent).Bold(true).Render("Status"))
 	var marks []string
 	for _, k := range []theme.Kind{theme.Healthy, theme.Running, theme.Starting, theme.Restarting, theme.Failed, theme.Stopped, theme.Paused, theme.NotCreated} {
 		marks = append(marks, m.th.Mark(k)+" "+kindName[k])
@@ -71,28 +72,23 @@ var kindName = map[theme.Kind]string{
 }
 
 // helpBox is the overlay: a framed, scrollable window on helpContent.
-func (m Model) helpBox(bodyRows int) (box []string, x, y int) {
+func (m Model) helpBox(screenRows int) (out []string, x, y int) {
+	th := m.th
 	content := m.helpContent()
-	inner := min(m.w-10, 70)
-	rows := min(len(content), bodyRows-4)
+	inner := min(m.w-10, 72)
+	rows := min(len(content), m.helpRows(screenRows))
 	off := max(0, min(m.helpOff, len(content)-rows))
-	b := [...]string{"┌", "─", "┐", "│", "└", "┘"}
-	if m.th.ASCII {
-		b = [...]string{"+", "-", "+", "|", "+", "+"}
-	}
-	bottom := b[1] + " ? or esc closes "
+	right := plain(th, theme.Muted, "? or esc closes")
 	if off+rows < len(content) {
-		bottom += "· ↓ more "
+		right = plain(th, theme.Muted, "j/k scrolls · ") + right
 	}
-	bottom += strings.Repeat(b[1], max(0, inner+2-ansi.StringWidth(bottom)))
-	box = append(box, b[0]+strings.Repeat(b[1], inner+2)+b[2])
-	for _, l := range content[off : off+rows] {
-		l = ansi.Truncate(l, inner, "…")
-		box = append(box, b[3]+" "+l+strings.Repeat(" ", inner-ansi.StringWidth(l))+" "+b[3])
-	}
-	box = append(box, b[4]+ansi.Truncate(bottom, inner+2, "")+b[5])
-	return box, (m.w - inner - 4) / 2, max(0, (bodyRows-len(box))/2)
+	title := th.Header().Render("keys") + plain(th, theme.Muted, " · "+viewNames[m.view()])
+	out = box(th, title, right, content[off:off+rows], inner+4, rows+2, theme.Accent)
+	return out, (m.w - inner - 4) / 2, max(0, (screenRows-len(out))/2)
 }
+
+// helpRows is the number of content rows the help shows on a screen of that height.
+func (m Model) helpRows(screenRows int) int { return max(1, screenRows-6) }
 
 // helpKey handles a key while the help is open: only closing and scrolling act.
 func (m Model) helpKey(key string) Model {
@@ -104,11 +100,11 @@ func (m Model) helpKey(key string) Model {
 	case "k", "up":
 		m.helpOff--
 	case "pgdown":
-		m.helpOff += m.layout().bodyRows - 4
+		m.helpOff += m.helpRows(m.h)
 	case "pgup":
-		m.helpOff -= m.layout().bodyRows - 4
+		m.helpOff -= m.helpRows(m.h)
 	}
-	last := max(0, len(m.helpContent())-max(1, m.layout().bodyRows-4))
+	last := max(0, len(m.helpContent())-m.helpRows(m.h))
 	m.helpOff = max(0, min(m.helpOff, last))
 	return m
 }
@@ -131,7 +127,7 @@ func overlay(base, box []string, x, y, width int) []string {
 		// a wide rune cut in half must not shift the border
 		left += strings.Repeat(" ", max(0, x-ansi.StringWidth(left)))
 		right += strings.Repeat(" ", max(0, width-x-bw-ansi.StringWidth(right)))
-		out[r] = left + bl + right
+		out[r] = left + "\x1b[m" + bl + "\x1b[m" + right
 	}
 	return out
 }

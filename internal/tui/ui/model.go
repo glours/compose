@@ -141,6 +141,7 @@ type Model struct {
 	browse  browseState
 
 	flash         flash
+	activity      []activityEntry
 	eventsGen     int
 	logsGen       int
 	opSeq         int

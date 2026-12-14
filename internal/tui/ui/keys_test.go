@@ -18,6 +18,7 @@ package ui
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -131,9 +132,13 @@ func TestLayoutAgreesWithTheCursorArithmetic(t *testing.T) {
 		h.resize(sz[0], sz[1])
 		lay := h.m.layout()
 		assert.Equal(t, strings.Count(h.m.render(), "\n")+1, sz[1], "the screen is exactly h rows")
-		assert.Equal(t, h.m.tableHeight(), lay.bodyRows-3)
+		if lay.wide {
+			assert.Equal(t, h.m.tableHeight(), lay.main-3)
+		} else {
+			assert.Equal(t, h.m.tableHeight(), lay.bodyRows-3)
+		}
 		h.press("G")
-		assert.Assert(t, strings.Contains(h.screen(), "● worker"), "the last row stays visible at %v:\n%s", sz, h.screen())
+		assert.Assert(t, regexp.MustCompile(`worker +● running`).MatchString(h.screen()), "the last row stays visible at %v:\n%s", sz, h.screen())
 	}
 }
 
@@ -147,7 +152,7 @@ func TestHeaderKeepsTheEngineStatus(t *testing.T) {
 	h.send(named["enter"])
 	h.until("opened", func(m Model) bool { return m.hasProject })
 	first := strings.SplitN(h.screen(), "\n", 2)[0]
-	assert.Assert(t, strings.Contains(first, "● engine") && strings.Contains(first, "READ-ONLY"), first)
+	assert.Assert(t, strings.Contains(first, "engine 29.0 ●") && strings.Contains(first, "READ-ONLY"), first)
 }
 
 func TestHelpListsEveryBindingOfTheView(t *testing.T) {
@@ -239,7 +244,7 @@ func TestHelpScrollIsBounded(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
 	h.press("?")
-	last := len(h.m.helpContent()) - (h.m.layout().bodyRows - 4)
+	last := len(h.m.helpContent()) - h.m.helpRows(h.m.h)
 	for range 60 {
 		h.press("j")
 	}

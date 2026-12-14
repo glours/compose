@@ -20,6 +20,9 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
 
 	cc "github.com/docker/compose/v5/internal/tui/composeclient"
 	"github.com/docker/compose/v5/internal/tui/ui/theme"
@@ -135,21 +138,122 @@ func (m Model) servicesTable(width, height int) []string {
 		if health == "" {
 			health = "-"
 		}
-		ports := strings.Join(s.Ports, ",")
-		if ports == "" {
-			ports = "-"
-		}
 		tok := s.Kind.Token()
 		out[i] = row{Cells: []cell{
-			{Text: m.th.Glyph(s.Kind) + " " + s.Name, Tok: tok},
-			{Text: state, Tok: tok},
+			{Text: s.Name, Fg: m.th.P().Svc[i%8], Bold: true},
+			{Text: m.th.Glyph(s.Kind) + " " + state, Tok: tok},
 			{Text: health, Tok: healthToken(s.Health)},
-			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Plain},
-			{Text: ports, Tok: theme.Plain},
+			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Sub},
+			{Text: dash(strings.Join(s.Ports, ",")), Tok: theme.Sub},
 			{Text: dash(s.Image), Tok: theme.Muted},
 		}}
 	}
 	return renderTable(m.th, cols, out, m.svcCur, width, height)
+}
+
+// servicesBody is the whole body of the services view.
+func (m Model) servicesBody(lay layout) []string {
+	th := m.th
+	var right []string
+	switch {
+	case m.project.LabelOnly:
+		right = append(right, "label-only")
+	case len(m.project.ConfigFiles) > 0:
+		_, names := splitFiles(m.project.ConfigFiles, m.opts.Home)
+		right = append(right, filesSummary(names, 40))
+	}
+	if m.stale {
+		right = append(right, "stale")
+	}
+	title := th.Header().Render("services") + plain(th, theme.Muted, " · "+m.project.Name)
+	rt := plain(th, theme.Muted, strings.Join(right, " · "))
+	if !lay.wide {
+		return box(th, title, rt, m.servicesTable(m.w-4, lay.bodyRows-2), m.w, lay.bodyRows, theme.Border)
+	}
+	left := box(th, title, rt, m.servicesTable(lay.mainW-4, lay.main-2), lay.mainW, lay.main, theme.Border)
+	out := joinCols(th, left, lay.mainW, m.serviceCard(lay.sideW, lay.main), 1)
+	if lay.panel > 0 {
+		out = append(out, m.activityPanel(m.w, lay.panel)...)
+	}
+	return out
+}
+
+// serviceCard describes the selected service from the model and its containers.
+func (m Model) serviceCard(w, h int) []string {
+	th := m.th
+	r, ok := m.selectedService()
+	idx := m.svcCur.Row
+	if !ok {
+		return box(th, th.Header().Render("service"), "", nil, w, h, theme.Border)
+	}
+	cw := w - 4
+	lines := []string{pill(th, r.Kind.Token(), th.Glyph(r.Kind)+" "+r.State)}
+	if r.Health != "" && r.Health != cc.HealthNone {
+		lines[0] += " " + pill(th, healthToken(r.Health), r.Health)
+	}
+	lines = append(lines, "")
+	var spec cc.ServiceSpec
+	for _, s := range m.project.Services {
+		if s.Name == r.Name {
+			spec = s
+		}
+	}
+	fields := []field{
+		{"Replicas", plain(th, theme.Sub, fmt.Sprintf("%d running of %d", r.Running, r.Desired))},
+		{"Ports", plain(th, theme.Sub, dash(strings.Join(r.Ports, ", ")))},
+		{"Image", plain(th, theme.Sub, dash(r.Image))},
+		{"Healthcheck", plain(th, theme.Sub, yesNo(spec.HasHealthcheck))},
+		{"Watch", plain(th, theme.Sub, yesNo(spec.HasWatch))},
+	}
+	lines = append(lines, fieldLines(th, fields, cw)...)
+	if len(spec.DependsOn) > 0 {
+		lines = append(lines, "", plain(th, theme.Muted, "Depends on"))
+		byName := map[string]serviceRow{}
+		for _, s := range m.serviceRows() {
+			byName[s.Name] = s
+		}
+		for _, d := range spec.DependsOn {
+			lines = append(lines, "  "+th.Mark(byName[d].Kind)+" "+plain(th, theme.Plain, d)+" "+plain(th, theme.Muted, byName[d].State))
+		}
+	}
+	if len(r.Containers) > 0 {
+		lines = append(lines, "", plain(th, theme.Muted, "Containers"))
+		for _, c := range r.Containers {
+			k := theme.Classify(c.State, c.Health, c.ExitCode)
+			text := c.State
+			if c.State == cc.StateExited {
+				text += fmt.Sprintf(" (%d)", c.ExitCode)
+			}
+			lines = append(lines, "  "+th.Mark(k)+" "+strings.TrimPrefix(c.Name, m.project.Name+"-")+" "+plain(th, theme.Muted, text))
+		}
+	}
+	title := th.ServiceHue(idx).Bold(true).Render(r.Name)
+	return box(th, title, plain(th, theme.Muted, "service"), lines, w, h, theme.Accent)
+}
+
+func yesNo(b bool) string {
+	if b {
+		return "yes"
+	}
+	return "no"
+}
+
+// activityPanel is what happened lately: container events and operations.
+func (m Model) activityPanel(w, h int) []string {
+	th := m.th
+	n := max(0, h-2)
+	var lines []string
+	for _, a := range m.activity[max(0, len(m.activity)-n):] {
+		lines = append(lines, plain(th, theme.Muted, a.At.Format("15:04:05"))+"  "+th.Mark(a.Kind)+" "+th.Header().Render(padRight(a.Subject, 10))+" "+plain(th, theme.Sub, a.Text))
+	}
+	if len(lines) == 0 {
+		lines = []string{plain(th, theme.Muted, "Nothing yet: container events and the operations you run show up here.")}
+	}
+	return box(th, th.Header().Render("activity"), plain(th, theme.Muted, "events and operations"), lines, w, h, theme.Border)
+}
+
+func padRight(s string, w int) string {
+	return s + strings.Repeat(" ", max(0, w-ansi.StringWidth(s)))
 }
 
 func healthToken(h string) theme.Token {
@@ -196,4 +300,70 @@ func applyEvents(cs []cc.Container, evs []cc.Event) []cc.Container {
 		}
 	}
 	return out
+}
+
+// activityEntry is one line of the activity panel.
+type activityEntry struct {
+	At      time.Time
+	Kind    theme.Kind
+	Subject string
+	Text    string
+}
+
+const (
+	// activityRows is the height of the activity content the layout asks for.
+	activityRows = 9
+	// activityCap bounds the history kept.
+	activityCap = 40
+)
+
+// withActivity appends entries to the bounded history.
+func (m Model) withActivity(es ...activityEntry) Model {
+	if len(es) == 0 {
+		return m
+	}
+	all := append(slices.Clone(m.activity), es...)
+	if len(all) > activityCap {
+		all = all[len(all)-activityCap:]
+	}
+	m.activity = all
+	return m
+}
+
+// eventActivity turns a container event into a history line; most actions are noise and give nothing.
+func (m Model) eventActivity(e cc.Event) (activityEntry, bool) {
+	a := activityEntry{At: e.Time, Subject: e.Service}
+	if a.Subject == "" {
+		a.Subject = strings.TrimPrefix(e.Name, m.project.Name+"-")
+	}
+	switch {
+	case e.Action == "start":
+		a.Kind, a.Text = theme.Running, "started"
+	case e.Action == "restart":
+		a.Kind, a.Text = theme.Restarting, "restarted"
+	case e.Action == "die" && e.ExitCode == 0:
+		a.Kind, a.Text = theme.Stopped, "exited (0)"
+	case e.Action == "die":
+		a.Kind, a.Text = theme.Failed, fmt.Sprintf("exited (%d)", e.ExitCode)
+	case e.Action == "pause":
+		a.Kind, a.Text = theme.Paused, "paused"
+	case e.Action == "unpause":
+		a.Kind, a.Text = theme.Running, "resumed"
+	case e.Action == "destroy":
+		a.Kind, a.Text = theme.NotCreated, "removed"
+	case e.Action == "oom":
+		a.Kind, a.Text = theme.Failed, "out of memory"
+	case strings.HasPrefix(e.Action, "health_status: "):
+		switch h := strings.TrimPrefix(e.Action, "health_status: "); h {
+		case cc.HealthHealthy:
+			a.Kind, a.Text = theme.Healthy, "became healthy"
+		case cc.HealthUnhealthy:
+			a.Kind, a.Text = theme.Failed, "became unhealthy"
+		default:
+			a.Kind, a.Text = theme.Starting, "health: "+h
+		}
+	default:
+		return activityEntry{}, false
+	}
+	return a, true
 }

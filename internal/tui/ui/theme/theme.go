@@ -19,6 +19,7 @@
 package theme
 
 import (
+	"fmt"
 	"image/color"
 	"os"
 	"strings"
@@ -37,6 +38,9 @@ const (
 	Error
 	Muted
 	Accent
+	Sub
+	Faint
+	Border
 )
 
 // Kind is a status of a service or container.
@@ -62,6 +66,8 @@ type Theme struct {
 	NoColor bool
 	// ASCII selects the ASCII glyph set.
 	ASCII bool
+	// Dim blends every colour towards the background: the screen behind a modal.
+	Dim bool
 }
 
 // Default is the theme assumed before the terminal answers: dark, UTF-8 when
@@ -82,8 +88,116 @@ func utf8Locale() bool {
 	return true
 }
 
-func (t Theme) pick(light, dark string) color.Color {
-	return lipgloss.LightDark(t.Dark)(lipgloss.Color(light), lipgloss.Color(dark))
+// Palette is the set of colours of one theme: the tokens of the design system.
+// Hex values are downsampled by Lip Gloss to what the terminal supports.
+type Palette struct {
+	Bg, Panel, Fg, Sub, Muted, Faint, Border, Accent, OnAccent, FocusBg color.Color
+	OK, Warn, Err, ErrBg, WarnBg, OKBg, KeyBg                           color.Color
+	Svc                                                                 [8]color.Color
+}
+
+func hex(s string) color.Color { return lipgloss.Color(s) }
+
+//nolint:dupl // two palettes have the same shape by design
+var darkPalette = Palette{
+	Bg: hex("#0D1117"), Panel: hex("#161B22"), Fg: hex("#E6EDF3"), Sub: hex("#A3AEBB"), Muted: hex("#6E7681"),
+	Faint: hex("#30363D"), Border: hex("#30363D"), Accent: hex("#4C8DFF"), OnAccent: hex("#FFFFFF"), FocusBg: hex("#172540"),
+	OK: hex("#56D364"), Warn: hex("#E3B341"), Err: hex("#FF7B72"),
+	ErrBg: hex("#3A1D21"), WarnBg: hex("#3A2E12"), OKBg: hex("#12321C"), KeyBg: hex("#262C36"),
+	Svc: [8]color.Color{hex("#79C0FF"), hex("#F778BA"), hex("#D2A8FF"), hex("#56D4DD"), hex("#FFA657"), hex("#A5D6A7"), hex("#FFD580"), hex("#B4A7FF")},
+}
+
+//nolint:dupl // two palettes have the same shape by design
+var lightPalette = Palette{
+	Bg: hex("#FFFFFF"), Panel: hex("#F6F8FA"), Fg: hex("#1F2328"), Sub: hex("#4B5563"), Muted: hex("#8C959F"),
+	Faint: hex("#D8DEE4"), Border: hex("#D0D7DE"), Accent: hex("#1D63ED"), OnAccent: hex("#FFFFFF"), FocusBg: hex("#E3EDFF"),
+	OK: hex("#1A7F37"), Warn: hex("#9A6700"), Err: hex("#CF222E"),
+	ErrBg: hex("#FFEBE9"), WarnBg: hex("#FFF8C5"), OKBg: hex("#DAFBE1"), KeyBg: hex("#EAEEF2"),
+	Svc: [8]color.Color{hex("#0969DA"), hex("#BF3989"), hex("#8250DF"), hex("#1B7C83"), hex("#BC4C00"), hex("#2F7D32"), hex("#9A6700"), hex("#6639BA")},
+}
+
+// P is the palette of the theme: light or dark, and blended towards the
+// background when Dim is set (the screen behind a modal).
+func (t Theme) P() Palette {
+	p := lightPalette
+	if t.Dark {
+		p = darkPalette
+	}
+	if !t.Dim {
+		return p
+	}
+	k := 0.62
+	if !t.Dark {
+		k = 0.70
+	}
+	mix := func(c color.Color) color.Color { return blend(c, p.Bg, k) }
+	d := p
+	d.Fg, d.Sub, d.Muted, d.Faint, d.Border = mix(p.Fg), mix(p.Sub), mix(p.Muted), mix(p.Faint), mix(p.Border)
+	d.Accent, d.OnAccent, d.FocusBg, d.OK, d.Warn, d.Err = mix(p.Accent), mix(p.OnAccent), mix(p.FocusBg), mix(p.OK), mix(p.Warn), mix(p.Err)
+	d.ErrBg, d.WarnBg, d.OKBg, d.KeyBg = mix(p.ErrBg), mix(p.WarnBg), mix(p.OKBg), mix(p.KeyBg)
+	for i := range d.Svc {
+		d.Svc[i] = mix(p.Svc[i])
+	}
+	return d
+}
+
+func blend(a, b color.Color, k float64) color.Color {
+	ar, ag, ab, _ := a.RGBA()
+	br, bg, bb, _ := b.RGBA()
+	f := func(x, y uint32) uint8 { return uint8(float64(x>>8)*(1-k) + float64(y>>8)*k + 0.5) }
+	return hex(fmt.Sprintf("#%02X%02X%02X", f(ar, br), f(ag, bg), f(ab, bb)))
+}
+
+// Color is the colour of a role, nil when there is none (no colour mode, or
+// the terminal's own foreground for Plain).
+func (t Theme) Color(tok Token) color.Color {
+	if t.NoColor {
+		return nil
+	}
+	p := t.P()
+	switch tok {
+	case OK:
+		return p.OK
+	case Warn:
+		return p.Warn
+	case Error:
+		return p.Err
+	case Muted:
+		return p.Muted
+	case Accent:
+		return p.Accent
+	case Sub:
+		return p.Sub
+	case Faint:
+		return p.Faint
+	case Border:
+		return p.Border
+	}
+	if t.Dim {
+		return p.Fg
+	}
+	return nil
+}
+
+// Fill is the background of a tone, nil when there is none.
+func (t Theme) Fill(tok Token) color.Color {
+	if t.NoColor {
+		return nil
+	}
+	p := t.P()
+	switch tok {
+	case OK:
+		return p.OKBg
+	case Warn:
+		return p.WarnBg
+	case Error:
+		return p.ErrBg
+	case Accent:
+		return p.Accent
+	case Muted, Sub:
+		return p.KeyBg
+	}
+	return nil
 }
 
 // Style returns the style of a colour role.
@@ -95,27 +209,14 @@ func (t Theme) Style(tok Token) lipgloss.Style {
 		}
 		return s
 	}
-	switch tok {
-	case OK:
-		return s.Foreground(t.pick("2", "10"))
-	case Warn:
-		return s.Foreground(t.pick("3", "11"))
-	case Error:
-		return s.Foreground(t.pick("1", "9"))
-	case Muted:
-		return s.Foreground(t.pick("245", "244")).Faint(false)
-	case Accent:
-		return s.Foreground(t.pick("4", "14"))
-	default:
-		return s
+	if c := t.Color(tok); c != nil {
+		s = s.Foreground(c)
 	}
+	return s
 }
 
 // Header is the style of table headers and titles.
-func (t Theme) Header() lipgloss.Style { return lipgloss.NewStyle().Bold(true) }
-
-// Selected is the style of the row under the cursor.
-func (t Theme) Selected() lipgloss.Style { return lipgloss.NewStyle().Reverse(true) }
+func (t Theme) Header() lipgloss.Style { return t.Style(Plain).Bold(true) }
 
 // SelectedRow is the style of the row under the cursor: bold with a subtle
 // background, applied under the cell colours (a reverse bar would hide them).
@@ -124,16 +225,36 @@ func (t Theme) SelectedRow() lipgloss.Style {
 	if t.NoColor {
 		return s
 	}
-	return s.Background(t.pick("254", "237"))
+	return s.Background(t.P().FocusBg)
 }
 
 // Keycap is the style of a key in the footer and the help.
 func (t Theme) Keycap() lipgloss.Style {
+	s := t.Style(Plain).Bold(true)
+	if t.NoColor {
+		return s
+	}
+	return s.Background(t.P().KeyBg).Foreground(t.P().Fg)
+}
+
+// Pill is the style of a badge of the given tone: a coloured surface with bold text.
+func (t Theme) Pill(tok Token) lipgloss.Style {
 	s := lipgloss.NewStyle().Bold(true)
 	if t.NoColor {
 		return s
 	}
-	return s.Foreground(t.pick("4", "14")).Background(t.pick("254", "238"))
+	p := t.P()
+	switch tok {
+	case Accent:
+		return s.Background(p.Accent).Foreground(p.OnAccent)
+	case OK:
+		return s.Background(p.OKBg).Foreground(p.OK)
+	case Warn:
+		return s.Background(p.WarnBg).Foreground(p.Warn)
+	case Error:
+		return s.Background(p.ErrBg).Foreground(p.Err)
+	}
+	return s.Background(p.KeyBg).Foreground(p.Sub)
 }
 
 // Cursor is the gutter marker of the selected row.
@@ -144,14 +265,27 @@ func (t Theme) Cursor() string {
 	return "▸"
 }
 
-// ServiceHue is the stable colour of the n-th service in log prefixes.
+// ServiceHue is the stable colour of the n-th service in log prefixes and tables.
 func (t Theme) ServiceHue(n int) lipgloss.Style {
 	if t.NoColor {
 		return lipgloss.NewStyle()
 	}
-	hues := [8][2]string{{"1", "9"}, {"2", "10"}, {"3", "11"}, {"4", "12"}, {"5", "13"}, {"6", "14"}, {"130", "208"}, {"90", "177"}}
-	h := hues[((n%8)+8)%8]
-	return lipgloss.NewStyle().Foreground(t.pick(h[0], h[1]))
+	return lipgloss.NewStyle().Foreground(t.P().Svc[((n%8)+8)%8])
+}
+
+// Symbols are the glyphs of the chrome; each has an ASCII fallback.
+type Symbols struct {
+	Logo, Sep, Crumb, Ellipsis, Dash, Rule string
+	// Border is top-left, top-right, bottom-left, bottom-right, horizontal, vertical.
+	Border [6]string
+}
+
+// Sym is the glyph set of the theme.
+func (t Theme) Sym() Symbols {
+	if t.ASCII {
+		return Symbols{"*", "|", " > ", "...", "-", "-", [6]string{"+", "+", "+", "+", "-", "|"}}
+	}
+	return Symbols{"◆", "│", " › ", "…", "╌", "─", [6]string{"╭", "╮", "╰", "╯", "─", "│"}}
 }
 
 // Glyph is the glyph of a status.

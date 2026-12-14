@@ -1,10 +1,10 @@
- projects · desktop-linux                                          ● engine 29.0
-┌─projects[4] ─────────────────────────────────────────────────────────────────┐
-│  PROJECT     STATUS       DIRECTORY    FILES                                 │
-│▸ shop (cwd)  ● running 9  /src/shop    compose.yaml                          │
-│  blog        ● running 2  /src/blog    compose.yaml                          │
-│  infra       ● running 5  /src/infra   compose.yaml                          │
-│  legacy      ■ exited 2   /src/legacy  compose.yaml                          │
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+╭─ projects ───────────────────────────────────────────────────────────────────╮
+│   PROJECT     STATUS       DIRECTORY    FILES                                │
+│ ▸ shop (cwd)  ● running 9  /src/shop    compose.yaml                         │
+│   blog        ● running 2  /src/blog    compose.yaml                         │
+│   infra       ● running 5  /src/infra   compose.yaml                         │
+│   legacy      ■ exited 2   /src/legacy  compose.yaml                         │
 │                                                                              │
 │                                                                              │
 │                                                                              │
@@ -13,12 +13,12 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│  /src/shop  compose.yaml                                                     │
-└─ projects ───────────────────────────────────────────────────────────────────┘
-
-  ⏎  open   o  browse   j/k  move   G  end   ?  help   q  quit
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ shop (cwd)  ● running 9                                                      │
+│ Directory  /src/shop                                                         │
+│ Files      compose.yaml                                                      │
+│ Services  api cache db mail proxy queue web worker                           │
+│ /src/shop  compose.yaml                                                      │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                                                                     4 projects 
+  ⏎  open   o  browse  │   j/k  move   G  end  │   ?  help   q  quit            

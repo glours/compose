@@ -1,24 +1,24 @@
- projects · desktop-linux                                          ● engine 29.0
-┌─projects[0] ─────────────────────────────────────────────────────────────────┐
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│       No Compose project found.                                              │
-│       Nothing in ~/src/empty and no project on context desktop-linux.        │
-│                                                                              │
-│        o  browse                                                             │
-│        ?  help                                                               │
-│        q  quit                                                               │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-│                                                                              │
-└─ projects ───────────────────────────────────────────────────────────────────┘
-
-  ?  help   q  quit
+  ◆ compose  projects                     context desktop-linux │ engine 29.0 ● 
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+      ╭─ projects ──────────────────────────────────────────────────────╮       
+      │ No Compose project found.                                       │       
+      │ Nothing in ~/src/empty and no project on context desktop-linux. │       
+      │                                                                 │       
+      │  o  browse                                                      │       
+      │  ?  help                                                        │       
+      │  q  quit                                                        │       
+      ╰─────────────────────────────────────────────────────────────────╯       
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+                                                                                
+  ?  help   q  quit                                                             

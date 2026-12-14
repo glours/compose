@@ -17,6 +17,8 @@
 package ui
 
 import (
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -63,11 +65,65 @@ func (m Model) shortName(l logEntry) string {
 	return strings.TrimPrefix(name, m.project.Name+"-")
 }
 
+// logsBody is the box around the visible window of the log buffer.
+func (m Model) logsBody(h int) []string {
+	th := m.th
+	title := th.Header().Render("logs") + plain(th, theme.Muted, " · "+strings.Join(m.logs.targets, ", "))
+	right := ""
+	switch {
+	case m.logs.ended:
+		right = plain(th, theme.Muted, "stream ended")
+	case m.logs.follow:
+		right = plain(th, theme.OK, th.Glyph(theme.Running)+" following")
+	default:
+		right = plain(th, theme.Warn, fmt.Sprintf("paused · %d lines back", m.logs.fromEnd))
+	}
+	return box(th, title, right, m.logsLines(m.w-4, h-2), m.w, h, theme.Border)
+}
+
+var (
+	levelRe = regexp.MustCompile(`^(?i:(ERROR|ERR|FATAL|WARN|WARNING|INFO|INF|DEBUG|DBG|LOG))\b`)
+	httpRe  = regexp.MustCompile(`(^|[\s"])([1-5]\d{2})($|[\s"])`)
+)
+
+// highlight colours the severity word at the start of a log line and the HTTP
+// status codes in it. The text is left as it is: only styles are added.
+func highlight(th theme.Theme, text string) string {
+	if th.NoColor {
+		return text
+	}
+	var b strings.Builder
+	rest := text
+	if loc := levelRe.FindStringIndex(text); loc != nil {
+		word := text[:loc[1]]
+		tok := theme.Muted
+		switch strings.ToUpper(word) {
+		case "ERROR", "ERR", "FATAL":
+			tok = theme.Error
+		case "WARN", "WARNING":
+			tok = theme.Warn
+		}
+		b.WriteString(th.Style(tok).Bold(tok != theme.Muted).Render(word))
+		rest = text[loc[1]:]
+	}
+	last := 0
+	for _, loc := range httpRe.FindAllStringSubmatchIndex(rest, -1) {
+		s, e := loc[4], loc[5]
+		tok := map[byte]theme.Token{'2': theme.OK, '3': theme.Accent, '4': theme.Warn, '5': theme.Error, '1': theme.Muted}[rest[s]]
+		b.WriteString(rest[last:s])
+		b.WriteString(th.Style(tok).Bold(true).Render(rest[s:e]))
+		last = e
+	}
+	b.WriteString(rest[last:])
+	return b.String()
+}
+
 // logsLines renders the visible window of the log buffer.
 func (m Model) logsLines(width, height int) []string {
 	if m.logs.ring == nil {
 		return nil
 	}
+	th := m.th
 	window := m.logs.ring.Window(height, m.logs.fromEnd)
 	prefix := 0
 	for _, l := range window {
@@ -78,12 +134,13 @@ func (m Model) logsLines(width, height int) []string {
 	out := make([]string, 0, len(window))
 	for _, l := range window {
 		if l.Marker {
-			out = append(out, m.th.Style(theme.Muted).Render(ansi.Truncate("── "+l.Text+" ──", width, "…")))
+			text := " " + l.Text + " "
+			out = append(out, plain(th, theme.Muted, ansi.Truncate(strings.Repeat(th.Sym().Dash, 3)+text+strings.Repeat(th.Sym().Dash, max(0, width-3-ansi.StringWidth(text))), width, "")))
 			continue
 		}
 		name := pad(m.shortName(l), prefix, false, nil)
-		hue := slices.Index(services, l.Service)
-		out = append(out, ansi.Truncate(m.th.ServiceHue(max(hue, 0)).Render(name)+"  "+l.Text, width, "…"))
+		hue := th.ServiceHue(max(slices.Index(services, l.Service), 0))
+		out = append(out, ansi.Truncate(hue.Bold(true).Render(name)+" "+hue.Render(th.Sym().Sep)+" "+highlight(th, l.Text), width, th.Sym().Ellipsis))
 	}
 	return out
 }
