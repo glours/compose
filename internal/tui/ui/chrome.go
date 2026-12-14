@@ -131,6 +131,9 @@ func (m Model) chips() string {
 	case viewServices:
 		rows := m.serviceRows()
 		add(theme.Sub, fmt.Sprintf("%d %s · %d containers", len(rows), plural(len(rows), "service"), len(m.containers)))
+		if n := len(m.marked()); n > 0 {
+			parts = append(parts, pill(th, theme.Accent, fmt.Sprintf("%d marked", n)))
+		}
 		if n := m.failing(); n > 0 {
 			add(theme.Error, fmt.Sprintf("%s %d need attention", th.Glyph(theme.Failed), n))
 		}

@@ -54,6 +54,14 @@ var journeys = []journey{
 		},
 	},
 	{
+		name: "J3 logs of three services",
+		keys: []string{"enter", "1", "3", "8", "l"},
+		done: func(t *testing.T, h *harness) {
+			assert.Equal(t, h.m.view(), viewLogs)
+			assert.DeepEqual(t, h.m.logs.targets, []string{"api", "db", "worker"})
+		},
+	},
+	{
 		name: "J6 clean up",
 		keys: []string{"ctrl+d", "y"},
 		done: func(t *testing.T, h *harness) {

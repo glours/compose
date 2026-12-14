@@ -104,6 +104,12 @@ func scenarios() []scenario {
 			return h
 		}},
 		{"lab", labHarness},
+		{"marked", func(t *testing.T) *harness {
+			h := newHarness(t, fake.New(), browseOpts)
+			h.loaded()
+			h.press("1", "3", "b")
+			return h
+		}},
 		{"stale", func(t *testing.T) *harness {
 			f := fake.New()
 			f.SetPingErr(assertErr("connection refused"))

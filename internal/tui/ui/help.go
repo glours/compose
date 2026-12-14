@@ -31,6 +31,9 @@ var viewNames = map[viewID]string{viewProjects: "projects", viewServices: "servi
 func (m Model) helpContent() []string {
 	var out []string
 	caps := func(b binding) string {
+		if b.HelpKeys != "" {
+			return keycap(m.th, b.HelpKeys)
+		}
 		var names []string
 		for _, k := range b.Keys {
 			names = append(names, keycap(m.th, k))

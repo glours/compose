@@ -240,7 +240,7 @@ func (m Model) servicesTable(width, height int) []string {
 			tok, glyphKind, state = bk.Token(), bk, text
 		}
 		out[i] = row{Cells: []cell{
-			{Text: s.Name + orphanTag(s), Fg: m.th.P().Svc[i%8], Bold: true},
+			{Text: m.markPrefix(s.Name) + s.Name + orphanTag(s), Fg: m.th.P().Svc[i%8], Bold: true},
 			{Text: m.th.Glyph(glyphKind) + " " + state, Tok: tok},
 			{Text: health, Tok: healthToken(s.Health)},
 			{Text: fmt.Sprintf("%d/%d", s.Running, s.Desired), Tok: theme.Sub},
@@ -522,4 +522,15 @@ func orphanTag(r serviceRow) string {
 		return " (orphan)"
 	}
 	return ""
+}
+
+// markPrefix is the mark in front of a name: shown only while something is marked, so that the table does not move for nothing.
+func (m Model) markPrefix(name string) string {
+	switch {
+	case len(m.marks) == 0:
+		return ""
+	case m.marks[name]:
+		return m.th.Sym().Logo + " "
+	}
+	return "  "
 }

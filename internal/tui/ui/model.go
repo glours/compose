@@ -152,6 +152,7 @@ type Model struct {
 
 	flash         flash
 	activity      []activityEntry
+	marks         map[string]bool
 	stamps        map[string]string
 	changed       map[string]bool
 	targets       map[string]cc.OpenTarget

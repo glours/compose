@@ -52,6 +52,10 @@ const (
 	actStopOp
 	actDownProject
 	actReload
+	actMark
+	actMarkDigit
+	actMarkAll
+	actUpOptions
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -73,6 +77,8 @@ type binding struct {
 	Cap, Label string
 	// Help is the sentence of the help overlay.
 	Help string
+	// HelpKeys is how the help names the keys when listing all of them would be noise ("1-9").
+	HelpKeys string
 	// Views the binding applies to; nil means every view.
 	Views []viewID
 	Group group
@@ -118,6 +124,19 @@ var bindings = []binding{
 	{
 		ID: actReload, Keys: []string{"ctrl+r"}, Cap: "ctrl+r", Label: "reload", Help: "Load the compose files of the project again",
 		Views: []viewID{viewProjects, viewServices}, Group: groupAct, Prio: 2,
+	},
+	{
+		ID: actMark, Keys: []string{"space", " "}, HelpKeys: "space", Cap: "space", Label: "mark", Help: "Mark the service: actions apply to the marked (esc clears)",
+		Views: []viewID{viewServices}, Group: groupAct, Prio: 1,
+	},
+	{
+		ID: actMarkDigit, Keys: []string{"1", "2", "3", "4", "5", "6", "7", "8", "9"}, HelpKeys: "1-9", Help: "Mark the Nth row of the screen (1-9)",
+		Views: []viewID{viewServices}, Group: groupAct, Prio: 3,
+	},
+	{ID: actMarkAll, Keys: []string{"*"}, Help: "Mark every service, or none", Views: []viewID{viewServices}, Group: groupAct, Prio: 3},
+	{
+		ID: actUpOptions, Keys: []string{"b"}, Cap: "b", Label: "build", Help: "Up with options: build, pull always, no build",
+		Views: []viewID{viewServices}, Group: groupAct, Prio: 2, Mutating: true,
 	},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
@@ -254,6 +273,10 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 	}
 	switch id {
 	case actBack:
+		if len(m.marks) > 0 { // the first esc forgets the marks
+			m.marks = nil
+			return m, nil, true
+		}
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		return m, stacksCmd(m.client, m.subs), true // the list shows the state the project is in now
 	case actBrowse:
@@ -273,6 +296,20 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 	case actReload:
 		next, cmd := m.reload()
 		return next, cmd, true
+	case actMark:
+		if r, ok := m.selectedService(); ok {
+			m = m.toggleMark(r.Name)
+		}
+		return m, nil, true
+	case actMarkDigit:
+		if d := m.key.Text; len(d) == 1 && d[0] >= '1' && d[0] <= '9' {
+			m = m.markDigit(int(d[0] - '0'))
+		}
+		return m, nil, true
+	case actMarkAll:
+		return m.markAll(), nil, true
+	case actUpOptions:
+		return m.openUpOptions(), nil, true
 	}
 	return m, nil, false
 }
@@ -294,11 +331,10 @@ func (m Model) mutate(a cc.Action, label string) (Model, tea.Cmd) {
 func (m Model) serviceAction(v cc.Verb, whole bool) (Model, tea.Cmd) {
 	a := cc.Action{Verb: v, Project: m.project.Name}
 	if !whole {
-		svc, ok := m.selectedService()
-		if !ok {
+		a.Services = m.actionTargets()
+		if len(a.Services) == 0 {
 			return m, nil
 		}
-		a.Services = []string{svc.Name}
 	}
 	if v == cc.VerbUp && m.project.LoadErr != nil {
 		return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*m.project.LoadErr, m.opts.Home), ""), nil
@@ -327,11 +363,11 @@ func (m Model) projectAction(v cc.Verb) (Model, tea.Cmd) {
 func (m Model) restart() (Model, tea.Cmd) { return m.serviceAction(cc.VerbRestart, false) }
 
 func (m Model) openLogs() (Model, tea.Cmd) {
-	svc, ok := m.selectedService()
-	if !ok {
+	targets := m.actionTargets()
+	if len(targets) == 0 {
 		return m, nil
 	}
-	m = m.newLogs([]string{svc.Name})
+	m = m.newLogs(targets)
 	m.stack = append(slices.Clone(m.stack), viewLogs)
 	req := cc.LogRequest{Services: m.logs.targets, Tail: 200, Follow: true}
 	return m, startLogsCmd(m.client, m.subs, m.logsGen, m.project.Name, req, m.opts.LogInterval, 2000)
@@ -430,9 +466,12 @@ func opVerb(id actionID) cc.Verb {
 
 // dialogBindings are the keys shown while a dialog is open; dialogKey handles them, so these only feed the footer.
 func dialogBindings(d *dialog) []binding {
-	out := []binding{{Cap: "y", Label: "confirm", Group: groupAct, Prio: 1}}
+	out := []binding{{Cap: "y", Label: map[bool]string{true: "run", false: "confirm"}[d.up != nil], Group: groupAct, Prio: 1}}
 	if d.down != nil {
 		out = append(out, binding{Cap: "v", Label: "volumes", Group: groupAct, Prio: 1}, binding{Cap: "o", Label: "orphans", Group: groupAct, Prio: 1})
+	}
+	if d.up != nil {
+		out = append(out, binding{Cap: "b", Label: "build", Group: groupAct, Prio: 1}, binding{Cap: "p", Label: "pull", Group: groupAct, Prio: 1}, binding{Cap: "a", Label: "all", Group: groupAct, Prio: 1})
 	}
 	return append(out, binding{Cap: "esc", Label: "cancel", Group: groupGlobal, Prio: 1})
 }

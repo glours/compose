@@ -1,0 +1,30 @@
+  ◆ compose  projects › shop › services  │ ~/shop  compose.yaml                   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention                                                  l  logs  r  restart 
+╭─ services · shop ──────────────────────────────────── compose.yaml ─╮ ╭─ api ────────────────────────────── service ─╮
+│   SERVICE   STATE      HEALTH     REPL  PORTS        IMAGE          │ │  ✗ running   unhealthy                       │
+│ ▸ ◆ api     ✗ running  unhealthy  1/1   8080→8080    shop-api       │ │                                              │
+│     cache   ✔ running  healthy    1/1   -            shop-cache     │ │ Replicas     1 running of 1                  │
+│   ◆ db      ✔ runnin╭─ Up with options ────────────────────────────────────────────── y / esc ─╮                     │
+│     mail    ● runnin│ Services  api, db (2 marked)                                             │                     │
+│     proxy   ✔ runnin│ Build     always (--build): none of them has a build section             │                     │
+│     queue   ✔ runnin│ Pull      when missing                                                   │                     │
+│     web     ✔ runnin│                                                                          │                     │
+│     worker  ● runnin│ Runs                                                                     │                     │
+│                     │   $ docker compose -p shop up -d --build api db                          │                     │
+│                     │                                                                          │                     │
+│                     │  b  build    p  pull    a  all services                                  │                     │
+│                     │                                                                          │                     │
+│                     │  y  run    esc  cancel                                                   │                     │
+╰─────────────────────╰──────────────────────────────────────────────────────────────────────────╯─────────────────────╯
+╭─ activity ─────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run show up here.                                               │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                        8 services · 9 containers  │   2 marked   │  ✗ 1 need attention 
+  y  run   b  build   p  pull   a  all  │   esc  cancel                                                                 

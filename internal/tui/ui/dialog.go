@@ -18,6 +18,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -37,11 +38,76 @@ type dialog struct {
 	// down is the action a confirmed dialog starts; prompt is the question of Compose it answers.
 	down   *cc.Action
 	prompt *cc.Prompt
+	// up is the action of the up-options dialog; targets are the services it is about, all says every service instead.
+	up      *cc.Action
+	targets []string
+	all     bool
 	// armedAt is when `y` starts to count: deleting volumes re-arms the dialog.
 	armedAt time.Time
 }
 
 type armMsg struct{}
+
+// openUpOptions asks how to bring services up: build them (all or the marked), pull, or neither.
+func (m Model) openUpOptions() Model {
+	switch {
+	case m.opts.ReadOnly:
+		return m.setFlash(flashWarn, "read-only mode: up is disabled", "")
+	case m.stale:
+		return m.setFlash(flashWarn, "engine unreachable: up is disabled", "")
+	case m.project.LoadErr != nil:
+		return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*m.project.LoadErr, m.opts.Home), "")
+	case m.project.LabelOnly:
+		return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", "")
+	}
+	targets := m.actionTargets()
+	if len(targets) == 0 {
+		return m
+	}
+	a := cc.Action{Verb: cc.VerbUp, Project: m.project.Name, Services: targets, Build: cc.BuildAlways}
+	m.dlg = &dialog{title: "Up with options", up: &a, targets: targets, armedAt: m.opts.Clock()}
+	return m
+}
+
+// upLines is the body of the up-options dialog for the choices as they are.
+func (m Model) upLines(d dialog) []string {
+	th := m.th
+	a := d.up
+	which := fmt.Sprintf("%s (%d marked)", strings.Join(d.targets, ", "), len(d.targets))
+	if len(m.marked()) == 0 {
+		which = strings.Join(d.targets, ", ")
+	}
+	if d.all {
+		which = fmt.Sprintf("all %d services", len(m.project.Services))
+	}
+	builds := 0
+	for _, s := range m.project.Services {
+		if s.HasBuild && (d.all || slices.Contains(d.targets, s.Name)) {
+			builds++
+		}
+	}
+	build := map[string]string{
+		"":             "only what is missing",
+		cc.BuildAlways: "always (--build): " + buildsText(builds),
+		cc.BuildNever:  "never (--no-build)",
+	}[a.Build]
+	pull := "when missing"
+	if a.Pull == cc.PullAlways {
+		pull = "always (--pull always)"
+	}
+	return []string{
+		plain(th, theme.Muted, "Services  ") + plain(th, theme.Sub, which),
+		plain(th, theme.Muted, "Build     ") + plain(th, theme.Sub, build),
+		plain(th, theme.Muted, "Pull      ") + plain(th, theme.Sub, pull),
+	}
+}
+
+func buildsText(n int) string {
+	if n == 0 {
+		return "none of them has a build section"
+	}
+	return fmt.Sprintf("%d of them %s a build section", n, map[bool]string{true: "has", false: "have"}[n == 1])
+}
 
 func (d dialog) tone() theme.Token {
 	if d.down != nil && d.down.Volumes {
@@ -105,26 +171,12 @@ func (m Model) dialogKey(key string) (Model, tea.Cmd) {
 		if d.prompt != nil {
 			return m, replyCmd(d.prompt, true)
 		}
+		if d.up != nil {
+			return m.startOp(*d.up)
+		}
 		return m.startOp(*d.down)
-	case "v", "o":
-		if d.down == nil {
-			return m, nil
-		}
-		next := *d
-		a := *d.down
-		if key == "v" {
-			a.Volumes = !a.Volumes
-			if a.Volumes { // deleting data: read it again before it can be confirmed
-				next.armedAt = m.opts.Clock().Add(m.opts.ArmDelay)
-			}
-		} else {
-			a.RemoveOrphans = !a.RemoveOrphans
-		}
-		next.down = &a
-		m.dlg = &next
-		if a.Volumes && key == "v" {
-			return m, tickCmd(m.opts.ArmDelay, armMsg{})
-		}
+	case "b", "p", "a", "v", "o":
+		return m.toggleDialog(key)
 	}
 	return m, nil
 }
@@ -155,19 +207,27 @@ func (m Model) dialogBox(screenRows int) (out []string, x, y int) {
 	inner := min(m.w-8, 74)
 	var lines []string
 	cli := ""
-	if d.down != nil {
+	switch {
+	case d.down != nil:
 		lines = d.downLines(th)
 		cli = d.down.CLI()
-	} else {
+	case d.up != nil:
+		lines = m.upLines(*d)
+		cli = d.up.CLI()
+	default:
 		lines = []string{d.body[0]}
 	}
 	lines = append(lines, "")
 	if cli != "" {
 		lines = append(lines, plain(th, theme.Muted, "Runs"), "  "+plain(th, theme.Sub, "$ "+cli), "")
-		lines = append(lines, keycap(th, "v")+" "+plain(th, theme.Sub, "volumes")+"   "+keycap(th, "o")+" "+plain(th, theme.Sub, "orphans"))
+		if d.down != nil {
+			lines = append(lines, keycap(th, "v")+" "+plain(th, theme.Sub, "volumes")+"   "+keycap(th, "o")+" "+plain(th, theme.Sub, "orphans"))
+		} else {
+			lines = append(lines, keycap(th, "b")+" "+plain(th, theme.Sub, "build")+"   "+keycap(th, "p")+" "+plain(th, theme.Sub, "pull")+"   "+keycap(th, "a")+" "+plain(th, theme.Sub, "all services"))
+		}
 		lines = append(lines, "")
 	}
-	confirm := keycap(th, "y") + " " + plain(th, theme.Sub, "confirm")
+	confirm := keycap(th, "y") + " " + plain(th, theme.Sub, map[bool]string{true: "run", false: "confirm"}[d.up != nil])
 	if !d.armed(m.opts.Clock()) {
 		confirm = plain(th, theme.Muted, "wait… (read what is deleted)")
 	}
@@ -198,4 +258,49 @@ func wrapLine(l string, width int) []string {
 		cur = strings.TrimSpace(cur + " " + w)
 	}
 	return append(out, cur)
+}
+
+// toggleDialog changes one choice of the up-options or down dialog.
+func (m Model) toggleDialog(key string) (Model, tea.Cmd) {
+	d := m.dlg
+	switch {
+	case d.up != nil && (key == "b" || key == "p" || key == "a"):
+		next := *d
+		a := *d.up
+		switch key {
+		case "b": // missing → always → never
+			a.Build = map[string]string{"": cc.BuildAlways, cc.BuildAlways: cc.BuildNever, cc.BuildNever: ""}[a.Build]
+		case "p":
+			if a.Pull == cc.PullAlways {
+				a.Pull = ""
+			} else {
+				a.Pull = cc.PullAlways
+			}
+		default:
+			next.all = !next.all
+			a.Services = slices.Clone(next.targets)
+			if next.all {
+				a.Services = nil
+			}
+		}
+		next.up = &a
+		m.dlg = &next
+	case d.down != nil && (key == "v" || key == "o"):
+		next := *d
+		a := *d.down
+		if key == "v" {
+			a.Volumes = !a.Volumes
+			if a.Volumes { // deleting data: read it again before it can be confirmed
+				next.armedAt = m.opts.Clock().Add(m.opts.ArmDelay)
+			}
+		} else {
+			a.RemoveOrphans = !a.RemoveOrphans
+		}
+		next.down = &a
+		m.dlg = &next
+		if a.Volumes && key == "v" {
+			return m, tickCmd(m.opts.ArmDelay, armMsg{})
+		}
+	}
+	return m, nil
 }

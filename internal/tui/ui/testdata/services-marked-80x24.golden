@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ services · shop ───────────────────────────────────────────── compose.yaml ─╮
+│   SERVICE   STATE      HEALTH     REPL  PORTS        IMAGE                   │
+│ ▸ ◆ api     ✗ running  unhealthy  1/1   8080→8080    shop-api                │
+│     cache   ✔ running  healthy    1/1   -            shop-cache              │
+│   ◆ db      ✔ running  healthy    1/1   -            shop-db                 │
+│     mail    ● running  -          1/1   8025→8025    shop-mail               │
+│     proxy   ✔ running  healthy    1/1   80,443       shop-proxy              │
+│     queue   ✔ running  healthy    1/1   15672→15672  shop-queue              │
+│     web     ✔ running  healthy    1/1   3000→3000    shop-web                │
+│     worker  ● running  -          2/2   -            shop-worker             │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ api  ✗ running                                                               │
+│ Image  shop-api                                                              │
+│ Ports  8080→8080                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                8 services · 9 containers  │   2 marked   │  ✗ 1 need attention 
+  o  browse   r  restart   u  up   s  stop   space  mark   l  logs              
+  j/k  move  │   esc  back   ?  help   q  quit                                  

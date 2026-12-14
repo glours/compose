@@ -203,7 +203,17 @@ type Action struct {
 	Services []string
 	// Volumes and RemoveOrphans are the options of down.
 	Volumes, RemoveOrphans bool
+	// Build and Pull are the options of up: Build is "" (build what is missing), BuildAlways (--build) or
+	// BuildNever (--no-build); Pull is "" (when missing) or PullAlways (--pull always).
+	Build, Pull string
 }
+
+// The values of Action.Build and Action.Pull.
+const (
+	BuildAlways = "always"
+	BuildNever  = "never"
+	PullAlways  = "always"
+)
 
 // CLI renders the exact command line equivalent to the action.
 func (a Action) CLI() string {
@@ -215,6 +225,15 @@ func (a Action) CLI() string {
 	switch {
 	case a.Verb == VerbUp:
 		parts = append(parts, "-d") // always detached: the TUI never attaches (gap G9)
+		switch a.Build {
+		case BuildAlways:
+			parts = append(parts, "--build")
+		case BuildNever:
+			parts = append(parts, "--no-build")
+		}
+		if a.Pull == PullAlways {
+			parts = append(parts, "--pull", "always")
+		}
 	case a.Verb == VerbDown && a.Volumes:
 		parts = append(parts, "--volumes")
 	}

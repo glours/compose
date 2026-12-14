@@ -424,3 +424,34 @@ human with the planner's recommendations.
 * **Grid before → after**: 8 resilience 5 → 5 (stays usable, recovers by itself: verified); 2
   discoverability 4 → 4 (the reason is on screen with its fix). Σ 34.
 * **Decision**: keep.
+
+#### IT5 — marks (several services at once) and up with options: build all or the marked, pull always, no build
+
+* **Gap** (human, on the Cockpit branch, applied here too): offering to build on an `up` is not
+  enough: there must be a way to build **all** services and to pick **several**, and the pull and
+  no-build variants; the multi-service logs of the backlog (J3 = 5 keys) need the same selection.
+* **Hypothesis**: one selection model (marks) serves every verb and the logs, and one dialog that
+  shows the exact command serves the up variants, without a key per flag.
+* **Change**: `space` marks or unmarks the service under the cursor, `1`–`9` mark the Nth row on
+  screen, `*` marks all or none, `esc` forgets the marks (before it leaves the view); marked rows
+  get `◆`, the status row says `3 marked`. `u`/`s`/`S`/`r`/`l` act on the marked services, else
+  on the row under the cursor; `U` stays the whole project. **`b` opens "Up with options"**:
+  the services (the marked ones, or the row), `a` all services, `b` cycles build **missing only →
+  always (`--build`) → never (`--no-build`)** (preset to `--build`; it says how many of the services
+  have a `build:` section), `p` pull always (`--pull always`), the exact command rebuilt live
+  (`docker compose -p lab up -d --build built pulled`), `y` runs, `esc` cancels; read-only, stale
+  engine, an invalid file and label-only projects refuse it with the reason. The sdk does what
+  `up --build` / `--pull always` do (G8): on a copy of the model narrowed to the services and their
+  dependencies (the cached model is never touched), `--build` forces `pull_policy: build` on the
+  services that have a build section, `--pull always` on all, `--no-build` drops the build step.
+  Logs open on the marked set (`logs · api, db, worker`).
+* **Verification**: `marks_test.go` (space/digits/all, esc order, marks follow services not rows,
+  actions on the marked set with their exact commands, J3 `enter 1 3 8 l`, the dialog end to end:
+  all, marked, build cycle, pull, run, gating, goldens `services-marked-*` and `dialog-up-options-*`),
+  `sdk/ops_test.go` (every option on a recording `api.Compose`, marked build narrows the build
+  to them, cached model untouched), the `marked` scenario in the frame/degradation matrices; on the
+  real engine: mark `built` and `pulled` of the lab, `b`, `y`: `up -d --build built pulled`, summary
+  `2 created (built, pulled)`, both containers up.
+* **Grid before → after**: 3 keystrokes: J3 registered at 5 (Σ J1 + J3 + J4 + J6 = 11 of 20);
+  2 discoverability 4 → 4. Σ 34.
+* **Decision**: keep.

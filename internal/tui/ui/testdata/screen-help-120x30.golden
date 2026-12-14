@@ -6,25 +6,25 @@
 │   cache    ✔ running│  r          Restart the service                                          │f 1                  │
 │   db       ✔ running│  u          Create and start the service (up -d <service>)               │                     │
 │   mail     ● running│  s          Stop the containers, keeping them (stop)                     │                     │
-│   proxy    ✔ running│  l          Follow the logs of the service                               │                     │
-│   queue    ✔ running│  U          Create and start the whole project (up -d)                   │                     │
-│   web      ✔ running│  S          Start the stopped containers (start)                         │                     │
-│   worker   ● running│  ctrl+d     Bring the project down, after a confirmation (down)          │                     │
+│   proxy    ✔ running│  space      Mark the service: actions apply to the marked (esc clears)   │                     │
+│   queue    ✔ running│  l          Follow the logs of the service                               │                     │
+│   web      ✔ running│  U          Create and start the whole project (up -d)                   │                     │
+│   worker   ● running│  S          Start the stopped containers (start)                         │                     │
+│                     │  ctrl+d     Bring the project down, after a confirmation (down)          │                     │
 │                     │  ctrl+r     Load the compose files of the project again                  │                     │
-│                     │                                                                          │                     │
-│                     │ Move                                                                     │                     │
-│                     │  j   ↓      Move down (logs: towards newer lines)                        │                     │
+│                     │  b          Up with options: build, pull always, no build                │                     │
+│                     │  1-9        Mark the Nth row of the screen (1-9)                         │                     │
+│                     │  *          Mark every service, or none                                  │                     │
+╰─────────────────────│                                                                          │─────────────────────╯
+╭─ activity ──────────│ Move                                                                     │ents and operations ─╮
+│ Nothing yet: contain│  j   ↓      Move down (logs: towards newer lines)                        │                     │
 │                     │  G   end    Jump to the last row (logs: and follow)                      │                     │
-╰─────────────────────│  k   ↑      Move up (logs: towards older lines)                          │─────────────────────╯
-╭─ activity ──────────│  g   home   Jump to the first row                                        │ents and operations ─╮
-│ Nothing yet: contain│  PgDn       Page down (PgUp: page up)                                    │                     │
-│                     │                                                                          │                     │
-│                     │ Anywhere                                                                 │                     │
-│                     │  esc        Go back                                                      │                     │
-╰─────────────────────│  ?          Show or hide this help                                       │─────────────────────╯
-                      │  q          Quit (ctrl+c quits at once)                                  │                      
+│                     │  k   ↑      Move up (logs: towards older lines)                          │                     │
+│                     │  g   home   Jump to the first row                                        │                     │
+╰─────────────────────│  PgDn       Page down (PgUp: page up)                                    │─────────────────────╯
                       │                                                                          │                      
-                      │ Status                                                                   │                      
+                      │ Anywhere                                                                 │                      
+                      │  esc        Go back                                                      │                      
                       ╰──────────────────────────────────────────────────────────────────────────╯│  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload             
-  j/k  move   G  end  │   esc  back   ?  help   q  quit                                                                 
+  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down                
+  ctrl+r  reload   b  build  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                                  

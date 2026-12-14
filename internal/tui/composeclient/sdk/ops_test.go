@@ -57,7 +57,7 @@ func opsClient(t *testing.T, rec *recorder) *Client {
 	c := &Client{cfg: Config{NewService: func(...compose.Option) (api.Compose, error) { return rec, nil }}, models: map[string]*types.Project{}}
 	c.models["shop"] = &types.Project{Name: "shop", Services: types.Services{
 		"api": {Name: "api", WorkloadSpec: types.WorkloadSpec{DependsOn: types.DependsOnConfig{"db": {Condition: types.ServiceConditionStarted}}}},
-		"db":  {Name: "db"}, "web": {Name: "web"},
+		"db":  {Name: "db"}, "web": {Name: "web", WorkloadSpec: types.WorkloadSpec{Build: &types.BuildConfig{Context: "."}}},
 	}}
 	return c
 }
@@ -110,4 +110,39 @@ func TestStartAndStopCarryTheServices(t *testing.T) {
 	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStart, Project: "other", Services: []string{"x"}})))
 	assert.DeepEqual(t, rec.start.Services, []string{"x"})
 	assert.Assert(t, rec.start.Project == nil, "a project we hold no model of is started from its labels")
+}
+
+func TestUpBuildAndPullOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name       string
+		a          cc.Action
+		wantBuild  bool
+		webPolicy  string
+		dbPolicy   string
+		cachedKept bool
+	}{
+		{"default builds what is missing", cc.Action{Verb: cc.VerbUp, Project: "shop"}, true, "", "", true},
+		{"--build: the services that have a build section", cc.Action{Verb: cc.VerbUp, Project: "shop", Build: cc.BuildAlways}, true, types.PullPolicyBuild, "", true},
+		{"--no-build", cc.Action{Verb: cc.VerbUp, Project: "shop", Build: cc.BuildNever}, false, "", "", true},
+		{"--pull always", cc.Action{Verb: cc.VerbUp, Project: "shop", Pull: cc.PullAlways}, true, types.PullPolicyAlways, types.PullPolicyAlways, true},
+		{"--build --pull always", cc.Action{Verb: cc.VerbUp, Project: "shop", Build: cc.BuildAlways, Pull: cc.PullAlways}, true, types.PullPolicyBuild, types.PullPolicyAlways, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := &recorder{}
+			c := opsClient(t, rec)
+			assert.NilError(t, drain(c.Run(t.Context(), tt.a)))
+			assert.Equal(t, rec.up.Create.Build != nil, tt.wantBuild)
+			assert.Equal(t, rec.upFor.Services["web"].PullPolicy, tt.webPolicy)
+			assert.Equal(t, rec.upFor.Services["db"].PullPolicy, tt.dbPolicy)
+			assert.Equal(t, c.models["shop"].Services["web"].PullPolicy, "", "the cached model is never touched")
+		})
+	}
+}
+
+func TestUpOfMarkedServicesBuildsOnlyThem(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbUp, Project: "shop", Services: []string{"db"}, Build: cc.BuildAlways})))
+	assert.DeepEqual(t, rec.upFor.ServiceNames(), []string{"db"})
+	assert.DeepEqual(t, rec.up.Create.Build.Services, []string{"db"})
 }

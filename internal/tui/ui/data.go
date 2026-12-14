@@ -159,6 +159,7 @@ func (m Model) openProject(p cc.Project) (Model, tea.Cmd) {
 	m.project, m.hasProject = p, true
 	m.containers, m.loaded = nil, false
 	m.activity = nil
+	m.marks = nil
 	m.svcCur = cursor{}
 	m.eventsGen++
 	if m.view() != viewServices {
@@ -197,6 +198,7 @@ func (m Model) onContainers(msg containersMsg) (Model, tea.Cmd) {
 	}
 	m.containersSeq = msg.seq
 	m.containers, m.loaded = msg.containers, true
+	m = m.pruneMarks()
 	return m.inspectCmds()
 }
 

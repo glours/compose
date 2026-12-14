@@ -443,6 +443,23 @@ func upOptions(model *types.Project, a cc.Action) upRun {
 	return r
 }
 
+// applyUpOptions does to a copy of the model what `up --build` and `up --pull always` do to the services
+// in play (cmd/compose createOptions.Apply, G8): the cached model is never touched.
+func applyUpOptions(model *types.Project, a cc.Action) (*types.Project, error) {
+	if a.Build != cc.BuildAlways && a.Pull != cc.PullAlways {
+		return model, nil
+	}
+	return model.WithServicesTransform(func(_ string, s types.ServiceConfig) (types.ServiceConfig, error) {
+		if a.Pull == cc.PullAlways {
+			s.PullPolicy = types.PullPolicyAlways
+		}
+		if a.Build == cc.BuildAlways && s.Build != nil {
+			s.PullPolicy = types.PullPolicyBuild
+		}
+		return s, nil
+	})
+}
+
 func (r upRun) run(ctx context.Context, svc api.Compose) error {
 	if r.err != nil {
 		return r.err
@@ -454,9 +471,17 @@ func (r upRun) run(ctx context.Context, svc api.Compose) error {
 			return err
 		}
 	}
+	model, err := applyUpOptions(model, r.a)
+	if err != nil {
+		return err
+	}
+	var build *api.BuildOptions
+	if r.a.Build != cc.BuildNever {
+		build = &api.BuildOptions{Services: model.ServiceNames(), Deps: true}
+	}
 	return svc.Up(ctx, model, api.UpOptions{
 		Create: api.CreateOptions{
-			Build:                &api.BuildOptions{Services: model.ServiceNames(), Deps: true},
+			Build:                build,
 			Services:             r.a.Services,
 			Recreate:             api.RecreateDiverged,
 			RecreateDependencies: api.RecreateDiverged,

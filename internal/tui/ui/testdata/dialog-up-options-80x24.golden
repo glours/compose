@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ services · shop ───────────────────────────────────────────── compose.yaml ─╮
+│   SERVICE   STATE      HEALTH     REPL  PORTS        IMAGE                   │
+│ ▸╭─ Up with options ──────────────────────────────────────────── y / esc ─╮  │
+│  │ Services  api, db (2 marked)                                           │  │
+│  │ Build     always (--build): none of them has a build section           │  │
+│  │ Pull      when missing                                                 │  │
+│  │                                                                        │  │
+│  │ Runs                                                                   │  │
+│  │   $ docker compose -p shop up -d --build api db                        │  │
+│  │                                                                        │  │
+│  │  b  build    p  pull    a  all services                                │  │
+│  │                                                                        │  │
+│  │  y  run    esc  cancel                                                 │  │
+│  ╰────────────────────────────────────────────────────────────────────────╯  │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ api  ✗ running                                                               │
+│ Image  shop-api                                                              │
+│ Ports  8080→8080                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                8 services · 9 containers  │   2 marked   │  ✗ 1 need attention 
+  y  run   b  build   p  pull   a  all  │   esc  cancel                         
