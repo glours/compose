@@ -33,36 +33,47 @@ type keymap struct {
 	TabNext, TabPrev      key.Binding
 	LogsTab               key.Binding
 	Watch                 key.Binding
+	Projects, Help        key.Binding
+	Browse, Refresh       key.Binding
+	Select                key.Binding
+	ParentDir, HomeDir    key.Binding
 }
 
 func newKeymap(ascii bool) keymap {
-	space, enter := "␣", "⏎"
+	space, enter, ell := "␣", "⏎", "…"
 	if ascii {
-		space, enter = "spc", "ret"
+		space, enter, ell = "spc", "ret", "~"
 	}
 	return keymap{
-		Up:      key.NewBinding(key.WithKeys("k", "up"), key.WithHelp("jk", "move")),
-		Down:    key.NewBinding(key.WithKeys("j", "down")),
-		Top:     key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/bottom")),
-		Bottom:  key.NewBinding(key.WithKeys("G", "end")),
-		Mark:    key.NewBinding(key.WithKeys("space"), key.WithHelp(space, "mark")),
-		Enter:   key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "logs")),
-		Back:    key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
-		Follow:  key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
-		Restart: key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
-		Retry:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "retry")),
-		Quit:    key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
-		UpAll:   key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "up")),
-		DownAll: key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "down")),
-		Confirm: key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
-		Cancel:  key.NewBinding(key.WithKeys("esc", "n"), key.WithHelp("esc", "cancel")),
-		Volumes: key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "volumes")),
-		Images:  key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "images")),
-		Problem: key.NewBinding(key.WithKeys("!"), key.WithHelp("!", "problem")),
-		TabNext: key.NewBinding(key.WithKeys("]"), key.WithHelp("[ ]", "tabs")),
-		TabPrev: key.NewBinding(key.WithKeys("[")),
-		Watch:   key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "watch")),
-		LogsTab: key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "logs")),
-		Orphans: key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),
+		Up:        key.NewBinding(key.WithKeys("k", "up"), key.WithHelp("jk", "move")),
+		Down:      key.NewBinding(key.WithKeys("j", "down")),
+		Top:       key.NewBinding(key.WithKeys("g", "home"), key.WithHelp("g/G", "top/bottom")),
+		Bottom:    key.NewBinding(key.WithKeys("G", "end")),
+		Mark:      key.NewBinding(key.WithKeys("space"), key.WithHelp(space, "mark")),
+		Enter:     key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "logs")),
+		Back:      key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
+		Follow:    key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
+		Restart:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
+		Retry:     key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "retry")),
+		Quit:      key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
+		UpAll:     key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "up")),
+		DownAll:   key.NewBinding(key.WithKeys("D"), key.WithHelp("D", "down")),
+		Confirm:   key.NewBinding(key.WithKeys("y"), key.WithHelp("y", "confirm")),
+		Cancel:    key.NewBinding(key.WithKeys("esc", "n"), key.WithHelp("esc", "cancel")),
+		Volumes:   key.NewBinding(key.WithKeys("v"), key.WithHelp("v", "volumes")),
+		Images:    key.NewBinding(key.WithKeys("i"), key.WithHelp("i", "images")),
+		Problem:   key.NewBinding(key.WithKeys("!"), key.WithHelp("!", "issue")),
+		TabNext:   key.NewBinding(key.WithKeys("]"), key.WithHelp("[ ]", "tabs")),
+		TabPrev:   key.NewBinding(key.WithKeys("[")),
+		Projects:  key.NewBinding(key.WithKeys("P"), key.WithHelp("P", "projects")),
+		Help:      key.NewBinding(key.WithKeys("?"), key.WithHelp("?", "help")),
+		Browse:    key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "open file"+ell)),
+		Select:    key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "open")),
+		Refresh:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "refresh")),
+		ParentDir: key.NewBinding(key.WithKeys("backspace", "h", "left"), key.WithHelp("bksp", "parent")),
+		HomeDir:   key.NewBinding(key.WithKeys("~"), key.WithHelp("~", "start dir")),
+		Watch:     key.NewBinding(key.WithKeys("W"), key.WithHelp("W", "watch")),
+		LogsTab:   key.NewBinding(key.WithKeys("l"), key.WithHelp("l", "logs")),
+		Orphans:   key.NewBinding(key.WithKeys("o"), key.WithHelp("o", "orphans")),
 	}
 }

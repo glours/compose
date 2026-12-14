@@ -428,3 +428,57 @@ func (c *Client) Watch(ctx context.Context, sink func(client.WatchEvent)) error 
 	}
 	return b.Watch(ctx, project, api.WatchOptions{Build: &build, LogTo: watchConsumer{sink: sink}, Prune: true})
 }
+
+// HubConfig wires a Hub to Compose.
+type HubConfig struct {
+	// NewBackend returns a Compose service (progress is not reported).
+	NewBackend func(ep api.EventProcessor) (api.Compose, error)
+	// Open builds the client of a project: the adapter owns project resolution.
+	Open func(ctx context.Context, t client.Target) (client.Client, error)
+	// Dir is the directory the TUI was started in.
+	Dir string
+}
+
+// Hub implements client.Hub: the engine's projects through the SDK, the
+// local disk for the browser.
+type Hub struct {
+	client.LocalFS
+	cfg HubConfig
+}
+
+var _ client.Hub = (*Hub)(nil)
+
+// NewHub returns a Hub for cfg.
+func NewHub(cfg HubConfig) *Hub { return &Hub{cfg: cfg} }
+
+// List implements client.Hub.
+func (h *Hub) List(ctx context.Context) ([]client.ProjectInfo, error) {
+	b, err := h.cfg.NewBackend(nopProcessor{})
+	if err != nil {
+		return nil, err
+	}
+	stacks, err := b.List(ctx, api.ListOptions{All: true})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]client.ProjectInfo, 0, len(stacks))
+	for _, s := range stacks {
+		info := client.ProjectInfo{Name: s.Name, Status: s.Status}
+		for _, f := range strings.Split(s.ConfigFiles, ",") {
+			if f = strings.TrimSpace(f); f != "" {
+				info.ConfigFiles = append(info.ConfigFiles, f)
+			}
+		}
+		out = append(out, info)
+	}
+	slices.SortFunc(out, func(a, b client.ProjectInfo) int { return strings.Compare(a.Name, b.Name) })
+	return out, nil
+}
+
+// Open implements client.Hub.
+func (h *Hub) Open(ctx context.Context, t client.Target) (client.Client, error) {
+	return h.cfg.Open(ctx, t)
+}
+
+// Cwd implements client.Hub.
+func (h *Hub) Cwd() string { return h.cfg.Dir }

@@ -69,20 +69,28 @@ func (m *Model) render() string {
 		msg := fmt.Sprintf("terminal too small (needs %dx%d, have %dx%d)", minWidth, minHeight, m.w, m.h)
 		return fitScreen(m.th.Warn.Render(msg), m.w, m.h)
 	}
-	if m.phase == phaseEngineDown {
+	if m.screen == screenDashboard && m.phase == phaseEngineDown {
 		return fitScreen(m.engineDownView(), m.w, m.h)
 	}
 	header := m.headerView()
 	footer := m.footerView()
 	bodyH := m.h - 2
 	var body string
-	if lay == layoutCompact {
+	switch {
+	case m.screen == screenProjects:
+		body = m.projectsBody(bodyH)
+	case m.screen == screenBrowser:
+		body = m.browserBody(bodyH)
+	case lay == layoutCompact:
 		body = m.compactBody(bodyH - 1)
 		body += "\n" + m.statusLine()
-	} else {
+	default:
 		body = m.fullBody(lay, bodyH)
 	}
 	screen := fitScreen(strings.Join([]string{header, body, footer}, "\n"), m.w, m.h)
+	if m.showHelp {
+		screen = strings.Join(overlay(strings.Split(screen, "\n"), m.helpView(m.w), m.w), "\n")
+	}
 	if m.dialog != nil {
 		screen = strings.Join(overlay(strings.Split(screen, "\n"), m.dialogView(m.w), m.w), "\n")
 	}
@@ -197,6 +205,9 @@ func (m *Model) box(title, footer string, lines []string, w, h int, focus bool) 
 }
 
 func (m *Model) headerView() string {
+	if m.screen != screenDashboard {
+		return m.screenHeader()
+	}
 	var counts []string
 	n := map[string]int{}
 	order := []string{}
@@ -252,22 +263,53 @@ func (m *Model) engineBadge() string {
 
 func (m *Model) footerView() string {
 	k := m.keys
-	bindings := []key.Binding{k.Up, k.Mark, k.Enter, k.Problem, k.UpAll, k.Restart, k.Watch, k.DownAll, k.Quit}
-	if m.tab == tabHealth {
-		bindings = []key.Binding{k.Up, k.LogsTab, k.TabNext, k.Problem, k.UpAll, k.Restart, k.DownAll, k.Quit}
+	if m.screen != screenDashboard {
+		return m.hints(m.screenFooterKeys())
 	}
-	if m.focus == paneLogs {
-		bindings = []key.Binding{k.Up, k.Top, k.Follow, k.Restart, k.Back, k.Quit}
-	}
-	if m.dialog != nil {
+	// in priority order: what does not fit the width is dropped from the end
+	bindings := []key.Binding{k.Up, k.Mark, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Projects, k.Help, k.Quit, k.Enter}
+	switch {
+	case m.dialog != nil:
 		bindings = []key.Binding{k.Confirm, k.Volumes, k.Images, k.Orphans, k.Cancel}
+	case m.tab == tabHealth:
+		bindings = []key.Binding{k.Up, k.LogsTab, k.TabNext, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Help, k.Quit, k.Projects}
+	case m.focus == paneLogs:
+		bindings = []key.Binding{k.Up, k.Follow, k.Top, k.Back, k.Restart, k.Help, k.Quit}
 	}
-	hints := make([]string, 0, len(bindings))
+	return m.hints(bindings)
+}
+
+// hints renders key bindings as the footer line, keeping as many as fit.
+func (m *Model) hints(bindings []key.Binding) string {
+	var parts []string
+	width := 1
 	for _, b := range bindings {
 		h := b.Help()
-		hints = append(hints, h.Key+" "+h.Desc)
+		if h.Key == "" || (h.Key == "P" && m.hub == nil) {
+			continue
+		}
+		p := h.Key + " " + h.Desc
+		need := lipgloss.Width(p)
+		if len(parts) > 0 {
+			need += 2
+		}
+		if width+need > m.w {
+			break
+		}
+		width += need
+		parts = append(parts, p)
 	}
-	return " " + m.th.Muted.Render(strings.Join(hints, "  "))
+	return " " + m.th.Muted.Render(strings.Join(parts, "  "))
+}
+
+// screenHeader is the header of the projects screen and of the browser.
+func (m *Model) screenHeader() string {
+	left := m.th.Header.Render(" Compose Deck ") + m.pick("▸", ">") + " " + m.th.Header.Render("Projects")
+	right := ""
+	if !m.now.IsZero() {
+		right = m.now.Format("15:04")
+	}
+	return left + strings.Repeat(" ", max(m.w-lipgloss.Width(left)-lipgloss.Width(right)-1, 1)) + right
 }
 
 func (m *Model) statusLine() string {

@@ -27,6 +27,7 @@ import (
 type supervisor struct {
 	ctx     context.Context
 	cancel  context.CancelFunc
+	parent  *supervisor // a session's supervisor is also waited for by the root
 	mu      sync.Mutex
 	stopped bool
 	wg      sync.WaitGroup
@@ -35,6 +36,14 @@ type supervisor struct {
 func newSupervisor(parent context.Context) *supervisor {
 	ctx, cancel := context.WithCancel(parent)
 	return &supervisor{ctx: ctx, cancel: cancel}
+}
+
+// child returns the supervisor of a project session: stopping it ends the
+// session's goroutines, and stopping the root waits for them too.
+func (s *supervisor) child() *supervisor {
+	c := newSupervisor(s.ctx)
+	c.parent = s
+	return c
 }
 
 // Go runs f in a tracked goroutine.
@@ -46,8 +55,15 @@ func (s *supervisor) Go(f func(ctx context.Context)) {
 	}
 	s.wg.Add(1)
 	s.mu.Unlock()
+	if s.parent != nil && !s.parent.enter() {
+		s.wg.Done()
+		return
+	}
 	go func() {
 		defer s.wg.Done()
+		if s.parent != nil {
+			defer s.parent.wg.Done()
+		}
 		f(s.ctx)
 	}()
 }
@@ -67,4 +83,15 @@ func (s *supervisor) Stop(timeout time.Duration) {
 	case <-done:
 	case <-time.After(timeout):
 	}
+}
+
+// enter registers one goroutine of a child with this supervisor.
+func (s *supervisor) enter() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.stopped {
+		return false
+	}
+	s.wg.Add(1)
+	return true
 }

@@ -29,6 +29,9 @@ import (
 // started through the supervisor, from inside a Cmd.
 
 func (m *Model) pingCmd() tea.Cmd {
+	if m.c == nil {
+		return nil
+	}
 	c, ctx := m.c, m.sup.ctx
 	return func() tea.Msg {
 		err := c.Ping(ctx)
@@ -37,6 +40,9 @@ func (m *Model) pingCmd() tea.Cmd {
 }
 
 func (m *Model) psCmd() tea.Cmd {
+	if m.c == nil {
+		return nil
+	}
 	c, ctx := m.c, m.sup.ctx
 	return func() tea.Msg {
 		cs, err := c.Ps(ctx)

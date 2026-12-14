@@ -21,4 +21,4 @@
 │                       ││                                                     │
 └───────────────────────┘└───────────────────────────────────follow · 2 lines──┘
  ◔ watch Syncing service "api" after 2 changes were detected                    
- jk move  ␣ mark  ⏎ logs  ! problem  U up  r restart  W watch  D down  q quit   
+ jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     

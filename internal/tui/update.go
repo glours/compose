@@ -31,6 +31,9 @@ import (
 
 // Init starts the session: probe the engine, tick, ask for the background.
 func (m *Model) Init() tea.Cmd {
+	if m.c == nil {
+		return tea.Batch(m.listProjectsCmd(), tickCmd(), tea.RequestBackgroundColor)
+	}
 	return tea.Batch(m.pingCmd(), tickCmd(), tea.RequestBackgroundColor)
 }
 
@@ -57,6 +60,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd = m.onPs(msg)
 	case psRequestMsg:
 		cmd = m.psCmd()
+	case projectsMsg, hereMsg, listingMsg, projectOpenedMsg:
+		cmd = m.onProjectsMsg(msg)
 	case armMsg:
 		m.onArm(msg)
 	case watchStartedMsg, watchMsg, watchEndedMsg:
@@ -324,6 +329,21 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	if key.Matches(msg, m.keys.Quit) {
 		return tea.Quit
 	}
+	if m.showHelp { // any key closes the help
+		m.showHelp = false
+		return nil
+	}
+	if key.Matches(msg, m.keys.Help) && m.dialog == nil {
+		m.showHelp = true
+		return nil
+	}
+	switch m.screen {
+	case screenProjects:
+		return m.onProjectsKey(msg)
+	case screenBrowser:
+		return m.onBrowserKey(msg)
+	case screenDashboard:
+	}
 	if m.phase == phaseEngineDown {
 		if key.Matches(msg, m.keys.Retry) {
 			return m.pingCmd()
@@ -343,6 +363,10 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openDown()
 	case key.Matches(msg, m.keys.Watch):
 		return m.toggleWatch()
+	case key.Matches(msg, m.keys.Projects) && m.hub != nil:
+		m.screen = screenProjects
+		m.proj.loaded = false
+		return m.listProjectsCmd()
 	}
 	if m.onTabKey(msg) {
 		return nil

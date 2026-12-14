@@ -134,3 +134,39 @@ func TestGoldenWatchOn(t *testing.T) {
 	send(m, tickMsg(t0))
 	goldenFrame(t, m)
 }
+
+func TestGoldenProjects(t *testing.T) {
+	here := &client.Target{ConfigFiles: []string{"/home/me/src/compose.yaml"}, WorkingDir: "/home/me/src"}
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := pickerModel(t, sz[0], sz[1], here)
+			goldenFrame(t, m)
+		})
+	}
+	t.Run("empty", func(t *testing.T) {
+		m, hub := pickerModel(t, 80, 24, nil)
+		hub.Projects = nil
+		send(m, projectsMsg{})
+		goldenFrame(t, m)
+	})
+}
+
+func TestGoldenBrowser(t *testing.T) {
+	m, _ := pickerModel(t, 80, 24, nil)
+	m.Update(press(m, "o")())
+	m.Update(press(m, "enter")())
+	goldenFrame(t, m)
+}
+
+func TestGoldenHelp(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	press(m, "?")
+	goldenFrame(t, m)
+}
+
+func TestGoldenNoticeOnTheProjectList(t *testing.T) {
+	hub := testHub(t)
+	m := New(nil, newSupervisor(t.Context()), Options{Hub: hub, Notice: "the Compose file of this directory cannot be loaded: yaml: line 3: mapping values are not allowed"})
+	send(m, tea.WindowSizeMsg{Width: 80, Height: 24}, tickMsg(t0), projectsMsg{list: hub.Projects})
+	goldenFrame(t, m)
+}

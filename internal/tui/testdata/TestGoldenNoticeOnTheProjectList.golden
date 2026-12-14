@@ -1,0 +1,24 @@
+ Compose Deck ▸ Projects                                                  14:02 
+┌─Projects ────────────────────────────────────────────────────────────────────┐
+│    NAME                  STATUS                        CONFIG                │
+│>  blog                  running(2)                    /home/me/blog/compose.…│
+│   shop                  running(8), exited(1)         /home/me/shop/compose.…│
+│   Open a Compose file…                                                       │
+│                                                                              │
+│ the Compose file of this directory cannot be loaded: yaml: line 3: mapping va│
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+└─────────────────────────────────────────────────────────────2 on the engine──┘
+ jk move  ⏎ open  o open file…  r refresh  ? help  q quit                       

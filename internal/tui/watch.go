@@ -69,9 +69,9 @@ func (m *Model) stopWatch() {
 }
 
 func (m *Model) nextWatch(gen int, p *pump[client.WatchEvent]) tea.Cmd {
-	return p.next(m.sup.ctx, watchInterval,
-		func(b []client.WatchEvent, _ int) tea.Msg { return watchMsg{gen: gen, p: p, events: b} },
-		func(err error) tea.Msg { return watchEndedMsg{gen: gen, err: err, at: time.Now()} })
+	batch := func(events []client.WatchEvent, _ int) tea.Msg { return watchMsg{gen: gen, p: p, events: events} }
+	ended := func(err error) tea.Msg { return watchEndedMsg{gen: gen, err: err, at: time.Now()} }
+	return p.next(m.sup.ctx, watchInterval, batch, ended)
 }
 
 func (m *Model) onWatch(msg tea.Msg) tea.Cmd {

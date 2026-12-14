@@ -21,4 +21,4 @@
 |                       ||                                                     |
 +-------------1 marked--++-----------------------------------follow - 2 lines--+
  ~ restart api                                                                  
- jk move  spc mark  ret logs  ! problem  U up  r restart  W watch  D down  q qui
+ jk move  spc mark  U up  r restart  D down  W watch  ! issue  ? help  q quit   

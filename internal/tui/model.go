@@ -38,7 +38,20 @@ type Options struct {
 	NoColor bool
 	// ASCII selects ASCII glyphs and borders (non-UTF-8 locales).
 	ASCII bool
+	// Hub gives access to the engine's projects and to the file system. With
+	// it, the user can switch project (P) and open a Compose file.
+	Hub client.Hub
+	// Notice is shown on the projects screen, e.g. why no project was opened.
+	Notice string
 }
+
+type screen int
+
+const (
+	screenDashboard screen = iota
+	screenProjects
+	screenBrowser
+)
 
 type phase int
 
@@ -106,18 +119,23 @@ type op struct {
 // Model is the Bubble Tea model of the Deck. Update is the only place that
 // changes it, and it performs no I/O: side effects are tea.Cmds.
 type Model struct {
-	c    client.Client
-	sup  *supervisor
+	c    client.Client // nil until a project is open
+	root *supervisor
+	sup  *supervisor // the supervisor of the open project's session
 	opts Options
 	th   theme.Styles
 	keys keymap
 
-	now     time.Time
-	w, h    int
-	phase   phase
-	loaded  bool
-	dark    bool
-	project client.Project
+	screen   screen
+	showHelp bool
+	hub      client.Hub
+	proj     projectsState
+	now      time.Time
+	w, h     int
+	phase    phase
+	loaded   bool
+	dark     bool
+	project  client.Project
 
 	engineErr error
 	pingTries int
@@ -161,11 +179,12 @@ type Model struct {
 func New(c client.Client, sup *supervisor, o Options) *Model {
 	m := &Model{
 		c:          c,
+		root:       sup,
 		sup:        sup,
+		hub:        o.Hub,
 		opts:       o,
 		keys:       newKeymap(o.ASCII),
 		dark:       true,
-		project:    c.Project(),
 		containers: map[string]client.Container{},
 		marked:     map[string]bool{},
 		details:    map[string]client.Detail{},
@@ -182,6 +201,12 @@ func New(c client.Client, sup *supervisor, o Options) *Model {
 		h:          24,
 	}
 	m.th = theme.New(theme.Options{Dark: m.dark, ASCII: o.ASCII})
+	if c != nil {
+		m.project = c.Project()
+	} else {
+		m.screen = screenProjects
+		m.proj.notice = o.Notice
+	}
 	m.rebuild()
 	return m
 }
@@ -221,23 +246,33 @@ func (m *Model) rebuild() {
 		}
 		sort.Slice(ports, func(i, j int) bool { return ports[i].Host < ports[j].Host })
 		r.Ports = client.FormatPorts(ports, m.pick("→", "->"))
-		if m.busy[s.Name] > 0 {
-			r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
-		} else if note := m.watchNotes[s.Name]; note != "" && r.State != client.NotCreated {
-			r.Detail = note
-		} else if note := m.notes[s.Name]; note != "" {
-			if r.State == client.NotCreated || r.State == client.Stopped {
-				r.State = client.Starting
-			}
-			if r.State == client.Starting || r.State == client.Running {
-				r.Detail = note
-			}
-		}
+		m.decorate(&r)
 		rows = append(rows, r)
 	}
 	m.rows = rows
 	if m.cursor >= len(rows) {
 		m.cursor = max(len(rows)-1, 0)
+	}
+}
+
+// decorate overlays the transient state of a row: a restart in progress, the
+// progress text of an operation, or what the watcher is doing.
+func (m *Model) decorate(r *row) {
+	if m.busy[r.Name] > 0 {
+		r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
+		return
+	}
+	if note := m.watchNotes[r.Name]; note != "" && r.State != client.NotCreated {
+		r.Detail = note
+		return
+	}
+	if note := m.notes[r.Name]; note != "" {
+		if r.State == client.NotCreated || r.State == client.Stopped {
+			r.State = client.Starting
+		}
+		if r.State == client.Starting || r.State == client.Running {
+			r.Detail = note
+		}
 	}
 }
 
@@ -291,6 +326,8 @@ func (m *Model) lastActivity() (activity, bool) {
 	}
 	return m.activity[len(m.activity)-1], true
 }
+
+func newLogs() *logbuf.Buffer { return logbuf.New(logbuf.DefaultPerService) }
 
 func joinNames(ns []string) string { return strings.Join(ns, " ") }
 

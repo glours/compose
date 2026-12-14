@@ -21,4 +21,4 @@
 │                       ││                                                     │
 └───────────────────────┘└─────────────────────────────────────────────────────┘
  no operation yet                                                               
- jk move  l logs  [ ] tabs  ! problem  U up  r restart  D down  q quit          
+ jk move  l logs  [ ] tabs  U up  r restart  D down  W watch  ! issue  ? help   
