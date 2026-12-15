@@ -88,6 +88,9 @@ type Verb struct {
 	Available bool
 	// Key is the key that runs it (a dashboard key or a palette letter).
 	Key string
+	// Letter is the accelerator of the verb in the command palette; it is the
+	// dashboard key when there is one (same key, same verb).
+	Letter string
 	// Journey is the journey that exercises it.
 	Journey string
 	// CLI is the shape of the command line the Deck shows.
@@ -167,6 +170,16 @@ func (v Verb) FlagNames() []string {
 	slices.Sort(out)
 	return out
 }
+
+// readOnlyVerbs only read: they stay available in --read-only mode.
+var readOnlyVerbs = map[string]bool{
+	"alpha generate": true, "alpha viz": true, "bridge transformations list": true, "config": true, "events": true, "images": true,
+	"logs": true, "ls": true, "port": true, "ps": true, "stats": true, "top": true, "version": true, "volumes": true,
+}
+
+// Mutates reports whether running the verb can change the project or the
+// engine: --read-only hides it.
+func (v Verb) Mutates() bool { return !readOnlyVerbs[v.Path] }
 
 // Find returns the verb of a command path.
 func Find(path string) (Verb, bool) {

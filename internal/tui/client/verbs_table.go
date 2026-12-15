@@ -84,7 +84,7 @@ var Verbs = []Verb{
 		Flags: parseFlags("build:b force-recreate:b! no-build:b no-recreate:b pull:c=always|missing|never|build quiet-pull:b remove-orphans:b! scale:l yes:b"),
 	},
 	{
-		Path: "down", Via: ViaSDK, Available: true, Key: "D", Journey: "J6", Danger: DangerData,
+		Path: "down", Via: ViaSDK, Available: true, Letter: "D", Key: "D", Journey: "J6", Danger: DangerData,
 		CLI:   "docker compose down [--volumes] [--rmi local|all] [--remove-orphans] [-t N]",
 		Flags: parseFlags("remove-orphans:b rmi:c=local|all!! timeout:i volumes:b!!"),
 		Done:  []string{"remove-orphans", "rmi", "volumes"},
@@ -111,13 +111,14 @@ var Verbs = []Verb{
 		Flags: parseFlags("remove-orphans:b! signal:c=SIGKILL|SIGTERM|SIGINT|SIGHUP|SIGUSR1|SIGUSR2"),
 	},
 	{
-		Path: "logs", Via: ViaSDK, Available: true, Key: "enter", Journey: "J3", CLI: "docker compose logs [-f] [-n N] [--since T] [--until T] [-t] [--no-color] [--no-log-prefix] [--index N] [SERVICE...]",
+		Path: "logs", Via: ViaSDK, Available: true, Letter: "l", Key: "enter", Journey: "J3",
+		CLI:   "docker compose logs [-f] [-n N] [--since T] [--until T] [-t] [--no-color] [--no-log-prefix] [--index N] [SERVICE...]",
 		Flags: parseFlags("follow:b index:i no-color:b no-log-prefix:b since:t tail:t timestamps:b until:t"),
 		Done:  []string{"follow", "tail"},
 		Note:  "the logs panel is the live, merged, filtered view; `docker compose logs -f` as a raw stream is a hand-off",
 	},
 	{
-		Path: "ls", Via: ViaSDK, Available: true, Key: "P", Journey: "H0", CLI: "docker compose ls [-a] [--filter F] [--format F] [-q]",
+		Path: "ls", Via: ViaSDK, Available: true, Letter: "P", Key: "P", Journey: "H0", CLI: "docker compose ls [-a] [--filter F] [--format F] [-q]",
 		Flags: parseFlags("all:b filter:l format:c=table|json quiet:b"),
 		Done:  []string{"all"},
 	},
@@ -147,7 +148,7 @@ var Verbs = []Verb{
 		Flags: parseFlags("ignore-missing:b include-deps:b quiet:b"),
 	},
 	{
-		Path: "restart", Via: ViaSDK, Available: true, Key: "r", Journey: "J4", CLI: "docker compose restart [-t N] [--no-deps] [SERVICE...]",
+		Path: "restart", Via: ViaSDK, Available: true, Letter: "r", Key: "r", Journey: "J4", CLI: "docker compose restart [-t N] [--no-deps] [SERVICE...]",
 		Flags: parseFlags("no-deps:b timeout:i"),
 	},
 	{
@@ -168,7 +169,7 @@ var Verbs = []Verb{
 		Flags: parseFlags("no-deps:b"),
 	},
 	{
-		Path: "start", Via: ViaSDK, Available: true, Key: "S", Journey: "J9", CLI: "docker compose start [--wait] [--wait-timeout N] [SERVICE...]",
+		Path: "start", Via: ViaSDK, Available: true, Letter: "S", Key: "S", Journey: "J9", CLI: "docker compose start [--wait] [--wait-timeout N] [SERVICE...]",
 		Flags: parseFlags("wait:b wait-timeout:i"),
 	},
 	{
@@ -178,7 +179,7 @@ var Verbs = []Verb{
 		Note:    "no SDK call (gap G1); the live view is a hand-off, `--no-stream` is captured",
 	},
 	{
-		Path: "stop", Via: ViaSDK, Available: true, Key: "s", Journey: "J8", CLI: "docker compose stop [-t N] [SERVICE...]",
+		Path: "stop", Via: ViaSDK, Available: true, Letter: "s", Key: "s", Journey: "J8", CLI: "docker compose stop [-t N] [SERVICE...]",
 		Flags: parseFlags("timeout:i"),
 	},
 	{
@@ -193,7 +194,7 @@ var Verbs = []Verb{
 		Path: "unpause", Via: ViaSDK, CLI: "docker compose unpause [SERVICE...]",
 	},
 	{
-		Path: "up", Via: ViaSDK, Available: true, Key: "U", Journey: "J1",
+		Path: "up", Via: ViaSDK, Available: true, Letter: "U", Key: "U", Journey: "J1",
 		CLI: "docker compose up -d [--build|--no-build] [--pull P] [--force-recreate|--no-recreate] [--remove-orphans] [--scale S=N] [--wait] [SERVICE...]",
 		Flags: parseFlags(
 			"abort-on-container-exit:b abort-on-container-failure:b always-recreate-deps:b attach-dependencies:b attach:l build:b ",
@@ -219,7 +220,7 @@ var Verbs = []Verb{
 		Flags: parseFlags("down-project:b!!"),
 	},
 	{
-		Path: "watch", Via: ViaSDK, Available: true, Key: "W", Journey: "J5", CLI: "docker compose watch [--no-up] [--prune] [--quiet] [SERVICE...]",
+		Path: "watch", Via: ViaSDK, Available: true, Letter: "W", Key: "W", Journey: "J5", CLI: "docker compose watch [--no-up] [--prune] [--quiet] [SERVICE...]",
 		Flags: parseFlags("no-up:b prune:b quiet:b"),
 		Done:  []string{"prune"},
 	},

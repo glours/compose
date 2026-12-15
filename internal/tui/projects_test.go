@@ -172,9 +172,9 @@ func TestEveryScreenShowsItsKeys(t *testing.T) {
 		}
 	}
 	d, _ := shopModel(t, 80, 24)
-	check("dashboard", d, "move", "mark", "U up", "r restart", "D down", "? help")
+	check("dashboard", d, "move", "mark", "U up", "r restart", "D down", ": cmds")
 	press(d, "enter")
-	check("logs focus", d, "follow", "esc back", "? help")
+	check("logs focus", d, "follow", "esc back", ": cmds")
 	press(d, "esc", "!")
 	check("health", d, "l logs", "tabs")
 	press(d, "D")

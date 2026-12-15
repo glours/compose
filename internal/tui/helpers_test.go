@@ -168,3 +168,5 @@ func waitCalls(t *testing.T, f *fake.Fake, n int) []string { //nolint:unparam //
 	t.Fatalf("calls: %v", f.Calls())
 	return nil
 }
+
+func windowSize(w, h int) tea.Msg { return tea.WindowSizeMsg{Width: w, Height: h} }

@@ -21,4 +21,4 @@
 │                       ││                                                     │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
- jk move  l logs  [ ] tabs  U up  S start  D down  W watch  ? help  q quit      
+ jk move  l logs  [ ] tabs  U up  S start  D down  W watch  : cmds  q quit      

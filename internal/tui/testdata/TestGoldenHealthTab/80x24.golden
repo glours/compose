@@ -21,4 +21,4 @@
 │                       ││ waited=5s)                                          │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
- jk move  l logs  [ ] tabs  U up  s stop  r restart  D down  ? help  q quit     
+ jk move  l logs  [ ] tabs  U up  s stop  r restart  D down  : cmds  q quit     

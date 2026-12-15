@@ -21,4 +21,4 @@
 |                       ||                                                     |
 +-----------------------++-----------------------------------------------------+
  ~ restart api                                                                  
- jk move  spc mark  U up  s stop  r restart  D down  W watch  ? help  q quit    
+ jk move  spc mark  U up  s stop  r restart  D down  W watch  : cmds  q quit    

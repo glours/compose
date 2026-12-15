@@ -21,4 +21,4 @@
 │                       ││                                                     │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
- jk move  ␣ mark  U up  S start  D down  W watch  ⏎ logs  ? help  q quit        
+ jk move  ␣ mark  U up  S start  D down  W watch  ⏎ logs  : cmds  q quit        

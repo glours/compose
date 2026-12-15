@@ -1,0 +1,50 @@
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                                                                                                                                            watch: off   ● engine  14:02 
+▌ ✗ api unhealthy · problem 1 of 1                                                                                                                                                   ! issue  r restart 
+╭─ [1] Services ───────────────────────────────────────────────────────╮╭─  Logs  Health  api (marked) ─────────────────────────────────────────────────────────────────────────── ● follow · 2 lines ─╮
+│    SERVICE STATE            REPL  PORTS                              ││ api-1 │ INFO  http: GET /orders/9912 200 14ms                                                                                │
+│▌+✗ api    unhealthy        1/1   8080                                ││ api-1 │ ERROR pool: timeout acquiring connection (max=10, waited=5s)                                                         │
+│  ✔ cache  healthy          1/1                                       ││                                                                                                                              │
+│  ✔ db     healthy          1/1                                       ││                                                                                                                              │
+│  ● mail   running          1/1   8025                                ││                                                                                                                              │
+│  ✔ proxy  healthy          1/1   80, 443                             ││                                                                                                                              │
+│  ✔ queue  healthy          1/1   15672                               ││                                                                                                                              │
+│  ✔ web    healthy          1/1   3000                                ││                                                                                                                              │
+│  ● worker running          2/2                                       ││                                                                                                                              │
+╰─────────────────────────────────────────────────────────── 1 marked ─╯│                                                                                                                              │
+╭─ ✗ api ─────────────────────────────────────────────────── selected ─╮│                                                                                                                              │
+│ unhealthy  ·  1/1 replicas                                           ││                                                                                                                              │
+│ ports       8080                                                     ││                                                                                                                              │
+│ depends_on  ✔ cache  ✔ db                                            ││                                                                                                                              │
+│ ✗ shop-api-1  unhealthy                                              ││                                                                                                                              │
+│                                                             ╭─ Commands ───────────────────────────────────────────────────────────────╮                                                             │
+│ Recent errors                                               │                                                                          │                                                             │
+│ ERROR pool: timeout acquiring connection (max=10, waited=5s)│ ▌ ?  help      the keys of this screen                                   │                                                             │
+│                                                             │   U  up        $ docker compose up -d                                    │                                                             │
+│ Recent logs                                                 │   s  stop      $ docker compose stop api                                 │                                                             │
+│ INFO  http: GET /orders/9912 200 14ms                       │   S  start     $ docker compose start api                                │                                                             │
+│ ERROR pool: timeout acquiring connection (max=10, waited=5s)│   r  restart   $ docker compose restart api                              │                                                             │
+│                                                             │   D  down      $ docker compose down                                     │                                                             │
+│                                                             │   W  watch     $ docker compose watch                                    │                                                             │
+│                                                             │   l  logs      $ docker compose logs -f api                              │                                                             │
+│                                                             │   P  ls        $ docker compose ls -a                                    │                                                             │
+│                                                             │                                                                          │                                                             │
+│                                                             │  ⏎ run  / filter  esc close                                              │                                                             │
+│                                                             ╰──────────────────────────────────────────────────────────────────────────╯                                                             │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯│                                                                                                                              │
+╭─ Project ───────────────────────────────────────────── 9 containers ─╮│                                                                                                                              │
+│ ✗✔✔●✔✔✔●  1 unhealthy · 5 healthy · 2 running                        ││                                                                                                                              │
+│ ━━━━━━━━━━━━━━━━╺━ 7/8 ready                                         ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│ files   compose.yaml                                                 ││                                                                                                                              │
+│ dir     /src/shop                                                    ││                                                                                                                              │
+│ volumes shop_dbdata, shop_queuedata, shop_cachedata                  │╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ jk move  ⏎ run  / filter  esc cancel                                                                                                                                        8 services · 9 containers  

@@ -1,0 +1,24 @@
+ ◆ Compose Deck  shop  1✗ 5✔ 2●                    watch: off   ● engine  14:02 
+▌ ✗ api unhealthy · problem 1 of 1                           ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  api (marked) ── ● follow · 2 lines ─╮
+│▌+✗ api    unhealthy   ││ api-1 │ INFO  http: GET /orders/9912 200 14ms       │
+│  ✔ cache  healthy     ││ api-1 │ ERROR pool: timeout acquiring connection (… │
+│ ╭─ Commands ───────────────────────────────────────────────────────────────╮ │
+│ │                                                                          │ │
+│ │ ▌ ?  help      the keys of this screen                                   │ │
+│ │   U  up        $ docker compose up -d                                    │ │
+│ │   s  stop      $ docker compose stop api                                 │ │
+│ │   S  start     $ docker compose start api                                │ │
+╰─│   r  restart   $ docker compose restart api                              │ │
+╭─│   D  down      $ docker compose down                                     │ │
+│ │   W  watch     $ docker compose watch                                    │ │
+│ │   l  logs      $ docker compose logs -f api                              │ │
+│ │   P  ls        $ docker compose ls -a                                    │ │
+│ │                                                                          │ │
+│ │  ⏎ run  / filter  esc close                                              │ │
+│ ╰──────────────────────────────────────────────────────────────────────────╯ │
+│                       ││                                                     │
+│                       ││                                                     │
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
+ no operation yet                                                               
+ jk move  ⏎ run  / filter  esc cancel                8 services · 9 containers  

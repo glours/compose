@@ -49,7 +49,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			cmd = m.proj.fp.Init()
 		}
 		if layoutFor(m.w, m.h) == layoutTooSmall { // nothing may stay open behind the warning
-			m.dialog, m.showHelp = nil, false
+			m.dialog, m.palette, m.showHelp = nil, nil, false
 		}
 	case tea.BackgroundColorMsg:
 		m.dark = msg.IsDark()
@@ -470,6 +470,9 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		return m.onPathKey(msg)
 	}
+	if m.palette != nil && m.palette.filtering && msg.String() != "ctrl+c" { // letters are text here, q does not quit
+		return m.onPaletteKey(msg)
+	}
 	if key.Matches(msg, m.keys.Quit) {
 		return tea.Quit
 	}
@@ -480,7 +483,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.showHelp = false
 		return nil
 	}
-	if key.Matches(msg, m.keys.Help) && m.dialog == nil && (m.screen != screenDashboard || m.phase != phaseEngineDown) {
+	if key.Matches(msg, m.keys.Help) && m.dialog == nil && m.palette == nil && (m.screen != screenDashboard || m.phase != phaseEngineDown) {
 		m.showHelp = true
 		return nil
 	}
@@ -503,7 +506,12 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	if m.dialog != nil {
 		return m.onDialogKey(msg)
 	}
+	if m.palette != nil {
+		return m.onPaletteKey(msg)
+	}
 	switch {
+	case key.Matches(msg, m.keys.Palette):
+		return m.openPalette()
 	case key.Matches(msg, m.keys.UpAll):
 		return m.up(nil)
 	case key.Matches(msg, m.keys.DownAll):

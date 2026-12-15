@@ -71,7 +71,7 @@ func (m *Model) render() string {
 		msg := fmt.Sprintf("terminal too small (needs %dx%d, have %dx%d)", minWidth, minHeight, m.w, m.h)
 		return fitScreen(m.th.Plain().Bold(theme.Warn, msg), m.w, m.h)
 	}
-	if !m.showHelp && m.dialog == nil {
+	if !m.showHelp && m.dialog == nil && m.palette == nil {
 		return m.renderBase(lay)
 	}
 	// behind a modal the screen is dimmed: a read-only copy with the dimmed theme
@@ -83,6 +83,9 @@ func (m *Model) render() string {
 	}
 	if m.dialog != nil {
 		lines = overlay(lines, m.dialogView(m.w), m.w)
+	}
+	if m.palette != nil {
+		lines = overlay(lines, m.paletteView(m.w, m.h), m.w)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -398,24 +401,26 @@ func (m *Model) footerView() string {
 	}
 	// in priority order: what does not fit the width is dropped from the end,
 	// except the pinned bindings, which always show
-	pinned := []key.Binding{k.Help, k.Quit}
+	pinned := []key.Binding{k.Palette, k.Quit}
 	verbs := m.verbBindings()
 	bindings := append(append([]key.Binding{k.Up, k.Mark, k.UpAll}, verbs...), k.DownAll, k.Watch)
 	if m.hasProblem() { // the banner carries the hint otherwise
 		bindings = append(bindings, k.Problem)
 	}
-	bindings = append(bindings, k.Projects, k.Enter)
+	bindings = append(bindings, k.Projects, k.Enter, k.Help)
 	switch {
 	case m.dialog != nil:
 		bindings, pinned = []key.Binding{k.Confirm, k.StopOnly, k.Volumes, k.Images, k.Orphans, k.Cancel}, nil
+	case m.palette != nil:
+		bindings, pinned = []key.Binding{k.Up, k.PaletteRun, k.PaletteFilter, k.Cancel}, nil
 	case m.tab == tabHealth:
 		bindings = append(append([]key.Binding{k.Up, k.LogsTab, k.TabNext, k.UpAll}, verbs...), k.DownAll, k.Watch)
 		if m.hasProblem() {
 			bindings = append(bindings, k.Problem)
 		}
-		bindings = append(bindings, k.Projects)
+		bindings = append(bindings, k.Projects, k.Help)
 	case m.focus == paneLogs:
-		bindings = append([]key.Binding{k.Up, k.Follow, k.Top, k.Back}, verbs...)
+		bindings = append(append([]key.Binding{k.Up, k.Follow, k.Top, k.Back}, verbs...), k.Help)
 	}
 	left := m.hintsPinned(m.visible(bindings), m.visible(pinned), m.w)
 	pen := m.th.Plain()

@@ -138,9 +138,10 @@ func TestStopOfAServiceWithoutContainerIsRefused(t *testing.T) {
 	assert.Equal(t, len(f.Calls()), 0)
 }
 
-// TestFooterAlwaysShowsHelpAndQuit: whatever the state and the width, the two
-// keys that get a lost user out stay on the footer.
-func TestFooterAlwaysShowsHelpAndQuit(t *testing.T) {
+// TestFooterAlwaysShowsCmdsAndQuit: whatever the state and the width, the two
+// keys that get a lost user out (the palette, which lists help, and quit) stay
+// on the footer.
+func TestFooterAlwaysShowsCmdsAndQuit(t *testing.T) {
 	cases := map[string]func(t *testing.T) *Model{
 		"shop":    func(t *testing.T) *Model { m, _ := shopModel(t, 80, 24); return m },
 		"lab":     func(t *testing.T) *Model { m, _ := labModel(t, 80, 24); return m },
@@ -156,7 +157,7 @@ func TestFooterAlwaysShowsHelpAndQuit(t *testing.T) {
 					}
 					lines := strings.Split(frame(m), "\n")
 					footer := lines[len(lines)-1]
-					assert.Assert(t, strings.Contains(footer, "? help") && strings.Contains(footer, "q quit"), "%q on %s:\n%s", k, m.selected(), frame(m))
+					assert.Assert(t, strings.Contains(footer, ": cmds") && strings.Contains(footer, "q quit"), "%q on %s:\n%s", k, m.selected(), frame(m))
 					press(m, "esc")
 				}
 				press(m, "j")

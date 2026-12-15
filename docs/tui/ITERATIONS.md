@@ -416,6 +416,29 @@ interactive hand-off (`tea.ExecProcess`) for exec, run, attach and live logs.
   failing at the end of the work.
 * **Grid effect**: none (documentation and a test). **Decision**: kept.
 
+### C1 — the command palette `:`
+
+* **Gap** (J12 *discover any command* is missing; a user cannot learn the
+  verbs without reading the help): the footer holds seven hints and is full at
+  80 columns; every new verb would push out another hint.
+* **Change**: `:` opens a palette generated from `client.Verbs` (rows with a
+  `Letter`): the letter of a row runs it, `⏎` runs the highlighted one (the
+  cursor opens on the verb run last), `/` filters (letters are text there),
+  `esc` clears the filter then closes. Every row shows the **exact command
+  line for the current targets** (`$ docker compose stop api`). A palette
+  letter is the dashboard key of the same verb (`TestPaletteLettersAreTheDashboardKeys`:
+  same key, same verb, no letter twice). `--read-only` hides the mutating rows.
+  The first row is help, so `? help` leaves the 80-column footer; `: cmds` and
+  `q quit` are pinned, `? help` shows again from about 100 columns. The palette
+  adds no behaviour of its own: a row calls what its dashboard key calls.
+* **Footer trade-off**: at 80×24 the footer reads `jk move ␣ mark U up s stop r
+  restart D down W watch : cmds q quit` (75/80 cells); with a problem the
+  banner carries `! issue`. Criterion 2 stays 19/19.
+* **Verification**: palette tests (letters, enter and memory, help row, filter,
+  read-only, scrolling with many rows, resize), goldens `Palette80x24` and
+  `Palette200x50`, J12 (1 key).
+* **Decision**: kept.
+
 ## Final grid
 
 

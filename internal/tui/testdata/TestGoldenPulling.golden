@@ -21,4 +21,4 @@
 │                       ││                                                     │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  ◔ up all services · Image example.invalid/ghost:1 Pulling                      
- jk move  ␣ mark  U up  s stop  r restart  D down  W watch  ? help  q quit      
+ jk move  ␣ mark  U up  s stop  r restart  D down  W watch  : cmds  q quit      

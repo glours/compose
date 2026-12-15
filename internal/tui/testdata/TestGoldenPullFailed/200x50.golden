@@ -47,4 +47,4 @@
 │ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
 ╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- jk move  l logs  [ ] tabs  U up  S start  D down  W watch  ! issue  ? help  q quit                                                                                          8 services · 7 containers  
+ jk move  l logs  [ ] tabs  U up  S start  D down  W watch  ! issue  ? help  : cmds  q quit                                                                                  8 services · 7 containers  

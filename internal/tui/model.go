@@ -204,6 +204,8 @@ type Model struct {
 
 	ops        map[int]*op
 	dialog     *confirmDialog
+	palette    *paletteState
+	palLast    string // the letter of the palette verb run last
 	watching   bool
 	watchGen   int
 	watchPump  *pump[client.WatchEvent]

@@ -212,6 +212,16 @@ var journeys = []journey{
 				strings.Contains(f, "pull access denied") && rowOf(m, "web").State == client.Healthy
 		},
 	},
+	{
+		id:    "J12 discover any command",
+		extra: true,
+		keys:  []string{":"},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return m.palette != nil && strings.Contains(f, "$ docker compose stop api") && strings.Contains(f, "$ docker compose restart api") &&
+				strings.Contains(f, "$ docker compose up -d")
+		},
+	},
 }
 
 func TestJourneyBudget(t *testing.T) {

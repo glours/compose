@@ -48,9 +48,9 @@ func (m *Model) helpSections() []helpSection {
 	if m.opts.ReadOnly {
 		secs = append(secs[:1:1], secs[2:]...)
 	}
-	other := []key.Binding{k.Quit}
+	other := []key.Binding{k.Palette, k.Quit}
 	if m.hub != nil {
-		other = []key.Binding{k.Projects, k.Quit}
+		other = []key.Binding{k.Palette, k.Projects, k.Quit}
 	}
 	return append(secs, helpSection{"Other", other})
 }
@@ -86,6 +86,7 @@ var helpDescriptions = map[string]string{
 	"esc":       "go back",
 	"P":         "projects: switch project or open a Compose file",
 	"?":         "this help",
+	":":         "command palette: every verb with the exact docker compose command it runs",
 	"q":         "quit",
 	"o":         "browse the file system for a Compose file",
 	"bksp":      "go to the parent directory",
