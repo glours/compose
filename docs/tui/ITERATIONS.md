@@ -567,3 +567,24 @@ human with the planner's recommendations.
   never replaces a dialog the user is reading (it gets its default answer) and closes the help; two operations that
   create or remove (`up`, `down`, `run`) no longer overlap on a project; the file baseline is taken at load time; a
   job stopped by a signal reads as stopped, like a service; `docker.sock` errors are not "registry unreachable".
+
+### F5 (human feedback, task c907989a): complete coverage of the Compose CLI
+
+The human wants to compare the three UX options on the same surface: every command and meaningful flag of
+`docker compose`, with a key and the exact CLI shown, or a justified "not applicable". Plan (planner, same session as
+F4): a generic catalog + palette + forms + output viewer + hand-off, rather than one bespoke screen per command.
+Iterations: I0 matrix and guard, I1 generic Action and the `:` palette, I2 the classic command as a child process and
+the output viewer (read commands), I3 flag forms and the disruptive verbs, I4 containers, describe and `!` (J2), I5
+images and publishing, I6 hand-offs and files, I7 watch (J5), I8 stats and load options, I9 completion. Decisions
+taken without the human: **H-F5-1** the matrix lives in a UX-neutral package so Deck and Cockpit can reuse it;
+**H-F5-2** hand-off and the read commands re-invoke this binary (`os.Executable`) with the same endpoint, exactly like
+the CLI's own shell-outs.
+
+#### I0 — the coverage matrix and its guard
+
+* **Gap**: nobody can tell what the TUI covers of the CLI, and the human has to compare three options.
+* **Change**: `internal/tui/catalog` (types, `commands.go` with 44 rows and 216 flags read from
+  `docs/reference`, a Markdown renderer) and `docs/tui/COVERAGE.md` generated from it, with the tests listed there.
+  Every row is true today: what the TUI does now is ✔/◐, what comes next is ○ with its iteration.
+* **Verify**: the catalog tests (reference completeness both ways, well-formedness, generated doc up to date); lint.
+* **Grid**: documentation only; no change (Σ 34). **Decision**: keep, as the directive of the following iterations.
