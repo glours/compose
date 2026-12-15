@@ -200,7 +200,7 @@ func (a alert) render(th theme.Theme, w int, z zoneFunc) string {
 	var keys []string
 	for _, b := range a.cap {
 		id := "k:" + capKey(b)
-		if a.target > 0 {
+		if a.target > 0 && b.ID != actUpProject { // the whole project needs no target
 			id = "t:" + strconv.Itoa(a.target-1) + ":" + capKey(b)
 		}
 		keys = append(keys, onFill(th, th.Fill(a.tone), seg{Text: " "})+z.wrap(id, keycap(th, b.Cap)+onFill(th, th.Fill(a.tone), seg{Text: " " + b.Label, Tok: theme.Sub})))
@@ -236,6 +236,13 @@ func (m Model) alertSpec() alert {
 		retry := actUpProject
 		if o.Action.Verb == cc.VerbRun {
 			retry = actRunJob
+		}
+		if len(o.Action.Services) == 1 { // the keycaps act on the service that failed, not on the row under the cursor
+			for i, r := range m.serviceRows() {
+				if r.Name == o.Action.Services[0] {
+					a.target = i + 1
+				}
+			}
 		}
 		for _, b := range viewBindings(viewServices, m.opts.ReadOnly) {
 			if b.ID == retry || b.ID == actLogs {

@@ -86,8 +86,8 @@ func (m Model) frame() string {
 		if m.th.ASCII {
 			l = asciiChrome.Replace(l)
 		}
-		l = fit(m.th, l, m.w)
-		if !m.zones { // the terminal gets text and colours only, whatever the model holds
+		l = fit(m.th, strings.NewReplacer("\n", " ", "\r", " ").Replace(l), m.w) // a row is one line, whatever its text holds
+		if !m.zones {                                                            // the terminal gets text and colours only, whatever the model holds
 			l = onlyColours(l)
 		}
 		lines[i] = l

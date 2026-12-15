@@ -362,7 +362,10 @@ func (m Model) pickerLines(width, height int) []string {
 	pk := m.browse.pk
 	pk.Styles, pk.Cursor = pickerStyles(th), th.Cursor()
 	pk.SetHeight(height)
-	lines := strings.Split(strings.TrimRight(onlyColours(pk.View()), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(pk.View(), "\n"), "\n")
+	for i, l := range lines {
+		lines[i] = onlyColours(l)
+	}
 	sel := th.SelectedRow()
 	for i, l := range lines {
 		if plainLine := ansi.Strip(l); strings.HasPrefix(plainLine, th.Cursor()) { // the selected row, with its surface to the edge

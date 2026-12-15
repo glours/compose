@@ -17,6 +17,7 @@
 package ui
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -572,7 +573,7 @@ func TestTheWheelScrollsTheLogsAndTheSuggestions(t *testing.T) {
 }
 
 func TestAFileNameCannotMoveTheCursorOrForgeAZone(t *testing.T) {
-	assert.Equal(t, onlyColours("\x1b[1mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r\n"), "\x1b[1mdir\x1b[m\nxyz\n")
+	assert.Equal(t, onlyColours("\x1b[1mdir\x1b[mx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r\n"), "\x1b[1mdir\x1b[mxyz")
 	h := newBrowseHarness(t)
 	evil := "a\x1b[2Jb\x1b_zsk:q\x1b\\c\x1b]0;pwned\x07"
 	assert.NilError(t, os.WriteFile(h.real("/src/shop/"+evil), []byte("x"), 0o644))
@@ -593,7 +594,7 @@ func TestAFileNameCannotMoveTheCursorOrForgeAZone(t *testing.T) {
 }
 
 // evil is text that tries everything: a forged zone, a cleared screen, a new window title.
-const evil = "\x1b_zsk:Z\x1b\\b\x1b_ze\x1b\\\x1b[2J\x1b]0;pwned\x07\x1b_zsk:Z"
+const evil = "\x1b_zsk:Z\x1b\\b\x1b_ze\x1b\\\x1b[2J\x1b]0;pwned\x07\x1b_zsk:Z\nsecond line\r"
 
 // evilize appends evil to every string reachable from v (maps are left alone).
 func evilize(v reflect.Value) {
@@ -634,7 +635,7 @@ func TestNoTextFromOutsideCanForgeAZoneOrReachTheTerminal(t *testing.T) {
 				h.press(open)
 			}
 			shown := h.m.View().Content
-			assert.Equal(t, shown, onlyColours(shown), "%v %q: only text and colours reach the terminal", size, open)
+			assertCleanFrame(t, shown, size[0], size[1], fmt.Sprintf("%v %q", size, open))
 			_, hits := zonedFrame(h.m)
 			for _, z := range hits {
 				assert.Assert(t, !strings.Contains(z.id, "Z"), "%v %q: forged zone %+v", size, open, z)
@@ -645,14 +646,14 @@ func TestNoTextFromOutsideCanForgeAZoneOrReachTheTerminal(t *testing.T) {
 		}
 		h.press("l")
 		shown := h.m.View().Content
-		assert.Equal(t, shown, onlyColours(shown), "logs")
+		assertCleanFrame(t, shown, size[0], size[1], "logs")
 		h.press("esc", "esc")
 		h.loaded()
 	}
 }
 
 func TestOnlyColoursKeepsTextAndSGRAndNothingElse(t *testing.T) {
-	assert.Equal(t, onlyColours("\x1b[1;38;2;1;2;3mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r"), "\x1b[1;38;2;1;2;3mdir\x1b[m\nxyz")
+	assert.Equal(t, onlyColours("\x1b[1;38;2;1;2;3mdir\x1b[mx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r"), "\x1b[1;38;2;1;2;3mdir\x1b[mxyz")
 	for _, evil := range []string{"\x1b[>4;2m", "\x1b[?1049m", "\x1b[$m", "\x9b31m", "\x1b[%m", "\x1b]0;t\x07", "\x1bP1$r\x1b\\"} {
 		assert.Equal(t, onlyColours("a"+evil+"b"), "ab", "%q", evil)
 	}
@@ -713,4 +714,38 @@ func TestAMarkerWithoutTheTagOfTheProcessIsText(t *testing.T) {
 	_, hits = scanZones("a" + zoneStart + "k:q" + zoneEnd + "bc" + zoneStop + zoneEnd + "d")
 	assert.Equal(t, len(hits), 1)
 	assert.Equal(t, hits[0], hit{x: 1, y: 0, w: 2, id: "k:q"})
+}
+
+// assertCleanFrame: exactly h lines of w cells, and nothing but text and colours in them.
+func assertCleanFrame(t *testing.T, frame string, w, h int, what string) {
+	t.Helper()
+	lines := strings.Split(frame, "\n")
+	assert.Equal(t, len(lines), h, "%s: lines", what)
+	for i, l := range lines {
+		assert.Equal(t, ansi.StringWidth(l), w, "%s: line %d", what, i)
+		assert.Equal(t, l, onlyColours(l), "%s: line %d holds more than text and colours", what, i)
+	}
+}
+
+func TestAFailedOperationBannerActsOnTheServiceThatFailed(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	h.until("containers", func(m Model) bool { return len(m.containers) > 0 })
+	h.goToService("db")
+	h.m.ops = append(h.m.ops, op{Action: cc.Action{Verb: cc.VerbRun, Project: "shop", Services: []string{"worker"}}, Done: true, Err: errors.New("boom")})
+	a := h.m.alertSpec()
+	assert.Assert(t, a.target > 0)
+	assert.Equal(t, h.m.serviceRows()[a.target-1].Name, "worker")
+	lines, hits := zonedFrame(h.m)
+	var logs hit
+	for _, z := range hits {
+		if strings.HasPrefix(z.id, "t:") && strings.Contains(zoneText(lines, z), "logs") {
+			logs = z
+		}
+	}
+	assert.Assert(t, logs.w > 0, strings.Join(lines, "\n"))
+	h.clickZone(logs)
+	assert.Equal(t, h.m.view(), viewLogs)
+	assert.DeepEqual(t, h.m.logs.targets, []string{"worker"})
 }

@@ -200,7 +200,7 @@ func joinCols(th theme.Theme, left []string, leftW int, right []string, gap int)
 // plain is a style helper for text with a token and no surface.
 func plain(th theme.Theme, tok theme.Token, s string) string { return th.Style(tok).Render(s) }
 
-// onlyColours keeps the text and the colours (SGR: ESC [ digits ; : m) of s, and drops every other control and
+// onlyColours (one line) keeps the text and the colours (SGR: ESC [ digits ; : m) of s, and drops every other control and
 // escape sequence: what reaches a frame can hold any byte (a file name, an image name in a compose file), and it
 // must not move the cursor, clear the screen, set the title or forge a mouse zone.
 func onlyColours(s string) string {
@@ -209,7 +209,7 @@ func onlyColours(s string) string {
 	for s != "" {
 		seq, width, n, next := ansi.DecodeSequence(s, state, nil)
 		state = next
-		if seq == "\n" || width > 0 || isColour(seq) {
+		if width > 0 || isColour(seq) {
 			b.WriteString(seq)
 		}
 		s = s[n:]
