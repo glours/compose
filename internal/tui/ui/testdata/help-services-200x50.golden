@@ -34,13 +34,13 @@
                                                               │  esc        Go back                                                      │                                                              
                                                               │  ?          Show or hide this help                                       │                                                              
                                                               │  q          Quit (ctrl+c quits at once)                                  │                                                              
+                                                              │  M          Mouse on or off (off: the terminal selects text)             │                                                              
                                                               │                                                                          │                                                              
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
                                                               │ ✗ failed   ■ stopped   ‖ paused   ✓ completed                            │                                                              
                                                               │ ○ inactive (profile)   · not created                                     │                                                              
                                                               ╰──────────────────────────────────────────────────────────────────────────╯                                                              
-                                                                                                                                                                                                        
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         

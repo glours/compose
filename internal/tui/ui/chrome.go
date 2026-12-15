@@ -18,6 +18,7 @@ package ui
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -27,21 +28,27 @@ import (
 )
 
 // crumbParts are the views that led here: projects › shop › services.
-func (m Model) crumbParts() []string {
-	var parts []string
-	for _, v := range m.stack {
+func (m Model) crumbParts() []crumb {
+	var parts []crumb
+	for depth, v := range m.stack {
 		switch v {
 		case viewProjects:
-			parts = append(parts, "projects")
+			parts = append(parts, crumb{"projects", depth})
 		case viewServices:
-			parts = append(parts, m.project.Name, "services")
+			parts = append(parts, crumb{m.project.Name, depth}, crumb{"services", depth})
 		case viewLogs:
-			parts = append(parts, "logs")
+			parts = append(parts, crumb{"logs", depth})
 		case viewBrowse:
-			parts = append(parts, "open")
+			parts = append(parts, crumb{"open", depth})
 		}
 	}
 	return parts
+}
+
+// crumb is a name of the breadcrumbs and the depth of the stack it leads back to.
+type crumb struct {
+	text  string
+	depth int
 }
 
 // header is one row: the logo pill and where we are on the left, the engine
@@ -52,12 +59,14 @@ func (m Model) header() string {
 	parts := m.crumbParts()
 	crumbs := make([]string, len(parts))
 	for i, p := range parts {
-		tok := theme.Muted
 		if i == len(parts)-1 {
-			crumbs[i] = th.Header().Render(p)
+			crumbs[i] = th.Header().Render(p.text)
 			continue
 		}
-		crumbs[i] = plain(th, tok, p)
+		crumbs[i] = m.zone("c:"+strconv.Itoa(p.depth), plain(th, theme.Muted, p.text))
+		if p.depth == len(m.stack)-1 { // the name of the view we are in
+			crumbs[i] = plain(th, theme.Muted, p.text)
+		}
 	}
 	left := pill(th, theme.Accent, sym.Logo+" compose") + " " + strings.Join(crumbs, plain(th, theme.Muted, sym.Crumb))
 	if m.w >= wideMinW && m.hasProject && m.view() != viewProjects && m.view() != viewBrowse {
@@ -86,7 +95,7 @@ func (m Model) header() string {
 			on   bool
 			txt  string
 			tone theme.Token
-		}{{m.opts.ReadOnly, "READ-ONLY", theme.Warn}, {m.opts.DryRun, "DRY-RUN", theme.Warn}, {m.stale, "STALE", theme.Error}} {
+		}{{m.opts.ReadOnly, "READ-ONLY", theme.Warn}, {m.opts.DryRun, "DRY-RUN", theme.Warn}, {m.stale, "STALE", theme.Error}, {m.mouseOff, "MOUSE OFF", theme.Muted}} {
 			if b.on {
 				badges = append(badges, pill(th, b.tone, b.txt))
 			}
@@ -185,10 +194,10 @@ type alert struct {
 	cap  []binding
 }
 
-func (a alert) render(th theme.Theme, w int) string {
+func (a alert) render(th theme.Theme, w int, z zoneFunc) string {
 	var keys []string
 	for _, b := range a.cap {
-		keys = append(keys, onFill(th, th.Fill(a.tone), seg{Text: " "})+keycap(th, b.Cap)+onFill(th, th.Fill(a.tone), seg{Text: " " + b.Label, Tok: theme.Sub}))
+		keys = append(keys, onFill(th, th.Fill(a.tone), seg{Text: " "})+z.wrap("k:"+capKey(b), keycap(th, b.Cap)+onFill(th, th.Fill(a.tone), seg{Text: " " + b.Label, Tok: theme.Sub})))
 	}
 	return banner(th, a.tone, a.left, strings.Join(keys, ""), w)
 }

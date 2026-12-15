@@ -30,13 +30,13 @@
 │   web      ×1        3000→3000    -           healthcheck, w│ Anywhere                                                                 │                                                             │
 │   worker   ×2        -            -           -             │  ?               Show or hide this help                                  │                                                             │
 ╰─────────────────────────────────────────────────────────────│  q               Quit (ctrl+c quits at once)                             │─────────────────────────────────────────────────────────────╯
+                                                              │  M               Mouse on or off (off: the terminal selects text)        │                                                              
                                                               │                                                                          │                                                              
                                                               │ Status                                                                   │                                                              
                                                               │ ✔ healthy   ● running   ◔ starting   ↻ restarting                        │                                                              
                                                               │ ✗ failed   ■ stopped   ‖ paused   ✓ completed                            │                                                              
                                                               │ ○ inactive (profile)   · not created                                     │                                                              
                                                               ╰──────────────────────────────────────────────────────────────────────────╯                                                              
-                                                                                                                                                                                                        
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         

@@ -80,7 +80,7 @@ func TestLabStatesAreAllTold(t *testing.T) {
 	assert.Equal(t, rowOf(t, m, "migrate").Kind, theme.Completed, "a failed one-off run does not change the state of the service")
 	a := m.alertSpec()
 	assert.Assert(t, a.on, "the failed run of the nightly job is the one thing wrong: completed and inactive are not alerts")
-	assert.Assert(t, strings.Contains(ansi.Strip(a.render(m.th, 120)), "nightly failed (2)"), ansi.Strip(a.render(m.th, 120)))
+	assert.Assert(t, strings.Contains(ansi.Strip(a.render(m.th, 120, nil)), "nightly failed (2)"), ansi.Strip(a.render(m.th, 120, nil)))
 	assert.Equal(t, m.failing(), 1)
 	// the inactive services come last
 	rows := m.serviceRows()

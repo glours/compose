@@ -58,6 +58,7 @@ const (
 	actUpOptions
 	actRunJob
 	actPalette
+	actMouse
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -158,6 +159,7 @@ var bindings = []binding{
 	{ID: actPgUp, Keys: []string{"pgup"}, Help: "", Views: allViews, Group: groupNav, Prio: 3},
 	{ID: actBack, Keys: []string{"esc"}, Cap: "esc", Label: "back", Help: "Go back", Views: []viewID{viewServices, viewLogs, viewBrowse}, Group: groupGlobal, Prio: 1},
 	{ID: actHelp, Keys: []string{"?"}, Cap: "?", Label: "help", Help: "Show or hide this help", Group: groupGlobal, Prio: 1},
+	{ID: actMouse, Keys: []string{"M"}, Help: "Mouse on or off (off: the terminal selects text)", Group: groupGlobal, Prio: 3},
 	{ID: actQuit, Keys: []string{"q"}, Cap: "q", Label: "quit", Help: "Quit (ctrl+c quits at once)", Group: groupGlobal, Prio: 1},
 }
 
@@ -233,6 +235,10 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 func (m Model) dispatch(id actionID) (_ Model, _ tea.Cmd, handled bool) {
 	if id == actPalette {
 		return m.openPalette(), nil, true
+	}
+	if id == actMouse {
+		m.mouseOff = !m.mouseOff
+		return m, nil, true
 	}
 	if id == actHelp {
 		m.help, m.helpOff = true, 0

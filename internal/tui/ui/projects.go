@@ -102,7 +102,7 @@ func (m Model) projectsTable(width, height int) []string {
 			{Text: filesSummary(names, 40), Tok: theme.Muted},
 		}}
 	}
-	return renderTable(m.th, cols, rows, m.projCur, width, height)
+	return renderTable(m.th, cols, rows, m.projCur, width, height, tableZones{row: func(i int, s string) string { return m.rowZone("p", i, s) }})
 }
 
 // projectsBody is the whole body of the projects view.
@@ -435,7 +435,7 @@ func (m Model) projectServicesPanel(w, h int) []string {
 			{Text: dash(strings.Join(checks, ", ")), Tok: theme.Muted},
 		}})
 	}
-	return box(th, title, plain(th, theme.Muted, fmt.Sprintf("%d from the Compose model", len(rows))), renderTable(th, cols, rows, cursor{Row: -1}, w-4, h-2), w, h, theme.Border)
+	return box(th, title, plain(th, theme.Muted, fmt.Sprintf("%d from the Compose model", len(rows))), renderTable(th, cols, rows, cursor{Row: -1}, w-4, h-2, tableZones{}), w, h, theme.Border)
 }
 
 func projectTag(r projectRow) string {

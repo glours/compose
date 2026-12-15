@@ -353,7 +353,7 @@ func (m Model) dirLine() string {
 	if ig := b.dir.Ignored; len(ig) > 0 {
 		note += " · ignores " + strings.Join(ig, ", ")
 	}
-	return keycap(th, "o") + " " + th.Style(theme.Accent).Bold(true).Render("open this directory") + "  " + plain(th, theme.Muted, note)
+	return m.zone("k:o", keycap(th, "o")+" "+th.Style(theme.Accent).Bold(true).Render("open this directory")) + "  " + plain(th, theme.Muted, note)
 }
 
 // pickerLines is what the picker draws, in our styles, with the selected row's surface to the edge.
@@ -370,7 +370,13 @@ func (m Model) pickerLines(width, height int) []string {
 			lines[i] = th.Style(theme.Accent).Inherit(sel).Render(th.Cursor()) + sel.Render(rest+strings.Repeat(" ", max(0, width-ansi.StringWidth(plainLine))))
 		}
 	}
-	return lines[:min(len(lines), height)]
+	lines = lines[:min(len(lines), height)]
+	for i, l := range lines {
+		if strings.TrimSpace(ansi.Strip(l)) != "" {
+			lines[i] = m.rowZone("f", i, l+strings.Repeat(" ", max(0, width-ansi.StringWidth(l)))) // the whole row is the target
+		}
+	}
+	return lines
 }
 
 // dirCard says what `docker compose` would do in the directory.
@@ -389,7 +395,7 @@ func (m Model) dirCard(w, h int) []string {
 			fields = append(fields, field{"Ignored", plain(th, theme.Warn, strings.Join(b.dir.Ignored, ", "))})
 		}
 		lines = append(lines, fieldLines(th, fields, cw)...)
-		lines = append(lines, "", keycap(th, "o")+" "+plain(th, theme.Sub, "open this directory"))
+		lines = append(lines, "", m.zone("k:o", keycap(th, "o")+" "+plain(th, theme.Sub, "open this directory")))
 		lines = append(lines, "", plain(th, theme.Muted, "Equivalent CLI"), "  "+plain(th, theme.Sub, "$ docker compose --project-directory "+shellQuote(homeRel(b.dir.Path, m.opts.Home))))
 	}
 	return box(th, th.Header().Render("directory"), plain(th, theme.Muted, "what compose sees"), lines, w, min(h, len(lines)+2), theme.Accent)

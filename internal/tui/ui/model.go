@@ -179,6 +179,10 @@ type Model struct {
 	retrying      bool
 	lastEventAt   time.Time
 	quitting      bool
+	// zones is set while the screen is composed to be scanned for what can be clicked; mouseOff gives the
+	// mouse back to the terminal (native text selection); lastClick tells a double click.
+	zones, mouseOff bool
+	lastClick       click
 }
 
 type logEntry struct {
@@ -231,6 +235,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case tea.KeyPressMsg:
 		next, cmd := m.handleKey(msg)
+		return next.normalized(), cmd
+	case tea.MouseMsg:
+		next, cmd := m.onMouse(msg)
 		return next.normalized(), cmd
 	case tea.PasteMsg:
 		if m.pal != nil && m.dlg == nil { // a paste is text of the command line, on one line

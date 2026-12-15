@@ -35,12 +35,21 @@ const (
 func (m Model) View() tea.View {
 	v := tea.NewView(m.render())
 	v.AltScreen = true
+	if !m.mouseOff {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	v.WindowTitle = "docker compose tui"
 	return v
 }
 
 // render is exactly m.h lines of exactly m.w cells.
 func (m Model) render() string {
+	m.zones = false
+	return m.frame()
+}
+
+// frame is the screen; with m.zones it also holds the markers of the zones (see mouse.go), which have no width.
+func (m Model) frame() string {
 	if m.w < 1 || m.h < 1 {
 		return ""
 	}
@@ -53,12 +62,21 @@ func (m Model) render() string {
 		dim := m
 		dim.th.Dim = true
 		lines = dim.screen()
+		// what is behind a box cannot be clicked, but the footer keeps its keycaps (the keys of the box)
+		if m.zones {
+			for i := range len(lines) - len(dim.layout().footer) {
+				lines[i], _ = scanZones(lines[i])
+			}
+		}
 		box, x, y := m.helpBox(m.h)
 		switch {
 		case m.dlg != nil && !m.help:
 			box, x, y = m.dialogBox(m.h)
 		case m.pal != nil && !m.help:
 			box, x, y = m.paletteBox(m.h)
+		}
+		for i, l := range box { // a click inside the box that hits nothing is not a click outside it
+			box[i] = m.zone("n", l)
 		}
 		lines = overlay(lines, box, x, y, m.w)
 	} else {
@@ -83,7 +101,7 @@ func (m Model) screen() []string {
 	lines := make([]string, 0, m.h)
 	lines = append(lines, m.header())
 	if lay.alert {
-		lines = append(lines, m.alertSpec().render(m.th, m.w))
+		lines = append(lines, m.alertSpec().render(m.th, m.w, m.zone))
 	}
 	lines = append(lines, m.body(lay)...)
 	lines = append(lines, m.statusLine())

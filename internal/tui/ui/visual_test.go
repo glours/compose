@@ -342,7 +342,7 @@ func TestAlertAppearsForAFailingServiceOnly(t *testing.T) {
 	h.loaded()
 	a := h.m.alertSpec()
 	assert.Assert(t, a.on)
-	assert.Assert(t, strings.Contains(ansi.Strip(a.render(h.m.th, 100)), "api unhealthy · 1 of 8 services need attention"))
+	assert.Assert(t, strings.Contains(ansi.Strip(a.render(h.m.th, 100, nil)), "api unhealthy · 1 of 8 services need attention"))
 	assert.Equal(t, len(a.cap), 2, "logs and restart are offered")
 
 	ro := newHarness(t, fake.New(), func(o *Options) { o.ReadOnly = true })
@@ -371,7 +371,7 @@ func TestStaleEngineHasABannerInEveryView(t *testing.T) {
 	h.until("stale", func(m Model) bool { return m.stale })
 	a := h.m.alertSpec()
 	assert.Assert(t, a.on)
-	assert.Assert(t, strings.Contains(ansi.Strip(a.render(h.m.th, 120)), "engine unreachable"))
+	assert.Assert(t, strings.Contains(ansi.Strip(a.render(h.m.th, 120, nil)), "engine unreachable"))
 	assert.Assert(t, strings.Count(h.screen(), "engine unreachable") == 1, "said once, not in the status row too:\n%s", h.screen())
 }
 

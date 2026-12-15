@@ -36,38 +36,40 @@ func keycap(th theme.Theme, name string) string {
 type footerItem struct {
 	text  string
 	group group
+	key   string
 }
 
 // footerLines packs the keycaps of the bindings in at most maxRows rows of
 // width cells. An item is never split or cut: the least important items are
 // dropped instead, and under the minimum only the help and quit keys are left.
-func footerLines(th theme.Theme, items []binding, width, maxRows int) []string {
+func footerLines(th theme.Theme, items []binding, width, maxRows int, z zoneFunc) []string {
 	render := func(maxPrio int) []string {
 		var parts []footerItem
 		for _, b := range items {
 			if b.Cap != "" && b.Prio <= maxPrio {
-				parts = append(parts, footerItem{keycap(th, b.Cap) + " " + plain(th, theme.Sub, b.Label), b.Group})
+				parts = append(parts, footerItem{keycap(th, b.Cap) + " " + plain(th, theme.Sub, b.Label), b.Group, capKey(b)})
 			}
 		}
-		return pack(th, parts, width-1)
+		return pack(th, parts, width-1, z)
 	}
 	for _, prio := range []int{2, 1} {
 		if lines := render(prio); len(lines) > 0 && len(lines) <= maxRows {
 			return lines
 		}
 	}
-	return []string{" " + keycap(th, "?") + " " + plain(th, theme.Sub, "help") + "  " + keycap(th, "q") + " " + plain(th, theme.Sub, "quit")}
+	return []string{" " + z.wrap("k:?", keycap(th, "?")+" "+plain(th, theme.Sub, "help")) + "  " + z.wrap("k:q", keycap(th, "q")+" "+plain(th, theme.Sub, "quit"))}
 }
 
 // pack places the items on rows of at most width cells. Groups are told apart
 // by a separator, which is only ever drawn inside a row.
-func pack(th theme.Theme, parts []footerItem, width int) []string {
+func pack(th theme.Theme, parts []footerItem, width int, z zoneFunc) []string {
 	var lines []string
 	cur, curW := "", 0
 	var last group
 	sep := "  " + plain(th, theme.Faint, th.Sym().Sep) + "  "
 	for _, p := range parts {
 		w := ansi.StringWidth(p.text)
+		p.text = z.wrap("k:"+p.key, p.text)
 		glue := "  "
 		if p.group != last {
 			glue = sep

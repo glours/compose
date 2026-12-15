@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ services · shop ───────────────────────────────────────────── compose.yaml ─╮
+│  ╭─ Bring shop down ──────────────────────────────────────────── y / esc ─╮  │
+│  │ 9 containers of shop are stopped and removed, with the project's       │  │
+│  │ networks.                                                              │  │
+│  │ Volumes: kept.                                                         │  │
+│  │ Orphans: containers of services no longer in the file are removed too. │  │
+│ ▸│                                                                        │  │
+│  │ Runs                                                                   │  │
+│  │   $ docker compose -p shop down --remove-orphans                       │  │
+│  │                                                                        │  │
+│  │  v  volumes    o  orphans                                              │  │
+│  │                                                                        │  │
+│  │  y  confirm    esc  cancel                                             │  │
+│  ╰────────────────────────────────────────────────────────────────────────╯  │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ proxy  ✔ running                                                             │
+│ Image  shop-proxy                                                            │
+│ Ports  80, 443                                                               │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                               8 services · 9 containers  │  ✗ 1 need attention 
+  y  confirm   v  volumes   o  orphans  │   esc  cancel                         

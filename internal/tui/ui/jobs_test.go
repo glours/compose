@@ -99,7 +99,7 @@ func TestAFailingJobIsAFailureWithItsExitCode(t *testing.T) {
 	assert.Assert(t, strings.Contains(h.m.flash.Text, "seed exited with code 2"), h.m.flash.Text)
 	h.until("listed", func(m Model) bool { return rowOf(t, m, "seed").Kind == theme.Failed })
 	assert.Equal(t, rowOf(t, h.m, "seed").State, "failed (2)")
-	banner := ansi.Strip(h.m.alertSpec().render(h.m.th, 140))
+	banner := ansi.Strip(h.m.alertSpec().render(h.m.th, 140, nil))
 	assert.Assert(t, strings.Contains(banner, "seed exited with code 2") && strings.Contains(banner, "t  run") && strings.Contains(banner, "l  logs"), banner)
 }
 

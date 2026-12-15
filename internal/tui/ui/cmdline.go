@@ -435,7 +435,7 @@ func (m Model) paletteBox(screenRows int) (out []string, x, y int) {
 		if start+i == sel {
 			mark = plain(th, theme.Accent, th.Cursor()+" ")
 		}
-		lines = append(lines, mark+plain(th, s.tone, pad(s.label, width, false, nil))+"  "+plain(th, theme.Muted, s.detail))
+		lines = append(lines, m.rowZone("c", start+i, mark+plain(th, s.tone, pad(s.label, width, false, nil))+"  "+plain(th, theme.Muted, s.detail)))
 	}
 	if len(rows) > len(shown) && n > 0 {
 		lines = append(lines, plain(th, theme.Muted, fmt.Sprintf("  … %d more: keep typing", len(rows)-len(shown))))

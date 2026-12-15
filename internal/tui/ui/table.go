@@ -165,11 +165,16 @@ func pad(s string, w int, right bool, shrink func(string, int) string) string {
 	return s + gap
 }
 
+// tableZones wrap the rows of a table (and the gutter of each) in zones; the zero value wraps nothing.
+type tableZones struct {
+	row, gutter func(ri int, s string) string
+}
+
 // renderTable draws the header row and the visible rows. The selected row keeps
 // the colour of its cells: it is told apart by the marker, bold and a subtle background.
-func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, height int) []string {
+func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, height int, z tableZones) []string {
 	keep, widths := layoutColumns(cols, rows, max(1, width-gutterWidth))
-	line := func(texts func(i int) cell, selected bool) string {
+	line := func(texts func(i int) cell, selected bool, ri int) string {
 		var b strings.Builder
 		for k, i := range keep {
 			c := texts(i)
@@ -196,15 +201,22 @@ func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, h
 			marker = th.Style(theme.Accent).Inherit(th.SelectedRow()).Render(th.Cursor()) + th.SelectedRow().Render(" ")
 			out += th.SelectedRow().Render(strings.Repeat(" ", max(0, width-gutterWidth-ansi.StringWidth(out))))
 		}
+		if z.gutter != nil && ri >= 0 {
+			marker = z.gutter(ri, marker)
+		}
 		return marker + out
 	}
 
 	lines := make([]string, 0, height)
-	lines = append(lines, line(func(i int) cell { return cell{Text: cols[i].Title, Tok: theme.Muted} }, false))
+	lines = append(lines, line(func(i int) cell { return cell{Text: cols[i].Title, Tok: theme.Muted} }, false, -1))
 	end := min(len(rows), cur.Offset+height-1)
 	for ri := cur.Offset; ri < end; ri++ {
 		r := rows[ri]
-		lines = append(lines, line(func(i int) cell { return r.Cells[i] }, ri == cur.Row))
+		l := line(func(i int) cell { return r.Cells[i] }, ri == cur.Row, ri)
+		if z.row != nil {
+			l = z.row(ri, l)
+		}
+		lines = append(lines, l)
 	}
 	return lines
 }

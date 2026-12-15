@@ -19,6 +19,7 @@ package ui
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -298,7 +299,10 @@ func (m Model) servicesTable(width, height int) []string {
 			{Text: dash(s.Image), Tok: theme.Muted},
 		}}
 	}
-	return renderTable(m.th, cols, out, m.svcCur, width, height)
+	return renderTable(m.th, cols, out, m.svcCur, width, height, tableZones{
+		row:    func(i int, s string) string { return m.rowZone("s", i, s) },
+		gutter: func(i int, s string) string { return m.zone("g:"+strconv.Itoa(i), s) },
+	})
 }
 
 // servicesBody is the whole body of the services view.

@@ -61,7 +61,7 @@ func (m Model) layout() layout {
 	} else if m.pal != nil {
 		items = paletteBindings()
 	}
-	footer := footerLines(m.th, items, m.w, maxFooter)
+	footer := footerLines(m.th, items, m.w, maxFooter, m.zone)
 	l := layout{footer: footer, alert: m.alertSpec().on}
 	l.bodyRows = m.h - headerRows - statusRows - len(footer)
 	if l.alert {

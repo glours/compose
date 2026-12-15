@@ -83,7 +83,7 @@ func TestFooterNeverTruncatesAnItem(t *testing.T) {
 		items := viewBindings(v, false)
 		for _, w := range []int{80, 100, 120, 200} {
 			for _, rows := range []int{2, 3} {
-				lines := footerLines(th, items, w, rows)
+				lines := footerLines(th, items, w, rows, nil)
 				assert.Assert(t, len(lines) >= 1 && len(lines) <= rows, "%d rows at %d", len(lines), w)
 				text := ansi.Strip(strings.Join(lines, "\n"))
 				for _, l := range lines {
@@ -105,12 +105,12 @@ func TestFooterWrapsInsteadOfTruncating(t *testing.T) {
 	for i := range 30 {
 		many = append(many, binding{Cap: strconv.Itoa(i), Label: fmt.Sprintf("action-%d", i), Prio: 2})
 	}
-	lines := footerLines(th, many, 80, 3)
+	lines := footerLines(th, many, 80, 3, nil)
 	assert.Equal(t, len(lines), 1, "too many items for 3 rows: fall back")
 	assert.Assert(t, strings.Contains(ansi.Strip(lines[0]), "help") && strings.Contains(ansi.Strip(lines[0]), "quit"))
 
 	some := many[:10]
-	lines = footerLines(th, some, 80, 3)
+	lines = footerLines(th, some, 80, 3, nil)
 	assert.Assert(t, len(lines) > 1 && len(lines) <= 3, "wraps on %d rows", len(lines))
 	for _, b := range some {
 		assert.Assert(t, strings.Contains(ansi.Strip(strings.Join(lines, " ")), b.Label), "lost %q", b.Label)

@@ -242,17 +242,20 @@ func (m Model) dialogBox(screenRows int) (out []string, x, y int) {
 	if cli != "" {
 		lines = append(lines, plain(th, theme.Muted, "Runs"), "  "+plain(th, theme.Sub, "$ "+cli), "")
 		if d.down != nil {
-			lines = append(lines, keycap(th, "v")+" "+plain(th, theme.Sub, "volumes")+"   "+keycap(th, "o")+" "+plain(th, theme.Sub, "orphans"))
+			lines = append(lines, m.zone("k:v", keycap(th, "v")+" "+plain(th, theme.Sub, "volumes"))+"   "+m.zone("k:o", keycap(th, "o")+" "+plain(th, theme.Sub, "orphans")))
 		} else {
-			lines = append(lines, keycap(th, "b")+" "+plain(th, theme.Sub, "build")+"   "+keycap(th, "p")+" "+plain(th, theme.Sub, "pull")+"   "+keycap(th, "a")+" "+plain(th, theme.Sub, "all services"))
+			btn := func(key, label string) string {
+				return m.zone("k:"+key, keycap(th, key)+" "+plain(th, theme.Sub, label))
+			}
+			lines = append(lines, btn("b", "build")+"   "+btn("p", "pull")+"   "+btn("a", "all services"))
 		}
 		lines = append(lines, "")
 	}
-	confirm := keycap(th, "y") + " " + plain(th, theme.Sub, map[bool]string{true: "run", false: "confirm"}[d.up != nil])
+	confirm := m.zone("k:y", keycap(th, "y")+" "+plain(th, theme.Sub, map[bool]string{true: "run", false: "confirm"}[d.up != nil]))
 	if !d.armed(m.opts.Clock()) {
 		confirm = plain(th, theme.Muted, "wait… (read what is deleted)")
 	}
-	lines = append(lines, confirm+"   "+keycap(th, "esc")+" "+plain(th, theme.Sub, "cancel"))
+	lines = append(lines, confirm+"   "+m.zone("k:esc", keycap(th, "esc")+" "+plain(th, theme.Sub, "cancel")))
 	wrapped := make([]string, 0, len(lines))
 	for _, l := range lines {
 		wrapped = append(wrapped, wrapLine(l, inner-2)...)
