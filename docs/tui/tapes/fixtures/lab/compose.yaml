@@ -1,0 +1,22 @@
+name: lab
+services:
+  web:
+    image: nginx:alpine
+    ports: ["18080:80"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+  app:
+    build: ./app
+  migrate:
+    image: alpine:3.20
+    restart: "no"
+    command: sh -c "echo migrating; sleep 2; echo done"
+  seed:
+    image: alpine:3.20
+    restart: on-failure:2
+    command: sh -c "echo seeding; exit 3"
+  debug:
+    image: alpine:3.20
+    profiles: [debug]
+    command: sleep 3600

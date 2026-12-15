@@ -59,8 +59,8 @@ func TestProjectSpecs(t *testing.T) {
 	got := c.Project()
 	assert.Equal(t, got.LabelOnly, false)
 	assert.DeepEqual(t, got.Services, []client.ServiceSpec{
-		{Name: "api", Replicas: 1, Healthcheck: true},
-		{Name: "worker", Replicas: 2},
+		{Name: "api", Replicas: 1, Healthcheck: true, Image: "shop-api"},
+		{Name: "worker", Replicas: 2, Image: "shop-worker"},
 	})
 	c, _ = newClient(t, nil, nil)
 	assert.Assert(t, c.Project().LabelOnly)
@@ -188,4 +188,109 @@ func TestParseWatch(t *testing.T) {
 			assert.DeepEqual(t, got.Services, tt.services)
 		})
 	}
+}
+
+func TestJobDetectionAndProfiles(t *testing.T) {
+	dep := func(cond string) types.DependsOnConfig {
+		return types.DependsOnConfig{"migrate": {Condition: cond, Required: true}}
+	}
+	web := types.ServiceConfig{Name: "web"}
+	web.DependsOn = dep(types.ServiceConditionCompletedSuccessfully)
+	healthy := types.ServiceConfig{Name: "healthy"}
+	healthy.DependsOn = types.DependsOnConfig{"db": {Condition: types.ServiceConditionHealthy}}
+	p := &types.Project{
+		Name: "lab",
+		Services: types.Services{
+			"web":     web,
+			"migrate": {Name: "migrate"},
+			"seed":    {Name: "seed", Restart: "on-failure:2"},
+			"backup":  {Name: "backup", Restart: "no"},
+			"db":      {Name: "db", Restart: "always"},
+			"plain":   {Name: "plain"},
+			"healthy": healthy,
+		},
+		DisabledServices: types.Services{"debug": {Name: "debug", Profiles: []string{"debug"}}},
+	}
+	c, _ := newClient(t, p, nil)
+	byName := map[string]client.ServiceSpec{}
+	for _, s := range c.Project().Services {
+		byName[s.Name] = s
+	}
+	for name, job := range map[string]bool{"migrate": true, "seed": true, "backup": true, "web": false, "db": false, "plain": false, "healthy": false} {
+		assert.Equal(t, byName[name].Job, job, name)
+	}
+	assert.Assert(t, byName["debug"].Inactive)
+	assert.DeepEqual(t, byName["debug"].Profiles, []string{"debug"})
+	assert.Assert(t, !byName["web"].Inactive)
+	assert.Equal(t, byName["seed"].Restart, "on-failure:2")
+	assert.Equal(t, len(byName), 8)
+}
+
+func TestStopAndStartNarrowTheProject(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	p := &types.Project{Name: "shop", Services: types.Services{"api": {Name: "api"}, "db": {Name: "db"}}}
+	b.EXPECT().Stop(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.StopOptions) error {
+		assert.DeepEqual(t, o.Services, []string{"api"})
+		assert.DeepEqual(t, o.Project.ServiceNames(), []string{"api", "db"}) // Services narrows, the model stays whole
+		return nil
+	})
+	b.EXPECT().Start(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.StartOptions) error {
+		assert.Assert(t, o.Project != nil && len(o.Project.Services) == 1)
+		return nil
+	})
+	b.EXPECT().Stop(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.StopOptions) error {
+		assert.Equal(t, len(o.Services), 0)
+		assert.Equal(t, len(o.Project.Services), 2)
+		return nil
+	})
+	c, _ := newClient(t, p, b)
+	assert.NilError(t, c.Stop(t.Context(), []string{"api"}, func(client.OpEvent) {}))
+	assert.NilError(t, c.Start(t.Context(), []string{"api"}, func(client.OpEvent) {}))
+	assert.NilError(t, c.Stop(t.Context(), nil, func(client.OpEvent) {}))
+}
+
+func TestStartEnablesTheProfileOfAnInactiveService(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	p := &types.Project{
+		Name:             "lab",
+		Services:         types.Services{"web": {Name: "web"}},
+		DisabledServices: types.Services{"debug": {Name: "debug", Profiles: []string{"debug"}}},
+	}
+	b.EXPECT().Start(gomock.Any(), "shop", gomock.Any()).DoAndReturn(func(_ context.Context, _ string, o api.StartOptions) error {
+		assert.DeepEqual(t, o.Project.ServiceNames(), []string{"debug"})
+		return nil
+	})
+	c, _ := newClient(t, p, b)
+	assert.NilError(t, c.Start(t.Context(), []string{"debug"}, func(client.OpEvent) {}))
+}
+
+func TestUpNarrowsToTheServices(t *testing.T) {
+	ctrl := gomock.NewController(t)
+	b := mocks.NewMockCompose(ctrl)
+	b.EXPECT().Up(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, p *types.Project, o api.UpOptions) error {
+		assert.DeepEqual(t, p.ServiceNames(), []string{"api"})
+		assert.DeepEqual(t, o.Create.Services, []string{"api"})
+		return nil
+	})
+	full := func(context.Context) (*types.Project, error) {
+		return &types.Project{Name: "shop", Services: types.Services{"api": {Name: "api"}, "db": {Name: "db"}}}, nil
+	}
+	loaded, _ := full(t.Context())
+	c := New(Config{Project: loaded, Name: "shop", LoadProject: full, NewBackend: func(api.EventProcessor) (api.Compose, error) { return b, nil }})
+	assert.NilError(t, c.Up(t.Context(), []string{"api"}, func(client.OpEvent) {}))
+}
+
+func TestRecorderKeepsDetailParentAndPercent(t *testing.T) {
+	var got []client.OpEvent
+	r := recorder{sink: func(e client.OpEvent) { got = append(got, e) }}
+	r.On(
+		api.Resource{ID: "881fc932939e", ParentID: "Image nginx:alpine", Text: "Downloading", Status: api.Working, Percent: 42},
+		api.Resource{ID: "Image example.invalid/ghost:1", Text: "Error", Details: "no such host", Status: api.Error},
+	)
+	assert.DeepEqual(t, got, []client.OpEvent{
+		{Resource: "881fc932939e", Parent: "Image nginx:alpine", Text: "Downloading", Percent: 42, Status: client.OpWorking},
+		{Resource: "Image example.invalid/ghost:1", Text: "Error", Detail: "no such host", Status: client.OpError},
+	})
 }

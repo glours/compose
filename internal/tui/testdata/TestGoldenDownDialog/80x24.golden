@@ -11,14 +11,14 @@
 │  ● wo│         shop_dbdata · shop_queuedata · shop_cachedata          │      │
 ╰──────│ [ ]  i  remove images: none (none ▸ local ▸ all)               │      │
 ╭─ ✗ ap│ [x]  o  remove orphans                                         │      │
-│ unhea│                                                                │      │
-│ 1/1 r│  $ docker compose down --volumes --remove-orphans              │      │
-│ ports│                                                                │      │
-│ needs│  [ Cancel esc ]    [ Down y ] (armed in 1s)                    │      │
+│ unhea│      s  stop only · keeps containers and data                  │      │
+│ 1/1 r│                                                                │      │
+│ ports│  $ docker compose down --volumes --remove-orphans              │      │
+│ needs│                                                                │      │
+│      │  [ Cancel esc ]    [ Down y ] (armed in 1s)                    │      │
 │      ╰────────────────────────────────────────────────────────────────╯      │
-│                       ││                                                     │
 │                       ││                                                     │
 │                       ││                                                     │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  no operation yet                                                               
- y confirm  v volumes  i images  o orphans  esc cancel                          
+ y confirm  s stop only  v volumes  i images  o orphans  esc cancel             

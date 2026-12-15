@@ -177,8 +177,26 @@ func (f *Fake) runOp(ctx context.Context, name, call string, sink func(client.Op
 }
 
 // Up implements client.Client.
-func (f *Fake) Up(ctx context.Context, sink func(client.OpEvent)) error {
-	return f.runOp(ctx, "up", "up", sink)
+func (f *Fake) Up(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	return f.runOp(ctx, "up", callOf("up", services), sink)
+}
+
+// Stop implements client.Client.
+func (f *Fake) Stop(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	return f.runOp(ctx, "stop", callOf("stop", services), sink)
+}
+
+// Start implements client.Client.
+func (f *Fake) Start(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	return f.runOp(ctx, "start", callOf("start", services), sink)
+}
+
+// callOf records "up" for the whole project and "up [a b]" for services.
+func callOf(verb string, services []string) string {
+	if len(services) == 0 {
+		return verb
+	}
+	return fmt.Sprintf("%s %v", verb, services)
 }
 
 // Down implements client.Client.

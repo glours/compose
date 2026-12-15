@@ -43,6 +43,10 @@ func (m *Model) toggleWatch() tea.Cmd {
 	if m.blocked("watch") {
 		return nil
 	}
+	if o := m.anyOp(); o != nil { // watch brings the project up first: not while another operation runs
+		m.pushActivity(activity{At: m.now, Verb: "watch", Status: client.OpWarning, Text: "wait: " + o.verb + " is running"})
+		return nil
+	}
 	m.watching = true
 	m.watchGen++
 	m.pushActivity(activity{At: m.now, Verb: "watch", Status: client.OpWorking, Text: "starting", Cmd: "docker compose watch"})

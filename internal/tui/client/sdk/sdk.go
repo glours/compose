@@ -102,8 +102,17 @@ func (c *Client) Project() client.Project {
 		}
 	}
 	slices.Sort(p.Volumes)
-	for _, name := range c.cfg.Project.ServiceNames() {
-		s := c.cfg.Project.Services[name]
+	enabled := c.cfg.Project.ServiceNames()
+	all := slices.Clone(enabled)
+	for name := range c.cfg.Project.DisabledServices {
+		all = append(all, name)
+	}
+	slices.Sort(all)
+	for _, name := range all {
+		s, ok := c.cfg.Project.Services[name]
+		if !ok {
+			s = c.cfg.Project.DisabledServices[name]
+		}
 		var deps []string
 		for dep := range s.DependsOn {
 			deps = append(deps, dep)
@@ -114,9 +123,32 @@ func (c *Client) Project() client.Project {
 			Replicas:    s.GetScale(),
 			Healthcheck: s.HealthCheck != nil && !s.HealthCheck.Disable,
 			DependsOn:   deps,
+			Job:         isJob(c.cfg.Project, s),
+			Restart:     s.Restart,
+			Profiles:    slices.Clone(s.Profiles),
+			Inactive:    !slices.Contains(enabled, name),
+			Image:       api.GetImageNameOrDefault(s, c.cfg.Project.Name),
+			Build:       s.Build != nil,
 		})
 	}
 	return p
+}
+
+// isJob tells whether a service runs to completion (gap G24: Compose has no
+// such notion for services). It is a job when another service waits for it to
+// complete successfully, or when its restart policy, written explicitly, is
+// "no" or "on-failure" (the loader folds deploy.restart_policy into restart).
+func isJob(p *types.Project, s types.ServiceConfig) bool {
+	policy, _, _ := strings.Cut(s.Restart, ":")
+	if policy == types.RestartPolicyNo || policy == types.RestartPolicyOnFailure {
+		return true
+	}
+	for _, other := range p.Services {
+		if dep, ok := other.DependsOn[s.Name]; ok && dep.Condition == types.ServiceConditionCompletedSuccessfully {
+			return true
+		}
+	}
+	return false
 }
 
 // Ping implements client.Client.
@@ -258,7 +290,7 @@ func (r recorder) On(events ...api.Resource) {
 			st = client.OpError
 		case api.Working:
 		}
-		r.sink(client.OpEvent{Resource: e.ID, Text: e.Text, Status: st})
+		r.sink(client.OpEvent{Resource: e.ID, Text: e.Text, Detail: e.Details, Parent: e.ParentID, Percent: e.Percent, Status: st})
 	}
 }
 
@@ -278,15 +310,60 @@ func (c *Client) Restart(ctx context.Context, services []string, sink func(clien
 	return b.Restart(ctx, c.cfg.Name, api.RestartOptions{Services: slices.Clone(services), Project: project})
 }
 
+// Stop implements client.Client like `docker compose stop [services]`.
+func (c *Client) Stop(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	b, err := c.cfg.NewBackend(recorder{sink: sink})
+	if err != nil {
+		return err
+	}
+	project := c.cfg.Project
+	if project != nil && len(services) > 0 {
+		if project, err = project.WithServicesEnabled(services...); err != nil {
+			return err
+		}
+	}
+	return b.Stop(ctx, c.cfg.Name, api.StopOptions{Project: project, Services: slices.Clone(services)})
+}
+
+// Start implements client.Client like `docker compose start [services]`. The
+// engine starts existing containers only (gap G27).
+func (c *Client) Start(ctx context.Context, services []string, sink func(client.OpEvent)) error {
+	b, err := c.cfg.NewBackend(recorder{sink: sink})
+	if err != nil {
+		return err
+	}
+	project := c.cfg.Project
+	if project != nil && len(services) > 0 {
+		if project, err = project.WithServicesEnabled(services...); err != nil { // a profile may be off
+			return err
+		}
+		if project, err = project.WithSelectedServices(services); err != nil {
+			return err
+		}
+	}
+	// Start ignores Services: the narrowed project says which; AttachTo only
+	// matters without a project (label-only mode)
+	return b.Start(ctx, c.cfg.Name, api.StartOptions{Project: project, AttachTo: slices.Clone(services)})
+}
+
 // Up implements client.Client with the defaults of `docker compose up -d`:
-// the whole project, diverged services recreated, builds included (gap G8).
-func (c *Client) Up(ctx context.Context, sink func(client.OpEvent)) error {
+// diverged services recreated, builds included (gap G8). Services narrow it
+// to them and their dependencies, as `docker compose up -d <services>` does.
+func (c *Client) Up(ctx context.Context, services []string, sink func(client.OpEvent)) error {
 	if c.cfg.LoadProject == nil || c.cfg.Project == nil {
 		return errors.New("up needs a compose file (label-only mode)")
 	}
 	project, err := c.cfg.LoadProject(ctx)
 	if err != nil {
 		return err
+	}
+	if len(services) > 0 {
+		if project, err = project.WithServicesEnabled(services...); err != nil {
+			return err
+		}
+		if project, err = project.WithSelectedServices(services); err != nil {
+			return err
+		}
 	}
 	b, err := c.cfg.NewBackend(recorder{sink: sink})
 	if err != nil {
@@ -299,6 +376,7 @@ func (c *Client) Up(ctx context.Context, sink func(client.OpEvent)) error {
 			Recreate:             api.RecreateDiverged,
 			RecreateDependencies: api.RecreateDiverged,
 			Inherit:              true,
+			Services:             slices.Clone(services),
 		},
 		Start: api.StartOptions{Project: project},
 	})

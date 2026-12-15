@@ -224,6 +224,7 @@ func (m *Model) startSession(c client.Client) tea.Cmd {
 	m.marked = map[string]bool{}
 	m.details, m.detailErr, m.inflight = map[string]client.Detail{}, map[string]string{}, map[string]bool{}
 	m.ops, m.busy, m.notes, m.watchNotes = map[int]*op{}, map[string]int{}, map[string]string{}, map[string]string{}
+	m.busyVerb, m.stoppedByUs, m.failures, m.stopScope = map[string]string{}, map[string]bool{}, map[string]failure{}, stopScope{}
 	m.logs = newLogs()
 	m.activity, m.dialog = nil, nil
 	m.cursor, m.scroll, m.focus, m.tab, m.follow = 0, 0, paneServices, tabLogs, true

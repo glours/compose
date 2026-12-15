@@ -1,0 +1,50 @@
+ ◆ Compose Deck  lab  2● 1↻ 1✓ 1✗ 1✔                                                                                                                                       watch: off   ● engine  14:02 
+▌ ↻ crash restarting · problem 1 of 2                                                                                                                                                ! issue  r restart 
+╭─ [1] Services ───────────────────────────────────────────────────────╮╭─  Logs  Health  app ──────────────────────────────────────────────────────────────────────────────────── ● follow · 0 lines ─╮
+│    SERVICE STATE            REPL  PORTS                              ││ waiting for log lines…                                                                                                       │
+│▌ ● app     running          1/1                                      ││                                                                                                                              │
+│  ↻ crash   restarting       0/1                                      ││                                                                                                                              │
+│  · debug   profile: debug   0/1                                      ││                                                                                                                              │
+│  · ghost   not created      0/1                                      ││                                                                                                                              │
+│  ✓ migrate done             0/1                                      ││                                                                                                                              │
+│  ✗ seed    exited (3)       0/1                                      ││                                                                                                                              │
+│  ✔ web     healthy          1/1   18080→80                           ││                                                                                                                              │
+│  ● legacy  orphan: running  1/1                                      ││                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯│                                                                                                                              │
+╭─ ● app ─────────────────────────────────────────────────── selected ─╮│                                                                                                                              │
+│ running  ·  1/1 replicas                                             ││                                                                                                                              │
+│ ports       none                                                     ││                                                                                                                              │
+│ ● lab-app-1  running                                                 ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│ Recent logs                                                          ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯│                                                                                                                              │
+╭─ Project ───────────────────────────────────────────── 7 containers ─╮│                                                                                                                              │
+│ ●↻··✓✗✔●  1 failed · 1 restarting · 1 healthy · 2 running · 1 done   ││                                                                                                                              │
+│ ━━━━━━━╺━━━━━━━━━━ 3/8 ready                                         ││                                                                                                                              │
+│                                                                      ││                                                                                                                              │
+│ files   compose.yaml                                                 ││                                                                                                                              │
+│ dir     /src/lab                                                     ││                                                                                                                              │
+│ volumes none                                                         │╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+│ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
+│ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
+╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+ jk move  ␣ mark  U up  s stop  r restart  D down  W watch  ! issue  ⏎ logs  ? help  q quit                                                                                  8 services · 7 containers  

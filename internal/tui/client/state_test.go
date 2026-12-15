@@ -34,7 +34,10 @@ func TestContainerState(t *testing.T) {
 		{"running without healthcheck", Container{State: "running"}, Running},
 		{"restarting", Container{State: "restarting"}, Restarting},
 		{"paused", Container{State: "paused"}, Paused},
-		{"created", Container{State: "created"}, Starting},
+		{"created", Container{State: "created"}, Created},
+		{"exited by SIGTERM", Container{State: "exited", ExitCode: 143}, Stopped},
+		{"exited by SIGINT", Container{State: "exited", ExitCode: 130}, Stopped},
+		{"exited by SIGKILL", Container{State: "exited", ExitCode: 137}, Failed},
 		{"exited 0", Container{State: "exited"}, Stopped},
 		{"exited 1", Container{State: "exited", ExitCode: 1}, Failed},
 		{"dead", Container{State: "dead", ExitCode: 137}, Failed},
@@ -44,6 +47,21 @@ func TestContainerState(t *testing.T) {
 			assert.Equal(t, ContainerState(tt.c), tt.want)
 		})
 	}
+}
+
+func TestJobState(t *testing.T) {
+	job := ServiceSpec{Name: "migrate", Job: true}
+	svc := ServiceSpec{Name: "migrate"}
+	exited := func(code int) []Container {
+		return []Container{{Service: "migrate", State: "exited", ExitCode: code}}
+	}
+	assert.Equal(t, ServiceState(job, exited(0)), Completed)
+	assert.Equal(t, ServiceState(svc, exited(0)), Stopped)
+	assert.Equal(t, ServiceState(job, exited(3)), Failed)
+	assert.Equal(t, ServiceState(job, exited(143)), Stopped)
+	assert.Equal(t, Completed.String(), "done")
+	assert.Equal(t, Created.String(), "created")
+	assert.Assert(t, !Completed.Problem() && !Created.Problem() && !Stopped.Problem())
 }
 
 func TestServiceState(t *testing.T) {

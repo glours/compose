@@ -46,9 +46,14 @@ type Client interface {
 	// Watch brings the project up (detached) and then watches it: it blocks
 	// until ctx is done or watching fails (gaps G3, G9).
 	Watch(ctx context.Context, sink func(WatchEvent)) error
-	// Up creates and starts the whole project, detached, with the defaults of
-	// `docker compose up -d`.
-	Up(ctx context.Context, sink func(OpEvent)) error
+	// Up creates and starts the project, detached, with the defaults of
+	// `docker compose up -d`; services narrows it (nil: all).
+	Up(ctx context.Context, services []string, sink func(OpEvent)) error
+	// Stop stops services (nil: all) without removing their containers.
+	Stop(ctx context.Context, services []string, sink func(OpEvent)) error
+	// Start starts the existing, stopped containers of services (nil: all).
+	// It cannot create a container: use Up for a service that has none.
+	Start(ctx context.Context, services []string, sink func(OpEvent)) error
 	// Down stops and removes the project.
 	Down(ctx context.Context, req DownRequest, sink func(OpEvent)) error
 }
@@ -82,6 +87,19 @@ type ServiceSpec struct {
 	Replicas    int
 	Healthcheck bool
 	DependsOn   []string
+	// Job marks a run-to-completion service: another service waits for it to
+	// complete, or its restart policy is "no" or "on-failure" (gap G24).
+	Job bool
+	// Restart is the restart policy of the service ("" when unset).
+	Restart string
+	// Profiles are the profiles of the service; Inactive is true when none of
+	// them is enabled, so `up` does not start it.
+	Profiles []string
+	Inactive bool
+	// Image is the image reference of the service and Build tells that it has
+	// a build section: progress events are keyed by the image (gap G23).
+	Image string
+	Build bool
 }
 
 // ProbeResult is one run of a healthcheck.
@@ -183,7 +201,13 @@ const (
 type OpEvent struct {
 	Resource string
 	Text     string
-	Status   OpStatus
+	// Detail is the long form of an error ("Error" in Text, the engine's
+	// message here); Parent is the resource a layer belongs to and Percent its
+	// progress, for image pulls.
+	Detail  string
+	Parent  string
+	Percent int
+	Status  OpStatus
 	// Final is set on the last event, after the operation completed. Err is
 	// the operation's error when it failed.
 	Final bool

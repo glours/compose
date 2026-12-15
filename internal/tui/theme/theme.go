@@ -309,7 +309,7 @@ func (p Pen) State(st client.State, s string) string { return p.Text(StateRole(s
 // StateRole is the role of a state's glyph.
 func StateRole(st client.State) Role {
 	switch st {
-	case client.Healthy, client.Running:
+	case client.Healthy, client.Running, client.Completed:
 		return OK
 	case client.Starting, client.Restarting:
 		return Warn
@@ -425,6 +425,8 @@ var unicodeGlyphs = map[client.State]string{
 	client.Unhealthy:  "✗",
 	client.Failed:     "✗",
 	client.Stopped:    "■",
+	client.Created:    "◌",
+	client.Completed:  "✓",
 	client.Paused:     "‖",
 	client.NotCreated: "·",
 }
@@ -437,6 +439,8 @@ var asciiGlyphs = map[client.State]string{
 	client.Unhealthy:  "x",
 	client.Failed:     "x",
 	client.Stopped:    "#",
+	client.Created:    "o",
+	client.Completed:  "v",
 	client.Paused:     "=",
 	client.NotCreated: ".",
 }

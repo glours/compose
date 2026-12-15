@@ -139,7 +139,7 @@ func scoreDiscoverability(t *testing.T) (int, string) {
 			missing = append(missing, j.id+" (not implemented)")
 			continue
 		}
-		m, f := shopModel(t, 80, 24)
+		m, f := j.model(t, 80, 24)
 		if j.setup != nil {
 			j.setup(m, f)
 		}
@@ -156,23 +156,28 @@ func scoreDiscoverability(t *testing.T) (int, string) {
 	return fraction(seen, total), fmt.Sprintf("%d/%d journey keys are hinted on screen when needed; missing: %v", seen, total, missing)
 }
 
-// hintVisible reports whether the footer of the current frame names the key.
+// hintVisible reports whether the footer or the banner of the current frame names the key.
 func hintVisible(m *Model, k string) bool {
 	if k == "j" || k == "k" || k == "G" || k == "g" {
 		return strings.Contains(frame(m), "jk move")
 	}
+	// a hint lives on the footer or, for the key that answers it, on the banner
 	lines := strings.Split(frame(m), "\n")
-	footer := lines[len(lines)-1]
-	for _, b := range allBindings(m.keys) {
-		if key.Matches(keyMsg(k), b) && b.Help().Key != "" && strings.Contains(footer, b.Help().Key+" "+b.Help().Desc) {
-			return true
+	for _, line := range []string{lines[len(lines)-1], lines[1]} {
+		for _, b := range allBindings(m.keys) {
+			if key.Matches(keyMsg(k), b) && b.Help().Key != "" && strings.Contains(line, b.Help().Key+" "+b.Help().Desc) {
+				return true
+			}
 		}
 	}
 	return false
 }
 
 func allBindings(k keymap) []key.Binding {
-	return []key.Binding{k.Up, k.Mark, k.Enter, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Help, k.Quit, k.Confirm, k.Volumes, k.Images, k.Orphans, k.Cancel, k.Projects}
+	return []key.Binding{
+		k.Up, k.Mark, k.Enter, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Help, k.Quit,
+		k.Confirm, k.Volumes, k.Images, k.Orphans, k.Cancel, k.Projects, k.Stop, k.Start, k.StopOnly,
+	}
 }
 
 // 3. The grid's formula on the journey table. An unimplemented journey counts
@@ -181,8 +186,10 @@ func scoreKeystrokes(*testing.T) (int, string) {
 	sum, worst, over := 0, 0, 0
 	for _, j := range journeys {
 		n := len(j.keys)
-		sum += n
-		worst = max(worst, n)
+		if !j.extra { // the grid's formula is defined on the six journeys of the brief
+			sum += n
+			worst = max(worst, n)
+		}
 		if j.pending != "" || n > 6 {
 			over++
 		}
@@ -202,7 +209,7 @@ func scoreKeystrokes(*testing.T) (int, string) {
 	default:
 		s = 3
 	}
-	return s, fmt.Sprintf("Σ=%d keys over 6 journeys, worst journey %d, %d over budget or missing", sum, worst, over)
+	return s, fmt.Sprintf("Σ=%d keys over the 6 journeys, worst journey %d, %d over budget or missing (journeys beyond the six are in the budget check only)", sum, worst, over)
 }
 
 // 4. At 80x24 each journey's done-frame has its information with no truncated
@@ -350,10 +357,19 @@ func scoreSafety(t *testing.T) (int, string) {
 	// actions are disabled when the engine is gone
 	send(m, pingMsg{err: errTest, at: t0})
 	check(press(m, "r") == nil && press(m, "D") == nil)
+	// stopping keeps the containers and the data, and is also armed in the dialog
+	m, f = shopModel(t, 80, 24)
+	step(m, press(m, "s"))
+	waitCalls(t, f, 1)
+	check(f.Calls()[0] == "stop [api]" && !m.running("down"))
+	m, _ = shopModel(t, 80, 24)
+	press(m, "D")
+	check(press(m, "s") == nil && m.dialog != nil) // typed ahead of the arming delay
 	// --read-only hides and disables every mutating key
 	ro, _ := shopModelOpts(t, 80, 24, Options{ReadOnly: true})
 	check(strings.Contains(frame(ro), "READ-ONLY"))
 	check(press(ro, "U") == nil && press(ro, "r") == nil && press(ro, "D") == nil && press(ro, "W") == nil && ro.dialog == nil)
+	check(press(ro, "s") == nil && press(ro, "S") == nil)
 	check(!strings.Contains(frame(ro), "D down"))
 	return fraction(ok, total), fmt.Sprintf("%d/%d checks: no one-key data loss, dialog with exact command, opt-in volumes/images, armed delay, "+
 		"--read-only, disabled while the engine is lost. R/x/ctrl+k verbs do not exist yet", ok, total)
@@ -371,10 +387,13 @@ func scoreConsistency(t *testing.T) (int, string) {
 	// no key is bound to two verbs within a context
 	k := newKeymap(false)
 	ctx := map[string][]key.Binding{
-		"dashboard": {k.Up, k.Down, k.Top, k.Bottom, k.Mark, k.Enter, k.Restart, k.UpAll, k.DownAll, k.Watch, k.Problem, k.TabNext, k.TabPrev, k.LogsTab, k.Projects, k.Help, k.Quit, k.Follow, k.Back},
-		"dialog":    {k.Confirm, k.Cancel, k.Volumes, k.Images, k.Orphans},
-		"projects":  {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.Browse, k.Refresh, k.Back, k.Help, k.Quit},
-		"browser":   {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Help, k.Quit},
+		"dashboard": {
+			k.Up, k.Down, k.Top, k.Bottom, k.Mark, k.Enter, k.Restart, k.Stop, k.Start, k.UpAll, k.DownAll, k.Watch, k.Problem,
+			k.TabNext, k.TabPrev, k.LogsTab, k.Projects, k.Help, k.Quit, k.Follow, k.Back,
+		},
+		"dialog":   {k.Confirm, k.Cancel, k.Volumes, k.Images, k.Orphans, k.StopOnly},
+		"projects": {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.Browse, k.Refresh, k.Back, k.Help, k.Quit},
+		"browser":  {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Help, k.Quit},
 	}
 	for name, bs := range ctx {
 		seen := map[string]string{}
@@ -465,6 +484,24 @@ func scoreResilience(t *testing.T) (int, string) {
 			ok++
 		}
 	}
-	return fraction(ok, 4), fmt.Sprintf("%d/4 scenarios: engine lost+back, crash loop, project removed, resize below 80x24 and back "+
+	// e. every container stopped: an explicit "stack stopped" state with the way out
+	{
+		m, _ := labStoppedModel(t, 80, 24)
+		f := frame(m)
+		if strings.Contains(f, "stack stopped") && strings.Contains(f, "U up") && !strings.Contains(f, "✗") && press(m, "U") != nil {
+			ok++
+		}
+	}
+	// f. a pull fails: the row says so, the others carry on and every verb is still there
+	{
+		m, _ := labModel(t, 80, 24)
+		o := &op{id: 1, verb: "up"}
+		m.noteProgress(o, client.OpEvent{Resource: "Image example.invalid/ghost:1", Text: "Error", Detail: "no such host", Status: client.OpError})
+		m.rebuild()
+		if rowOf(m, "ghost").Detail == "pull failed" && rowOf(m, "web").State == client.Healthy && press(m, "s") != nil {
+			ok++
+		}
+	}
+	return fraction(ok, 6), fmt.Sprintf("%d/6 scenarios: engine lost+back, crash loop, project removed, resize below 80x24 and back, stack stopped, pull failed "+
 		"(a real daemon stop is not testable here: fake client)", ok)
 }

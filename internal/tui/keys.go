@@ -23,6 +23,7 @@ type keymap struct {
 	Mark, Enter, Back     key.Binding
 	Follow                key.Binding
 	Restart               key.Binding
+	Stop, Start, StopOnly key.Binding
 	Retry                 key.Binding
 	Quit                  key.Binding
 	UpAll, DownAll        key.Binding
@@ -56,6 +57,9 @@ func newKeymap(ascii bool) keymap {
 		Back:      key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "back")),
 		Follow:    key.NewBinding(key.WithKeys("f"), key.WithHelp("f", "follow")),
 		Restart:   key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
+		Stop:      key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "stop")),
+		Start:     key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "start")),
+		StopOnly:  key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "stop only")),
 		Retry:     key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "retry")),
 		Quit:      key.NewBinding(key.WithKeys("q", "ctrl+c"), key.WithHelp("q", "quit")),
 		UpAll:     key.NewBinding(key.WithKeys("U"), key.WithHelp("U", "up")),

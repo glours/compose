@@ -18,6 +18,7 @@ package tui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -204,8 +205,23 @@ func (m *Model) onPs(msg psMsg) tea.Cmd {
 		m.containers[c.ID] = c
 	}
 	m.loaded = true
+	m.markStopped()
 	m.rebuild()
 	return nil
+}
+
+// markStopped reads the SIGKILL exits of the services our last stop covered
+// as stops, whatever order the events and the end of the operation arrived in.
+func (m *Model) markStopped() {
+	sc := m.stopScope
+	if !m.now.Before(sc.until) {
+		return
+	}
+	for id, c := range m.containers {
+		if c.State == "exited" && c.ExitCode == 137 && (sc.all || slices.Contains(sc.services, c.Service)) {
+			m.stoppedByUs[id] = true
+		}
+	}
 }
 
 func (m *Model) noteError(verb string, err error) {
@@ -356,6 +372,7 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.details, c.ID)
 		delete(m.detailErr, c.ID)
 		c.State, c.ExitCode, c.Health = "running", 0, ""
+		delete(m.stoppedByUs, c.ID)
 		if m.hasHealthcheck(c.Service) {
 			c.Health = "starting"
 		}
@@ -364,6 +381,9 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.detailErr, c.ID)
 		c.State = "exited"
 		c.ExitCode, _ = strconv.Atoi(e.Attrs["exitCode"])
+		if c.ExitCode == 137 && m.stopping() {
+			m.stoppedByUs[c.ID] = true
+		}
 		m.noteDie(c, e)
 	case "pause":
 		c.State = "paused"
@@ -380,6 +400,7 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.details, e.ContainerID)
 		delete(m.detailErr, e.ContainerID)
 		delete(m.containers, e.ContainerID)
+		delete(m.stoppedByUs, e.ContainerID)
 		return true
 	default:
 		return false
@@ -390,7 +411,7 @@ func (m *Model) applyEvent(e client.Event) bool {
 
 func (m *Model) noteDie(c client.Container, e client.Event) {
 	// containers stopped by an operation of ours exit by signal: not news
-	if c.ExitCode != 0 && len(m.ops) == 0 {
+	if c.ExitCode != 0 && c.ExitCode != 143 && c.ExitCode != 130 && len(m.ops) == 0 {
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: fmt.Sprintf("%s exited (%d)", c.Name, c.ExitCode)})
 	}
 }
@@ -465,7 +486,7 @@ func (m *Model) onKey(msg tea.KeyPressMsg) tea.Cmd {
 	}
 	switch {
 	case key.Matches(msg, m.keys.UpAll):
-		return m.up()
+		return m.up(nil)
 	case key.Matches(msg, m.keys.DownAll):
 		return m.openDown()
 	case key.Matches(msg, m.keys.Watch):
@@ -509,6 +530,10 @@ func (m *Model) onServicesKey(msg tea.KeyPressMsg) tea.Cmd {
 		m.focus = paneLogs
 	case key.Matches(msg, m.keys.Restart):
 		return m.restart()
+	case key.Matches(msg, m.keys.Stop):
+		return m.stopTargets()
+	case key.Matches(msg, m.keys.Start):
+		return m.start(m.targets())
 	}
 	return nil
 }
@@ -535,6 +560,10 @@ func (m *Model) onLogsKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 	case key.Matches(msg, m.keys.Restart):
 		return m.restart()
+	case key.Matches(msg, m.keys.Stop):
+		return m.stopTargets()
+	case key.Matches(msg, m.keys.Start):
+		return m.start(m.targets())
 	}
 	return nil
 }

@@ -91,10 +91,13 @@ func (m *Model) onDialogKey(msg tea.KeyPressMsg) tea.Cmd {
 		}
 		req := d.request()
 		m.dialog = nil
-		if m.running("down") {
+		return m.down(req)
+	case key.Matches(msg, k.StopOnly):
+		if !d.armed {
 			return nil
 		}
-		return m.down(req)
+		m.dialog = nil
+		return m.stop(nil)
 	case key.Matches(msg, k.Volumes):
 		d.volumes = !d.volumes
 		return m.rearm()
@@ -170,6 +173,7 @@ func (m *Model) dialogView(w int) []string {
 		check(d.images != "", true) + pen.Sp(1) + opt("i") + pen.Text(theme.Fg, "remove images: ") + pen.Bold(imgRole, imgs) +
 			pen.Text(theme.Muted, fmt.Sprintf(" (none %s local %s all)", m.pick("▸", ">"), m.pick("▸", ">"))),
 		check(d.orphans, false) + pen.Sp(1) + opt("o") + pen.Text(theme.Fg, "remove orphans"),
+		pen.Sp(4) + opt("s") + pen.Text(theme.Fg, "stop only") + pen.Text(theme.Muted, " "+m.dot()+" keeps containers and data"),
 		"",
 		m.th.On(theme.Key).Text(theme.Sub, " $ "+downCmdline(d.request())+" "),
 		"",

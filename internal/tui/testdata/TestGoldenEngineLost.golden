@@ -21,4 +21,4 @@
 │                       ││                                                     │
 ╰───────────────────────╯╰─────────────────────────────────────────────────────╯
  ✗ engine unreachable, retrying: cannot connect to the Docker daemon at unix:// 
- jk move  ␣ mark  U up  r restart  D down  W watch  ! issue  ? help  q quit     
+ jk move  ␣ mark  U up  s stop  r restart  D down  W watch  ? help  q quit      

@@ -1,0 +1,5 @@
+services:
+  a:
+    image: x
+    restart_policy: 3
+    ports: "nope"

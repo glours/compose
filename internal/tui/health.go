@@ -128,6 +128,23 @@ func (m *Model) onInspect(msg inspectMsg) {
 	m.details[msg.id] = msg.detail
 }
 
+// errorLines keeps the last n useful lines of an error message: a build
+// error comes with the Dockerfile excerpt, rules and blank lines included.
+func errorLines(msg string, n int) []string {
+	var out []string
+	for _, l := range strings.Split(msg, "\n") {
+		l = oneLine(strings.TrimSpace(l))
+		if l == "" || strings.Trim(l, "-") == "" {
+			continue
+		}
+		out = append(out, l)
+	}
+	if len(out) > n {
+		out = out[len(out)-n:]
+	}
+	return out
+}
+
 var errorLine = regexp.MustCompile(`(?i)\b(error|fatal|panic|exception|fail(ed|ure)?)\b`)
 
 // section is the header line of a block of the Health tab, with muted meta
@@ -157,6 +174,12 @@ func (m *Model) healthLines() []string {
 		head += pen.Sp(1) + pen.Text(theme.Sub, fmt.Sprintf("failing streak %d", d.FailingStreak))
 	}
 	lines := []string{head}
+	if f, ok := m.failures[svc]; ok {
+		lines = append(lines, m.section("Last operation", f.kind+" failed"))
+		for _, l := range errorLines(f.msg, 4) {
+			lines = append(lines, pen.Text(theme.Err, l))
+		}
+	}
 	switch {
 	case c.ID == "":
 		return append(lines, pen.Text(theme.Muted, "no container yet"))

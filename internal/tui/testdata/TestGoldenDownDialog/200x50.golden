@@ -24,12 +24,12 @@
 │ INFO  http: GET /orders/9912 200 14ms                            │         shop_dbdata · shop_queuedata · shop_cachedata          │                                                                  │
 │ ERROR pool: timeout acquiring connection (max=10, waited=5s)     │ [ ]  i  remove images: none (none ▸ local ▸ all)               │                                                                  │
 │                                                                  │ [x]  o  remove orphans                                         │                                                                  │
+│                                                                  │      s  stop only · keeps containers and data                  │                                                                  │
 │                                                                  │                                                                │                                                                  │
 │                                                                  │  $ docker compose down --volumes --remove-orphans              │                                                                  │
 │                                                                  │                                                                │                                                                  │
 │                                                                  │  [ Cancel esc ]    [ Down y ] (armed in 1s)                    │                                                                  │
 │                                                                  ╰────────────────────────────────────────────────────────────────╯                                                                  │
-│                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
 │                                                                      ││                                                                                                                              │
@@ -47,4 +47,4 @@
 │ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
 ╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- y confirm  v volumes  i images  o orphans  esc cancel                                                                                                                                                  
+ y confirm  s stop only  v volumes  i images  o orphans  esc cancel                                                                                                                                     

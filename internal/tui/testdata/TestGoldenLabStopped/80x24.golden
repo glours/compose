@@ -1,0 +1,24 @@
+ ◆ Compose Deck  lab  2■ 2✓                        watch: off   ● engine  14:02 
+▌ ■ stack stopped · 4 of 7 services exited                                 U up 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  app ─────────── ● follow · 0 lines ─╮
+│▌ ■ app     stopped    ││ waiting for log lines…                              │
+│  · crash   not created││                                                     │
+│  · debug   profile    ││                                                     │
+│  · ghost   not created││                                                     │
+│  ✓ migrate done       ││                                                     │
+│  ✓ seed    done       ││                                                     │
+│  ■ web     stopped    ││                                                     │
+╰───────────────────────╯│                                                     │
+╭─ ■ app ───────────────╮│                                                     │
+│ stopped               ││                                                     │
+│ 0/1 replicas          ││                                                     │
+│ ports none            ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
+ no operation yet                                                               
+ jk move  ␣ mark  U up  S start  D down  W watch  ⏎ logs  ? help  q quit        

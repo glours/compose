@@ -1,0 +1,24 @@
+ ◆ Compose Deck  lab  2● 1↻ 1◔ 1✓ 1✗ 1✔            watch: off   ● engine  14:02 
+▌ ↻ crash restarting · problem 1 of 2                        ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  app ─────────── ● follow · 0 lines ─╮
+│▌ ● app     running    ││ waiting for log lines…                              │
+│  ↻ crash   restarting ││                                                     │
+│  · debug   profile    ││                                                     │
+│  ◔ ghost   Pulling 40%││                                                     │
+│  ✓ migrate done       ││                                                     │
+│  ✗ seed    exited (3) ││                                                     │
+│  ✔ web     healthy    ││                                                     │
+│  ● legacy  orphan     ││                                                     │
+╰───────────────────────╯│                                                     │
+╭─ ● app ───────────────╮│                                                     │
+│ running               ││                                                     │
+│ 1/1 replicas          ││                                                     │
+│ ports none            ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
+ ◔ up all services · Image example.invalid/ghost:1 Pulling                      
+ jk move  ␣ mark  U up  s stop  r restart  D down  W watch  ? help  q quit      

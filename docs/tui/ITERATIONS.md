@@ -267,6 +267,128 @@ wrapped; `?` is not swallowed on the engine-down screen. Second review: the
 real `down` on a real engine), a second `down` cannot queue behind a running
 one, and the "operation running" guard also covers opening from the browser.
 
+## Phase 5 — scenarios loop (human feedback: stopped, build/pull, invalid, stale, jobs)
+
+Priority scenarios from the human: active and inactive projects and services,
+services that must build or pull before `up`, invalid compose files, repeated
+`up`, a compose file that changes while the TUI is open, `stop` of a stack or a
+service, odd cases (orphans, crash loops, missing images, port conflicts,
+one-off containers, profiles) and **jobs** (run-to-completion services). Method
+unchanged: a gap (a journey or check missing in the harness) is written here
+first, then fixed, and kept only if the total does not drop. Fixtures:
+`fake.Lab()` for the unit tests and goldens, and the real stacks in
+`docs/tui/tapes/fixtures/{lab,failing}` for the tapes and pty sessions.
+
+### K0 — spike on a real engine (Docker 29.9.2, compose built from this branch)
+
+No UX change. Facts the plan assumed, measured with `--progress json`:
+
+* **First `up`**: `Image nginx:alpine` Pulling → layer children (`parent_id`,
+  `percent`) → `Pulled`; `Image lab-app` Building → Built; `Container lab-x-1`
+  Creating → Created → Starting → Started; a dependency on a job shows
+  `Waiting` → `Exited`.
+* **Second `up`**: running containers report `Running` (Done), and **finished
+  jobs are started again** (`Starting` → `Started` for `migrate` and `seed`): a
+  repeated `up` re-runs one-shots. After an edit: `Recreate` → `Recreated` →
+  `Starting` → `Started` for the changed service only.
+* **Missing image**: one `Error` event on `Image <ref>` whose `Text` is just
+  `Error`; the message is in `Details` (`failed to resolve reference …: no such
+  host`). The recorder dropped `Details` until now.
+* **Broken Dockerfile**: `Image fail-broken` Building and **no** Error event;
+  the failure only comes back as the error of `Up` (multi-line, with the failing
+  Dockerfile lines).
+* **Port conflict**: `Container x` Creating/Created/Starting then an `Error`
+  event whose text is the engine message (`Bind for 0.0.0.0:18099 failed: port
+  is already allocated`); the container is left in state `created`.
+* **Invalid files**: a syntax error reads `yaml: line 4: did not find expected
+  key`; a schema error `validating <file>: services.a.ports must be a array`.
+  Both are untyped strings.
+* **`stop`**: nginx exits 0, a `sh -c "sleep …"` service 137: the exit code
+  cannot tell "stopped by the user" from "crashed".
+* **`run --rm=false -d`**: the one-off container is listed by `Ps(All)` with
+  `Service` set and the one-off label; `restart: on-failure:2` ends as
+  `exited (3)` after the retries.
+* **`--dry-run up`** after an edit lists `Recreate` for the changed service and
+  `Running` for the others, builds and pulls skipped, nothing applied.
+
+### K1 — service state vocabulary: stopped, created, done, orphans, profiles (scenarios 1, 7)
+
+* **Gap** (journey J7 *start a stopped stack* and the resilience scenario
+  *stack stopped* fail before the change): a stack whose containers all exited
+  reads as a wall of red `✗ exited (143)` with a problem banner; `created`
+  containers read "starting" for ever; orphans and services behind an inactive
+  profile are invisible; a finished one-shot looks like a stopped service.
+* **Change**: `client.State` gains `Created` and `Completed` ("done"). Exit
+  codes 0, 130 and 143 read **stopped**; 137 reads stopped when it came during
+  an operation of ours (live event, or the `Ps` that follows it, within 30 s)
+  and failed otherwise (G26). An exited-0 container of a job reads **done**.
+  `ServiceSpec` gains `Job`, `Restart`, `Profiles`, `Inactive`; rows for
+  inactive-profile services (`profile: debug`) and orphan containers
+  (`orphan`, read-only). A stopped stack shows `stack stopped · U up`; a stack
+  with no container `not created · U up`.
+* **Verification**: state table test, row, banner and stop-by-us tests,
+  goldens `Lab`, `LabStopped`, J7 on `fake.Lab()`.
+
+### K2 — `s` stop and `S` start, one operation at a time (scenario 6)
+
+* **Gap** (J8 *stop a service* and J9 *start it again* fail before the change):
+  nothing sits between "restart" and "down" (which removes the containers);
+  repeated keys start duplicate operations, and the 75-of-80-cell footer has
+  no room for a verb.
+* **Change**: `Client.Stop` and `Client.Start`; `Up` takes the services to
+  bring up. `s` stops the marked services or the one under the cursor, `S`
+  starts them (a service with no container, including one whose pull failed,
+  goes through `up -d <service>` because `start` cannot create, G27). Whole
+  stack: `D` then `s` ("stop only", same arming delay as `y`). One mutating
+  operation at a time, `W` included: a refused key leaves `wait: <verb> is
+  running`. Footer: `! issue` shows only when a row is in trouble (the banner
+  carries it otherwise), `s stop`/`S start` follows the row under the cursor,
+  `? help` and `q quit` are pinned.
+* **Grid note**: criterion 2 accepts a hint on the banner line as well as on
+  the footer.
+* **Verification**: J8/J9 (1 key each), command-line tests, one-operation
+  test, `TestFooterAlwaysShowsHelpAndQuit` on three fixtures, SDK option tests
+  (`Stop`/`Start`/`Up` narrowing, inactive profile enabled for `Start`).
+* **Decision**: kept. Closes the known limit "`U`/`r`/`W` not exclusive with
+  `down`".
+
+### K3 — repeated `up`: what converged (scenario 4)
+
+* **Gap** (J10 *converge a running stack* fails before the change): a second
+  `up` ends with `all services done in 1.2s`; nothing says what was recreated,
+  started again (finished jobs are, K0) or left alone.
+* **Change**: the operation counts the final event of every container
+  (`Running`: unchanged, `Recreated`, `Created`, `Started`…, strongest wins)
+  and the end line reads `all services done in 1.2s · 1 recreated · 6
+  unchanged`. `Running` no longer overwrites a row's text.
+* **Verification**: J10, `TestUpSummaryCountsTheStrongestOutcomePerContainer`.
+
+### K4 — pull and build progress, and why they failed (scenarios 2, 7)
+
+* **Gap** (J11 *why did up fail* fails before the change): a missing image, a
+  broken Dockerfile or a held port end an `up` with one truncated line while
+  the rows keep saying `not created`; a pull shows nothing per service (the
+  resource is `Image <ref>`) and its message sits in `Details`, which the
+  recorder dropped. The bake build raises **no** error event (K0).
+* **Change**: `OpEvent` carries `Detail`, `Parent`, `Percent`; `ServiceSpec`
+  carries `Image`, `Build`. Image events map to the services using the ref;
+  layers aggregate into `Pulling 42%` (bounded). A failure is recorded per
+  service (`pull`, `build`, `start`) from an error event or, when an `up` or
+  `start` fails, for every image still being pulled or built. The row reads
+  `✗ pull failed`/`build failed`/`start failed` (also for a container left
+  `created` by a held port), the Health tab shows the message, and it is
+  forgotten when the next operation targets the service or the service runs.
+* **Verification**: J11, unit tests (image mapping, layers bounded, error
+  events, build failure blamed on what was building, cancel blames nobody, a
+  failed stop blames nothing, port conflict, forgetting, the retry of a failed
+  pull goes through `up`), goldens `PullFailed`, `Pulling`. Real engine
+  (`fixtures/failing`, pty): `✗ ghost pull failed`; `✗ broken build failed`
+  with the failing Dockerfile line; `✗ held start failed` with `Bind for
+  0.0.0.0:18099 failed` in the Health tab.
+* **Grid effect (K1–K4)**: 39/40 (criterion 4 reads 5 only through the added
+  checks, the J3 log line is still cut at 80 columns, K8); resilience
+  scenarios *stack stopped* and *pull failed* join criterion 8.
+
 ## Final grid
 
 
@@ -299,13 +421,14 @@ Criteria stand at 4 where the harness is honest about a limit:
 | I6 | 16-colour goldens (dark/light colours are asserted in `colour_test.go`; goldens stay colourless) | 7 |
 | I8 | "Compose file removed under the TUI" banner (only `U`/`W` report the failed load) | 8 |
 | I11 | Containers [2] / Resources [3] panels, CPU/MEM columns (G1, G11), `Stats`, `Config` tabs | 4 |
-| I12 | More verbs: stop/start, recreate, rebuild, open port, shell (`tea.Exec`) | — |
+| I12 | More verbs: recreate, open port, shell (`tea.Exec`); stop/start (K2) is done | — |
 | — | `w` wrap toggle for logs, `/` filter and grep, mouse | 4, 5 |
 
 ### Known limits left by the reviews (not blocking)
 
-* `q` during a running operation cancels it (no warning); `U`/`r`/`W` are not
-  mutually exclusive with a running `down` (only same-verb duplicates are).
+* `q` during a running operation cancels it (no warning). One mutating
+  operation runs at a time (K2), `W` waits for it too; a running watch is not
+  an operation, so `U`/`r`/`s` are not refused while one runs.
 * `targetOptions` does not carry `--project-directory` and `--insecure-registry`
   to projects opened from the list or the browser.
 * Probe timeout (3 s) also bounds the first connection probe: a very slow
@@ -317,5 +440,8 @@ Criteria stand at 4 where the harness is honest about a limit:
   stop timeout of `up`; the inherited `--dry-run` is not marked on screen.
 * A label-only project opened while `COMPOSE_FILE` is set loads the working
   directory's model under that project's name.
+* A service that sets `restart: "no"` or `on-failure` explicitly is shown as a
+  job (gap G24): a long-running one with an explicit `restart: "no"` reads
+  `done` instead of `stopped` after a clean exit.
 * Container/service names from engine labels are not stripped of control
   characters (log text is).

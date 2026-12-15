@@ -101,23 +101,47 @@ func plainWidth(s string) int { return ansi.StringWidth(s) }
 // hints renders key bindings as keycaps, keeping as many as fit the width:
 // the bindings come in priority order and the last ones are dropped, never
 // cut in the middle.
-func (m *Model) hints(bindings []key.Binding, w int) string {
+func (m *Model) hints(bindings []key.Binding, w int) string { return m.hintsPinned(bindings, nil, w) }
+
+// hintsPinned is hints with bindings that always show: they are reserved
+// first, and the others get what is left of the width.
+func (m *Model) hintsPinned(bindings, pinned []key.Binding, w int) string {
+	reserved := 0
+	for _, b := range pinned {
+		reserved += m.hintWidth(b)
+	}
 	pen := m.th.Plain()
 	var parts []string
+	for _, b := range append(m.fit(bindings, w-reserved), pinned...) {
+		parts = append(parts, m.th.Keycap(b.Help().Key)+pen.Text(theme.Sub, b.Help().Desc))
+	}
+	return strings.Join(parts, pen.Sp(1)) + pen.Sp(1)
+}
+
+func (m *Model) hintWidth(b key.Binding) int {
+	h := b.Help()
+	if h.Key == "" {
+		return 0
+	}
+	return plainWidth(h.Key) + 2 + plainWidth(h.Desc) + 1
+}
+
+// fit keeps the leading bindings that fit w, never cutting one.
+func (m *Model) fit(bindings []key.Binding, w int) []key.Binding {
+	var out []key.Binding
 	width := 0
 	for _, b := range bindings {
 		h := b.Help()
 		if h.Key == "" || (h.Key == "P" && m.hub == nil) {
 			continue
 		}
-		need := plainWidth(h.Key) + 2 + plainWidth(h.Desc) + 1
-		if width+need > w {
+		if width+m.hintWidth(b) > w {
 			break
 		}
-		width += need
-		parts = append(parts, m.th.Keycap(h.Key)+pen.Text(theme.Sub, h.Desc))
+		width += m.hintWidth(b)
+		out = append(out, b)
 	}
-	return strings.Join(parts, pen.Sp(1)) + pen.Sp(1)
+	return out
 }
 
 // pill draws a label on a coloured surface.

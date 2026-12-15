@@ -1,0 +1,24 @@
+ ◆ Compose Deck  lab  2● 1↻ 2✗ 1✓ 1✔               watch: off   ● engine  14:02 
+▌ ✗ ghost pull failed · problem 2 of 3                       ! issue  r restart 
+╭─ [1]Svc ──────────────╮╭─  Logs  Health  ghost ──────────────────────────────╮
+│  ● app     running    ││  ✗ pull failed                                      │
+│  ↻ crash   restarting ││ Last operation  pull failed                         │
+│  · debug   profile    ││ failed to resolve reference                         │
+│▌ ✗ ghost   pull failed││ "example.invalid/ghost:1": failed to do request:    │
+│  ✓ migrate done       ││ Head                                                │
+│  ✗ seed    exited (3) ││ "https://example.invalid/v2/ghost/manifests/1":     │
+│  ✔ web     healthy    ││ dial tcp: lookup example.invalid: no such host      │
+│  ● legacy  orphan     ││ no container yet                                    │
+╰───────────────────────╯│                                                     │
+╭─ ✗ ghost ─────────────╮│                                                     │
+│ pull failed           ││                                                     │
+│ 0/1 replicas          ││                                                     │
+│ ports none            ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+│                       ││                                                     │
+╰───────────────────────╯╰─────────────────────────────────────────────────────╯
+ no operation yet                                                               
+ jk move  l logs  [ ] tabs  U up  S start  D down  W watch  ? help  q quit      

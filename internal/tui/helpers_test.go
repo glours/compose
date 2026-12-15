@@ -83,6 +83,31 @@ func shopModelOpts(t *testing.T, w, h int, o Options) (*Model, *fake.Fake) {
 	return m, f
 }
 
+// labModel returns a dashboard model on the lab fixture: jobs, a crash loop,
+// an inactive profile, an orphan and a one-off container.
+func labModel(t *testing.T, w, h int) (*Model, *fake.Fake) {
+	t.Helper()
+	p, cs := fake.Lab()
+	return labModelOn(t, w, h, p, cs)
+}
+
+// labStoppedModel is the lab after `docker compose stop`.
+func labStoppedModel(t *testing.T, w, h int) (*Model, *fake.Fake) {
+	t.Helper()
+	p, cs := fake.LabStopped()
+	return labModelOn(t, w, h, p, cs)
+}
+
+func labModelOn(t *testing.T, w, h int, p client.Project, cs []client.Container) (*Model, *fake.Fake) {
+	t.Helper()
+	f := fake.New(p, cs)
+	sup := newSupervisor(t.Context())
+	t.Cleanup(func() { sup.Stop(time.Second) })
+	m := New(f, sup, Options{})
+	send(m, tea.WindowSizeMsg{Width: w, Height: h}, tickMsg(t0), pingMsg{at: t0}, psMsg{cs: cs, at: t0})
+	return m, f
+}
+
 // send feeds messages through Update, discarding commands.
 func send(m *Model, msgs ...tea.Msg) {
 	for _, msg := range msgs {
@@ -132,7 +157,7 @@ func step(m *Model, cmd tea.Cmd) tea.Cmd {
 
 // waitCalls returns the calls of the fake once there are at least n of them:
 // operations run in goroutines of their own.
-func waitCalls(t *testing.T, f *fake.Fake, n int) []string {
+func waitCalls(t *testing.T, f *fake.Fake, n int) []string { //nolint:unparam // n is 1 today; callers state what they wait for
 	t.Helper()
 	for range 200 {
 		if c := f.Calls(); len(c) >= n {

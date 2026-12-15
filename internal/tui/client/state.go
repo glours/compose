@@ -29,7 +29,9 @@ type State int
 // States, from the least to the most worrying (see severity).
 const (
 	NotCreated State = iota
+	Created
 	Stopped
+	Completed
 	Paused
 	Running
 	Healthy
@@ -55,6 +57,10 @@ func (s State) String() string {
 		return "failed"
 	case Stopped:
 		return "stopped"
+	case Created:
+		return "created"
+	case Completed:
+		return "done"
 	case Paused:
 		return "paused"
 	default:
@@ -77,19 +83,28 @@ func (s State) severity() int {
 		return 6
 	case Stopped:
 		return 5
+	case Created:
+		return 5
 	case Paused:
 		return 4
 	case Running:
 		return 2
 	case Healthy:
 		return 1
+	case Completed:
+		return 1
 	default:
 		return 0
 	}
 }
 
-// ContainerState maps one container to its display state.
-func ContainerState(c Container) State {
+// ContainerState maps one container of an ordinary service to its display
+// state.
+func ContainerState(c Container) State { return containerState(c, false) }
+
+// containerState maps one container: job is true for a run-to-completion
+// service, whose clean exit is the goal rather than a stop.
+func containerState(c Container, job bool) State {
 	switch c.State {
 	case "running":
 		switch c.Health {
@@ -107,14 +122,31 @@ func ContainerState(c Container) State {
 	case "paused":
 		return Paused
 	case "created":
-		return Starting
-	case "exited", "dead":
-		if c.ExitCode != 0 {
-			return Failed
-		}
-		return Stopped
+		return Created
+	case "dead":
+		return Failed
+	case "exited":
+		return exitedState(c.ExitCode, job)
 	default:
 		return Stopped
+	}
+}
+
+// exitedState reads an exit code. 0 is a clean exit, 130 and 143 are the
+// default signals of a stop (SIGINT, SIGTERM). 137 (SIGKILL) is also what
+// `stop` yields after its timeout, but it is what the OOM killer sends too:
+// the model decides (see the stopped-by-us set of the TUI model, gap G26).
+func exitedState(code int, job bool) State {
+	switch code {
+	case 0:
+		if job {
+			return Completed
+		}
+		return Stopped
+	case 130, 143:
+		return Stopped
+	default:
+		return Failed
 	}
 }
 
@@ -127,7 +159,7 @@ func ServiceState(spec ServiceSpec, cs []Container) State {
 		if c.Service != spec.Name || c.OneOff {
 			continue
 		}
-		s := ContainerState(c)
+		s := containerState(c, spec.Job)
 		if !seen || s.severity() > state.severity() {
 			state = s
 		}

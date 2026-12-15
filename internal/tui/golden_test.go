@@ -182,3 +182,49 @@ func TestGoldenEngineLost(t *testing.T) {
 	send(m, pingMsg{err: errTest, at: t0})
 	goldenFrame(t, m)
 }
+
+func TestGoldenLab(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := labModel(t, sz[0], sz[1])
+			goldenFrame(t, m)
+		})
+	}
+}
+
+func TestGoldenLabStopped(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := labStoppedModel(t, sz[0], sz[1])
+			goldenFrame(t, m)
+		})
+	}
+}
+
+func TestGoldenPullFailed(t *testing.T) {
+	for _, sz := range [][2]int{{80, 24}, {200, 50}} {
+		t.Run(fmt.Sprintf("%dx%d", sz[0], sz[1]), func(t *testing.T) {
+			m, _ := labModel(t, sz[0], sz[1])
+			o := &op{id: 1, verb: "up"}
+			m.noteProgress(o, client.OpEvent{
+				Resource: "Image example.invalid/ghost:1", Text: "Error", Status: client.OpError,
+				Detail: `failed to resolve reference "example.invalid/ghost:1": failed to do request: Head "https://example.invalid/v2/ghost/manifests/1": dial tcp: lookup example.invalid: no such host`,
+			})
+			m.rebuild()
+			press(m, "j", "j", "j", "]") // ghost, Health tab
+			goldenFrame(t, m)
+		})
+	}
+}
+
+func TestGoldenPulling(t *testing.T) {
+	m, f := labModel(t, 80, 24)
+	f.OpScript("up", []client.OpEvent{
+		{Resource: "Image example.invalid/ghost:1", Text: "Pulling"},
+		{Resource: "layer1", Parent: "Image example.invalid/ghost:1", Percent: 40},
+	}, 0, nil)
+	cmd := press(m, "U")
+	step(m, step(m, cmd))
+	send(m, tickMsg(t0))
+	goldenFrame(t, m)
+}

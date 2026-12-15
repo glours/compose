@@ -17,6 +17,7 @@
 package tui
 
 import (
+	"errors"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -37,10 +38,24 @@ import (
 type journey struct {
 	id      string
 	keys    []string
-	pending string // reason, when the journey is not implemented yet
-	steps   int    // commands to run after the last key (default 1)
+	pending string      // reason, when the journey is not implemented yet
+	steps   int         // commands to run after the last key (default 1)
+	finish  bool        // run the operation to its end before checking
+	extra   bool        // added by Phase 5: counts in the budget checks, not in the keystroke sum of the six
+	fixture fixtureFunc // the project the journey runs on (default: the shop)
 	setup   func(m *Model, f *fake.Fake)
 	done    func(m *Model) bool
+}
+
+// fixtureFunc builds a dashboard model on a fixture at the given size.
+type fixtureFunc func(t *testing.T, w, h int) (*Model, *fake.Fake)
+
+func (j journey) model(t *testing.T, w, h int) (*Model, *fake.Fake) {
+	t.Helper()
+	if j.fixture != nil {
+		return j.fixture(t, w, h)
+	}
+	return shopModel(t, w, h)
 }
 
 var journeys = []journey{
@@ -109,6 +124,94 @@ var journeys = []journey{
 			return m.dialog == nil && m.running("down") && strings.Contains(frame(m), "down all services")
 		},
 	},
+	{
+		id:      "J7 start a stopped stack",
+		extra:   true,
+		fixture: labStoppedModel,
+		keys:    []string{"U"},
+		setup: func(_ *Model, f *fake.Fake) {
+			f.OpScript("up", []client.OpEvent{
+				{Resource: "Container lab-web-1", Text: "Starting"},
+				{Resource: "Container lab-app-1", Text: "Starting"},
+			}, 0, nil)
+		},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return m.running("up") && rowOf(m, "web").Detail == "Starting" && rowOf(m, "app").State == client.Starting &&
+				!strings.Contains(f, "stack stopped") && strings.Contains(f, "up all services")
+		},
+	},
+	{
+		id:    "J8 stop a service",
+		extra: true,
+		keys:  []string{"s"},
+		setup: func(_ *Model, f *fake.Fake) {
+			f.OpScript("stop", []client.OpEvent{{Resource: "Container shop-api-1", Text: "Stopping"}}, 0, nil)
+		},
+		done: func(m *Model) bool {
+			return m.running("stop") && rowOf(m, "api").Detail == "stopping" && strings.Contains(frame(m), "stop api")
+		},
+	},
+	{
+		id:    "J9 start it again",
+		extra: true,
+		keys:  []string{"S"},
+		setup: func(m *Model, f *fake.Fake) {
+			_, cs := fake.Shop()
+			for i := range cs {
+				if cs[i].Service == "api" {
+					cs[i].State, cs[i].ExitCode, cs[i].Health = "exited", 143, ""
+				}
+			}
+			send(m, psMsg{cs: cs, at: t0})
+			f.OpScript("start", []client.OpEvent{{Resource: "Container shop-api-1", Text: "Starting"}}, 0, nil)
+		},
+		done: func(m *Model) bool {
+			return m.running("start") && rowOf(m, "api").State == client.Starting && strings.Contains(frame(m), "start api")
+		},
+	},
+	{
+		id:     "J10 converge a running stack",
+		extra:  true,
+		finish: true,
+		keys:   []string{"U"},
+		setup: func(_ *Model, f *fake.Fake) {
+			_, cs := fake.Shop()
+			var script []client.OpEvent
+			for _, c := range cs {
+				res := "Container " + c.Name
+				if c.Service == "api" {
+					script = append(script, client.OpEvent{Resource: res, Text: "Recreate"}, client.OpEvent{Resource: res, Text: "Recreated", Status: client.OpDone})
+					continue
+				}
+				script = append(script, client.OpEvent{Resource: res, Text: "Running", Status: client.OpDone})
+			}
+			f.OpScript("up", script, 0, nil)
+		},
+		done: func(m *Model) bool {
+			f := frame(m)
+			return !m.running("up") && strings.Contains(f, "1 recreated") && strings.Contains(f, "8 unchanged")
+		},
+	},
+	{
+		id:      "J11 why did up fail",
+		extra:   true,
+		finish:  true,
+		fixture: labModel,
+		keys:    []string{"U"},
+		setup: func(_ *Model, f *fake.Fake) {
+			f.OpScript("up", []client.OpEvent{
+				{Resource: "Image example.invalid/ghost:1", Text: "Pulling"},
+				{Resource: "Image example.invalid/ghost:1", Text: "Error", Detail: "pull access denied for ghost, repository does not exist", Status: client.OpError},
+			}, 0, errors.New("Error response from daemon: pull access denied for ghost, repository does not exist"))
+		},
+		done: func(m *Model) bool {
+			f := frame(m)
+			ghost := rowOf(m, "ghost")
+			return !m.running("up") && ghost.State == client.Failed && ghost.Detail == "pull failed" &&
+				strings.Contains(f, "pull access denied") && rowOf(m, "web").State == client.Healthy
+		},
+	},
 }
 
 func TestJourneyBudget(t *testing.T) {
@@ -138,7 +241,7 @@ func TestJourneys(t *testing.T) {
 // start deliver their first messages.
 func runJourney(t *testing.T, j journey, w, h int) *Model {
 	t.Helper()
-	m, f := shopModel(t, w, h)
+	m, f := j.model(t, w, h)
 	if j.setup != nil {
 		j.setup(m, f)
 	}
@@ -149,8 +252,17 @@ func runJourney(t *testing.T, j journey, w, h int) *Model {
 			m.Update(armMsg{seq: m.dialog.seq})
 		}
 	}
+	if j.finish {
+		for range 200 {
+			if len(m.ops) == 0 || cmd == nil {
+				break
+			}
+			cmd = step(m, cmd)
+		}
+		return m
+	}
 	switch {
-	case m.running("up") || m.running("down"):
+	case m.running("up") || m.running("down") || m.running("stop") || m.running("start"):
 		cmd = step(m, cmd) // the operation starts
 		step(m, cmd)       // its first progress
 	case cmd != nil:

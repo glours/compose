@@ -60,6 +60,14 @@ func (m *Model) serviceCard(w, h int, compact bool) string {
 	if len(deps) > 0 {
 		lines = append(lines, pen.Text(theme.Muted, "depends_on  ")+strings.Join(deps, pen.Sp(2)))
 	}
+	if hint := m.rowHint(r); hint != "" {
+		lines = append(lines, pen.Text(theme.Warn, hint))
+	}
+	if f, ok := m.failures[r.Name]; ok {
+		if ls := errorLines(f.msg, 1); len(ls) > 0 {
+			lines = append(lines, pen.Text(theme.Err, ls[0]))
+		}
+	}
 	lines = append(lines, m.containerLines(r.Name, h-2-len(lines)-2)...)
 	if room := h - 2 - len(lines) - 2; room > 0 {
 		if errs := m.recentErrors(r.Name, min(room, 3)); len(errs) > 0 {
@@ -72,6 +80,17 @@ func (m *Model) serviceCard(w, h int, compact bool) string {
 		lines = append(lines, m.recentLogs(r.Name, h-2-len(lines), w-4)...)
 	}
 	return m.panel(panelSpec{title: title, right: pen.Text(theme.Muted, "selected"), lines: lines, w: w, h: h, pad: 1})
+}
+
+// rowHint explains the rows that are not ordinary services.
+func (m *Model) rowHint(r row) string {
+	switch {
+	case r.Orphan:
+		return "not in the compose file " + m.dot() + " D, then o, removes it"
+	case r.Spec.Inactive && r.Total == 0:
+		return "profile " + strings.Join(r.Spec.Profiles, ",") + " is off " + m.dot() + " not started by U"
+	}
+	return ""
 }
 
 // containerLines lists the containers of a service, at most max of them.
@@ -108,7 +127,8 @@ func (m *Model) projectCard(w, h int, lay layout) string {
 		}
 	}
 	var parts []string
-	for _, st := range []client.State{client.Unhealthy, client.Failed, client.Restarting, client.Starting, client.Healthy, client.Running, client.Stopped, client.Paused} {
+	order := []client.State{client.Unhealthy, client.Failed, client.Restarting, client.Starting, client.Healthy, client.Running, client.Completed, client.Created, client.Stopped, client.Paused}
+	for _, st := range order {
 		if n := counts[st]; n > 0 {
 			parts = append(parts, pen.State(st, fmt.Sprintf("%d %s", n, st)))
 		}

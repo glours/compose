@@ -362,7 +362,7 @@ func (m *Model) banner() (string, bool) {
 		}
 	}
 	if len(probs) == 0 {
-		return "", false
+		return m.idleBanner()
 	}
 	cur, sf, role := probs[0], theme.Caution, theme.Warn
 	for i, r := range probs {
@@ -396,17 +396,28 @@ func (m *Model) footerView() string {
 	if m.screen != screenDashboard {
 		return m.hints(m.visible(m.screenFooterKeys()), m.w)
 	}
-	// in priority order: what does not fit the width is dropped from the end
-	bindings := []key.Binding{k.Up, k.Mark, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Projects, k.Help, k.Quit, k.Enter}
+	// in priority order: what does not fit the width is dropped from the end,
+	// except the pinned bindings, which always show
+	pinned := []key.Binding{k.Help, k.Quit}
+	verbs := m.verbBindings()
+	bindings := append(append([]key.Binding{k.Up, k.Mark, k.UpAll}, verbs...), k.DownAll, k.Watch)
+	if m.hasProblem() { // the banner carries the hint otherwise
+		bindings = append(bindings, k.Problem)
+	}
+	bindings = append(bindings, k.Projects, k.Enter)
 	switch {
 	case m.dialog != nil:
-		bindings = []key.Binding{k.Confirm, k.Volumes, k.Images, k.Orphans, k.Cancel}
+		bindings, pinned = []key.Binding{k.Confirm, k.StopOnly, k.Volumes, k.Images, k.Orphans, k.Cancel}, nil
 	case m.tab == tabHealth:
-		bindings = []key.Binding{k.Up, k.LogsTab, k.TabNext, k.UpAll, k.Restart, k.DownAll, k.Watch, k.Problem, k.Help, k.Quit, k.Projects}
+		bindings = append(append([]key.Binding{k.Up, k.LogsTab, k.TabNext, k.UpAll}, verbs...), k.DownAll, k.Watch)
+		if m.hasProblem() {
+			bindings = append(bindings, k.Problem)
+		}
+		bindings = append(bindings, k.Projects)
 	case m.focus == paneLogs:
-		bindings = []key.Binding{k.Up, k.Follow, k.Top, k.Back, k.Restart, k.Help, k.Quit}
+		bindings = append([]key.Binding{k.Up, k.Follow, k.Top, k.Back}, verbs...)
 	}
-	left := m.hints(m.visible(bindings), m.w)
+	left := m.hintsPinned(m.visible(bindings), m.visible(pinned), m.w)
 	pen := m.th.Plain()
 	if m.dialog == nil && m.loaded {
 		info := fmt.Sprintf("%d services %s %d containers", len(m.rows), m.dot(), len(m.containers))
@@ -417,15 +428,73 @@ func (m *Model) footerView() string {
 	return left
 }
 
+// hasProblem reports whether a row is in trouble.
+func (m *Model) hasProblem() bool {
+	for _, r := range m.rows {
+		if r.State.Problem() {
+			return true
+		}
+	}
+	return false
+}
+
+// verbBindings are the verbs offered for the row under the cursor: stop and
+// restart when it runs, start when it does not.
+func (m *Model) verbBindings() []key.Binding {
+	if m.cursor >= len(m.rows) || m.rows[m.cursor].Orphan {
+		return nil
+	}
+	switch m.rows[m.cursor].State {
+	case client.Running, client.Healthy, client.Starting, client.Restarting, client.Unhealthy, client.Paused:
+		return []key.Binding{m.keys.Stop, m.keys.Restart}
+	default:
+		return []key.Binding{m.keys.Start}
+	}
+}
+
+// idleBanner tells that nothing of the stack is up, and how to start it: the
+// stack was stopped (its containers exist), or it was never created.
+func (m *Model) idleBanner() (string, bool) {
+	if len(m.ops) > 0 || len(m.rows) == 0 {
+		return "", false
+	}
+	exited := 0
+	for _, r := range m.rows {
+		switch r.State {
+		case client.NotCreated:
+		case client.Stopped, client.Completed, client.Created:
+			if !r.Orphan {
+				exited++
+			}
+		default:
+			return "", false // something is up, or in trouble
+		}
+	}
+	pen := m.th.On(theme.Caution)
+	left := pen.Bold(theme.Warn, m.pick("▌ ", "| "))
+	if exited == 0 {
+		left += pen.Text(theme.Fg, "not created") + pen.Text(theme.Muted, " "+m.dot()+" ") + pen.Text(theme.Sub, "nothing of this project exists yet")
+	} else {
+		left += pen.State(client.Stopped, m.th.Glyph(client.Stopped)) + pen.Sp(1) + pen.Text(theme.Fg, "stack stopped") +
+			pen.Text(theme.Muted, " "+m.dot()+" ") + pen.Text(theme.Sub, fmt.Sprintf("%d of %d services exited", exited, len(m.rows)))
+	}
+	right := ""
+	if !m.opts.ReadOnly && !m.project.LabelOnly {
+		right = pen.Bold(theme.Fg, "U") + pen.Text(theme.Sub, " up") + pen.Sp(1)
+	}
+	return lr(pen, left, right, m.w), true
+}
+
 // visible drops the bindings of the actions that read-only mode disables.
 func (m *Model) visible(bindings []key.Binding) []key.Binding {
 	if !m.opts.ReadOnly {
 		return bindings
 	}
 	k := m.keys
+	mutating := []key.Binding{k.UpAll, k.Restart, k.DownAll, k.Watch, k.Stop, k.Start}
 	out := make([]key.Binding, 0, len(bindings))
 	for _, b := range bindings {
-		if slices.Equal(b.Keys(), k.UpAll.Keys()) || slices.Equal(b.Keys(), k.Restart.Keys()) || slices.Equal(b.Keys(), k.DownAll.Keys()) || slices.Equal(b.Keys(), k.Watch.Keys()) {
+		if slices.ContainsFunc(mutating, func(x key.Binding) bool { return slices.Equal(b.Keys(), x.Keys()) }) {
 			continue
 		}
 		out = append(out, b)
@@ -572,6 +641,9 @@ func (m *Model) serviceLine(i, nameW, inner int, lay layout) string {
 	name := paintName(pen.Pad(m.trunc(r.Name, nameW), nameW))
 	var line string
 	if lay == layoutCompact {
+		if r.Short != "" && m.loaded {
+			detail = r.Short
+		}
 		line = cur + mark + glyph + pen.Sp(1) + name + pen.Sp(1) + paintState(detail)
 	} else {
 		total := max(r.Total, r.Spec.Replicas)

@@ -19,6 +19,7 @@ package tui
 import (
 	"fmt"
 	"io"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -98,6 +99,10 @@ type row struct {
 	Total   int
 	Ports   string
 	Busy    bool
+	// Orphan marks a service that has containers but is not in the model.
+	Orphan bool
+	// Short replaces Detail where the room is short (compact layout).
+	Short string
 }
 
 type activity struct {
@@ -117,6 +122,29 @@ type op struct {
 	started  time.Time
 	last     string
 	busy     bool
+	// outcome is the strongest final event of each container (by resource id).
+	outcome map[string]string
+	// working holds the resources whose last event is not final, and layers
+	// the pull progress of each image by layer.
+	working map[string]string
+	layers  map[string]map[string]int
+}
+
+// stopScope is the set of services a finished stopping operation covered, until
+// a deadline (all: the whole project).
+type stopScope struct {
+	services []string
+	all      bool
+	until    time.Time
+}
+
+// stopGrace is how long after a stop its SIGKILL exits still count as stops.
+const stopGrace = 30 * time.Second
+
+// failure is why the last operation could not bring a service up.
+type failure struct {
+	kind string // pull, build or start
+	msg  string
 }
 
 // Model is the Bubble Tea model of the Deck. Update is the only place that
@@ -181,34 +209,45 @@ type Model struct {
 	dialogSeq  int
 	opSeq      int
 	busy       map[string]int
-	notes      map[string]string // per-service progress text of the running operations
-	activity   []activity
+	busyVerb   map[string]string // the operation that marks a service busy
+	failures   map[string]failure
+	// stoppedByUs are the containers that died by SIGKILL while one of our
+	// operations stopped them: that exit is a stop, not a crash (gap G26).
+	stoppedByUs map[string]bool
+	// stopScope remembers what the last stop, down or restart covered, for the
+	// Ps that follows it: its die events may reach us after it ended.
+	stopScope stopScope
+	notes     map[string]string // per-service progress text of the running operations
+	activity  []activity
 }
 
 // New returns the initial model.
 func New(c client.Client, sup *supervisor, o Options) *Model {
 	m := &Model{
-		c:          c,
-		root:       sup,
-		sup:        sup.child(), // every session, the first included, is stopped as a unit
-		hub:        o.Hub,
-		opts:       o,
-		keys:       newKeymap(o.ASCII),
-		dark:       true,
-		containers: map[string]client.Container{},
-		marked:     map[string]bool{},
-		details:    map[string]client.Detail{},
-		detailErr:  map[string]string{},
-		inflight:   map[string]bool{},
-		logs:       logbuf.New(logbuf.DefaultPerService),
-		follow:     true,
-		backoff:    map[streamKind]time.Duration{},
-		ops:        map[int]*op{},
-		busy:       map[string]int{},
-		notes:      map[string]string{},
-		watchNotes: map[string]string{},
-		w:          80,
-		h:          24,
+		c:           c,
+		root:        sup,
+		sup:         sup.child(), // every session, the first included, is stopped as a unit
+		hub:         o.Hub,
+		opts:        o,
+		keys:        newKeymap(o.ASCII),
+		dark:        true,
+		containers:  map[string]client.Container{},
+		marked:      map[string]bool{},
+		details:     map[string]client.Detail{},
+		detailErr:   map[string]string{},
+		inflight:    map[string]bool{},
+		logs:        logbuf.New(logbuf.DefaultPerService),
+		follow:      true,
+		backoff:     map[streamKind]time.Duration{},
+		ops:         map[int]*op{},
+		busy:        map[string]int{},
+		busyVerb:    map[string]string{},
+		failures:    map[string]failure{},
+		stoppedByUs: map[string]bool{},
+		notes:       map[string]string{},
+		watchNotes:  map[string]string{},
+		w:           80,
+		h:           24,
 	}
 	m.th = theme.New(theme.Options{Dark: m.dark, ASCII: o.ASCII, NoColor: o.NoColor})
 	if c != nil {
@@ -236,14 +275,21 @@ func (m *Model) rebuild() {
 	}
 	byService := map[string][]client.Container{}
 	for _, c := range m.containers {
+		c = m.adjusted(c)
 		byService[c.Service] = append(byService[c.Service], c)
 	}
 	rows := make([]row, 0, len(specs))
+	known := map[string]bool{}
 	for i, s := range specs {
+		known[s.Name] = true
 		cs := byService[s.Name]
 		r := row{Name: s.Name, Index: i, Spec: s, State: client.ServiceState(s, cs)}
 		r.Running, r.Total = client.Replicas(s, cs)
 		r.Detail = r.State.String()
+		m.applyFailure(&r)
+		if s.Inactive && len(cs) == 0 {
+			r.Detail, r.Short = "profile: "+strings.Join(s.Profiles, ","), "profile"
+		}
 		var ports []client.Port
 		for _, c := range cs {
 			if c.OneOff {
@@ -259,10 +305,69 @@ func (m *Model) rebuild() {
 		m.decorate(&r)
 		rows = append(rows, r)
 	}
+	if !m.project.LabelOnly && len(m.project.Services) > 0 {
+		rows = m.addOrphans(rows, byService, known)
+	}
 	m.rows = rows
 	if m.cursor >= len(rows) {
 		m.cursor = max(len(rows)-1, 0)
 	}
+}
+
+// applyFailure shows why the last operation could not bring a service up.
+func (m *Model) applyFailure(r *row) {
+	f, ok := m.failures[r.Name]
+	if !ok {
+		return
+	}
+	switch r.State {
+	case client.NotCreated, client.Created, client.Stopped:
+		r.State, r.Detail = client.Failed, f.kind+" failed"
+	case client.Running, client.Healthy: // it came up since: the failure is history
+		if f.kind != "build" { // a failed rebuild leaves the old image running
+			delete(m.failures, r.Name)
+		}
+	}
+}
+
+// addOrphans appends a read-only row per service that has containers but is
+// not in the model any more (it left the file, or its profile is off).
+func (m *Model) addOrphans(rows []row, byService map[string][]client.Container, known map[string]bool) []row {
+	var names []string
+	for svc, cs := range byService {
+		if known[svc] || svc == "" {
+			continue
+		}
+		for _, c := range cs {
+			if !c.OneOff {
+				names = append(names, svc)
+				break
+			}
+		}
+	}
+	sort.Strings(names)
+	for _, name := range names {
+		spec := client.ServiceSpec{Name: name, Replicas: 1}
+		cs := byService[name]
+		r := row{Name: name, Index: len(rows), Spec: spec, State: client.ServiceState(spec, cs), Orphan: true}
+		r.Detail, r.Short = "orphan: "+r.State.String(), "orphan"
+		r.Running, r.Total = client.Replicas(spec, cs)
+		var ports []client.Port
+		for _, c := range cs {
+			ports = append(ports, c.Ports...)
+		}
+		r.Ports = client.FormatPorts(ports, m.pick("→", "->"))
+		rows = append(rows, r)
+	}
+	return rows
+}
+
+// adjusted reads an exit by SIGKILL during one of our stops as a clean stop.
+func (m *Model) adjusted(c client.Container) client.Container {
+	if c.State == "exited" && c.ExitCode == 137 && m.stoppedByUs[c.ID] {
+		c.ExitCode = 143
+	}
+	return c
 }
 
 // decorate overlays the transient state of a row: a restart in progress, the
@@ -270,6 +375,9 @@ func (m *Model) rebuild() {
 func (m *Model) decorate(r *row) {
 	if m.busy[r.Name] > 0 {
 		r.Busy, r.State, r.Detail = true, client.Restarting, "restarting"
+		if m.busyVerb[r.Name] == "stop" { // going down is not trouble: no problem banner
+			r.State, r.Detail = client.Starting, "stopping"
+		}
 		return
 	}
 	if note := m.watchNotes[r.Name]; note != "" && r.State != client.NotCreated {
@@ -277,13 +385,25 @@ func (m *Model) decorate(r *row) {
 		return
 	}
 	if note := m.notes[r.Name]; note != "" {
-		if r.State == client.NotCreated || r.State == client.Stopped {
+		switch r.State {
+		case client.NotCreated, client.Created, client.Stopped, client.Completed:
 			r.State = client.Starting
 		}
 		if r.State == client.Starting || r.State == client.Running {
 			r.Detail = note
 		}
 	}
+}
+
+// orphanTarget returns the first orphan among the targets: a service that is
+// not in the compose file cannot be restarted, stopped or started by name.
+func (m *Model) orphanTarget(targets []string) string {
+	for _, r := range m.rows {
+		if r.Orphan && slices.Contains(targets, r.Name) {
+			return r.Name
+		}
+	}
+	return ""
 }
 
 // selected returns the service under the cursor ("" when there is none).
@@ -333,6 +453,10 @@ func (m *Model) pushActivity(a activity) {
 // statusEntry is what the one-line status shows: the latest operation while it
 // runs and for a few seconds after, else the latest entry.
 func (m *Model) statusEntry() (activity, bool) {
+	// a refused key explains itself, even while an operation holds the line
+	if last, ok := m.lastActivity(); ok && last.OpID == 0 && last.Status == client.OpWarning && m.now.Sub(last.At) < refusalHold {
+		return last, true
+	}
 	for i := len(m.activity) - 1; i >= 0; i-- {
 		a := m.activity[i]
 		if a.OpID == 0 {
@@ -348,6 +472,9 @@ func (m *Model) statusEntry() (activity, bool) {
 
 // statusHold is how long a finished operation stays in the status line.
 const statusHold = 8 * time.Second
+
+// refusalHold is how long the explanation of a refused key stays on the line.
+const refusalHold = 4 * time.Second
 
 func (m *Model) lastActivity() (activity, bool) {
 	if len(m.activity) == 0 {
