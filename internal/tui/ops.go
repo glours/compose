@@ -264,7 +264,7 @@ func (m *Model) needsCreate(targets []string) bool {
 	return false
 }
 
-// runningIDs are the containers of a stopping operation's targets that are up.
+// runningIDs are the containers of a stopping operation that are up.
 func (m *Model) runningIDs(a action) map[string]bool {
 	switch a.verb {
 	case "stop", "down", "restart":
@@ -273,7 +273,9 @@ func (m *Model) runningIDs(a action) map[string]bool {
 	}
 	ids := map[string]bool{}
 	for id, c := range m.containers {
-		if c.State != "exited" && c.State != "created" && (len(a.services) == 0 || slices.Contains(a.services, c.Service)) {
+		// a restart also restarts the dependents declared with restart: true,
+		// so it covers every running container; stop covers its targets
+		if c.State != "exited" && c.State != "created" && (len(a.services) == 0 || a.verb == "restart" || slices.Contains(a.services, c.Service)) {
 			ids[id] = true
 		}
 	}
@@ -537,6 +539,7 @@ func (m *Model) onOpDone(msg opDoneMsg) tea.Cmd {
 	case "stop", "down", "restart":
 		m.stopScope = stopScope{ids: o.running, until: msg.at.Add(stopGrace)}
 	}
+	m.markStopped()
 	if msg.err != nil {
 		m.failUnfinished(o, msg.err)
 	}

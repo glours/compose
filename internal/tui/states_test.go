@@ -19,6 +19,7 @@ package tui
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"gotest.tools/v3/assert"
 
@@ -137,6 +138,7 @@ func TestLateDieOfOurStopMakesNoNoise(t *testing.T) {
 	m.ops[1] = &op{id: 1, verb: "stop", running: map[string]bool{"web1-id": true}}
 	m.Update(opDoneMsg{id: 1, at: t0})
 	before := len(m.activity)
+	m.Update(tickMsg(t0))
 	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{
 		{Time: t0, Service: "web", ContainerID: "web1-id", Action: "die", Attrs: map[string]string{"exitCode": "137"}},
 	}})
@@ -144,6 +146,10 @@ func TestLateDieOfOurStopMakesNoNoise(t *testing.T) {
 		assert.Assert(t, !strings.Contains(a.Text, "exited (137)"), a.Text)
 	}
 	assert.Equal(t, rowOf(m, "web").State, client.Stopped)
+	// long after the grace period the same exit is a crash again
+	m.Update(tickMsg(t0.Add(stopGrace + time.Second)))
+	m.Update(eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: "db", ContainerID: "db1-id", Action: "die", Attrs: map[string]string{"exitCode": "137"}}}})
+	assert.Equal(t, rowOf(m, "db").State, client.Failed)
 }
 
 func TestStaleStopMarksArePrunedByPs(t *testing.T) {
