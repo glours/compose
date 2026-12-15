@@ -205,11 +205,12 @@ func replyCmd(p *cc.Prompt, ok bool) tea.Cmd {
 
 // onPrompt opens Compose's question as a dialog; a second question while one is open gets the default answer.
 func (m Model) onPrompt(p *cc.Prompt) (Model, tea.Cmd) {
-	if m.dlg != nil || m.pal != nil { // the user is in the middle of another dialog or typing a command: it must not be answered by a key meant for it
+	if m.dlg != nil { // the user is in the middle of another dialog: it must not be answered by a key meant for it
 		m = m.setFlash(flashWarn, "Compose asked: "+sanitize(firstLine(p.Message))+" — answered by default ("+map[bool]string{true: "yes", false: "no"}[p.Default]+")", "")
 		return m, replyCmd(p, p.Default)
 	}
 	m.help = false // the question is not hidden behind the help
+	m.pal = nil    // nor behind the command line: its answer keys wait for the delay, so typing does not answer it
 	// a question about data is read first: the answer keys wait a moment
 	m.dlg = &dialog{title: "Compose asks", body: []string{sanitize(p.Message)}, prompt: p, armedAt: m.opts.Clock().Add(m.opts.ArmDelay), risky: lossy(p.Message)}
 	return m, tickCmd(m.opts.ArmDelay, armMsg{})

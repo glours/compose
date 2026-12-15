@@ -40,10 +40,15 @@ func TestActionCLI(t *testing.T) {
 }
 
 func TestActionCLIWithFlagsAndArgs(t *testing.T) {
-	a := Action{Verb: VerbRestart, Project: "shop", Services: []string{"api"}, Flags: []FlagValue{{"timeout", "5"}, {"no-deps", "true"}, {"quiet", "false"}}}
+	a := Action{Verb: VerbRestart, Project: "shop", Services: []string{"api"}, Flags: []FlagValue{{"timeout", "5", false}, {"no-deps", "true", true}, {"quiet", "false", true}}}
 	assert.Equal(t, a.CLI(), "docker compose -p shop restart --timeout 5 --no-deps api")
 	a = Action{Verb: "exec", Project: "shop", Services: []string{"api"}, Args: []string{"sh", "-c", "echo 'hi'"}}
 	assert.Equal(t, a.CLI(), `docker compose -p shop exec api sh -c 'echo '\''hi'\'''`)
-	v, ok := a.Flag("x")
+	a = Action{Verb: VerbLogs, Project: "shop", Flags: []FlagValue{{"since", "true", false}, {"tail", "", false}}}
+	assert.Equal(t, a.CLI(), "docker compose -p shop logs --since true --tail ''", "a text flag is never a switch")
+	a = Action{Flags: []FlagValue{{"timeout", "5", false}, {"timeout", "7", false}}}
+	v, ok := a.Flag("timeout")
+	assert.Assert(t, ok && v == "7", "the last one wins, like the CLI")
+	v, ok = a.Flag("x")
 	assert.Assert(t, !ok && v == "")
 }

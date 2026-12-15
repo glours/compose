@@ -416,7 +416,7 @@ func (m Model) openLogsFor(targets []string, req cc.LogRequest) (Model, tea.Cmd)
 	}
 	m.stack = append(slices.Clone(m.stack), viewLogs)
 	if runs := m.lastRuns(targets); len(runs) > 0 {
-		req = cc.LogRequest{Containers: runs, Tail: 200, Follow: false}
+		req = cc.LogRequest{Containers: runs, Tail: req.Tail, Follow: false}
 	}
 	return m, startLogsCmd(m.client, m.subs, m.logsGen, m.project.Name, req, m.opts.LogInterval, 2000)
 }
@@ -551,21 +551,34 @@ func (m Model) runJob() (Model, tea.Cmd) {
 	return m.runRow(r)
 }
 
-// runRow runs a job, or a one-shot service again.
-func (m Model) runRow(r serviceRow) (Model, tea.Cmd) {
+// runAction is what running a row means: a job runs, a one-shot service is recreated; why says when it cannot.
+func (m Model) runAction(r serviceRow) (cc.Action, string) {
 	a := cc.Action{Project: m.project.Name, Services: []string{r.Name}}
 	switch {
 	case r.Job && r.JobSpec.ManualDisabled:
-		return m.setFlash(flashWarn, r.Name+" is declared with manual: false: it runs on its schedule only", ""), nil
+		return a, r.Name + " is declared with manual: false: it runs on its schedule only"
 	case r.Job:
 		a.Verb = cc.VerbRun
 	case r.Spec.OneShot:
 		a.Verb, a.ForceRecreate = cc.VerbUp, true // a one-shot that ended runs again by being recreated
 	default:
-		return m.setFlash(flashInfo, r.Name+" keeps running: t runs jobs and one-shot services (r restarts a service)", ""), nil
+		return a, r.Name + " keeps running: t runs jobs and one-shot services (r restarts a service)"
 	}
 	if m.project.LoadErr != nil || m.project.LabelOnly {
-		return m.setFlash(flashWarn, "running needs the compose file", ""), nil
+		return a, "running needs the compose file"
+	}
+	return a, ""
+}
+
+// runRow runs a job, or a one-shot service again.
+func (m Model) runRow(r serviceRow) (Model, tea.Cmd) {
+	a, why := m.runAction(r)
+	if why != "" {
+		level := flashWarn
+		if !r.Job && !r.Spec.OneShot {
+			level = flashInfo
+		}
+		return m.setFlash(level, why, ""), nil
 	}
 	return m.mutate(a, "run")
 }

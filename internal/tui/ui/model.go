@@ -20,6 +20,7 @@ package ui
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -231,6 +232,13 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.KeyPressMsg:
 		next, cmd := m.handleKey(msg)
 		return next.normalized(), cmd
+	case tea.PasteMsg:
+		if m.pal != nil && m.dlg == nil { // a paste is text of the command line, on one line
+			p := *m.pal
+			p.text, p.sel, p.hist = appendTyped(p.text, strings.NewReplacer("\r", " ", "\n", " ").Replace(msg.Content)), 0, -1
+			m.pal = &p
+		}
+		return m, nil
 	}
 	next, cmd := m.handleData(msg)
 	return next.normalized(), cmd

@@ -473,7 +473,7 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 		return svc.Restart(ctx, a.Project, api.RestartOptions{Project: model, Services: a.Services, Timeout: timeoutOf(a), NoDeps: flagOn(a, "no-deps")})
 	case cc.VerbStart:
 		return svc.Start(ctx, a.Project, api.StartOptions{
-			Project: model, AttachTo: a.Services, Services: a.Services, Wait: flagOn(a, "wait") || flagSet(a, "wait-timeout"), WaitTimeout: seconds(a, "wait-timeout"),
+			Project: model, AttachTo: a.Services, Services: a.Services, Wait: flagOn(a, "wait"), WaitTimeout: seconds(a, "wait-timeout"),
 		})
 	case cc.VerbStop:
 		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services, Timeout: timeoutOf(a)})
@@ -960,8 +960,11 @@ func (w *lineWriter) Write(b []byte) (int, error) {
 // containerLogs streams the logs of given containers from the engine, whatever they are.
 func (c *Client) containerLogs(ctx context.Context, req cc.LogRequest, consumer *logConsumer) error {
 	tail := "200"
-	if req.Tail > 0 {
+	switch {
+	case req.Tail > 0:
 		tail = strconv.Itoa(req.Tail)
+	case req.Tail < 0:
+		tail = "all"
 	}
 	var wg sync.WaitGroup
 	var firstErr error

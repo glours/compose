@@ -195,4 +195,6 @@ func TestRestartStopAndStartFlagsReachTheSDK(t *testing.T) {
 	assert.Assert(t, rec.stop.Timeout != nil && *rec.stop.Timeout == 0, "--timeout 0 is a timeout of zero, not unset")
 	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStart, Project: "shop", Flags: flags("wait", "true", "wait-timeout", "30")})))
 	assert.Assert(t, rec.start.Wait && rec.start.WaitTimeout == 30*time.Second)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStart, Project: "shop", Flags: flags("wait-timeout", "30")})))
+	assert.Assert(t, !rec.start.Wait, "--wait-timeout alone does not wait, like the CLI")
 }

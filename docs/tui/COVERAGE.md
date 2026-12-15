@@ -79,12 +79,12 @@ no fuzzy-matching dependency (substring match).
 | [`top`](#docker-compose-top) | ○ planned | view | planned: :top | 0 | 0 | 0 | 0 |
 | [`tui`](#docker-compose-tui) | — n/a | none |  | 0 | 0 | 0 | 1 |
 | [`unpause`](#docker-compose-unpause) | ○ planned | sdk | planned: services · p · :unpause | 0 | 0 | 0 | 0 |
-| [`up`](#docker-compose-up) | ◐ partial | sdk | projects/services · U u b · :up | 2 | 2 | 13 | 12 |
+| [`up`](#docker-compose-up) | ◐ partial | sdk | projects/services · U u b · :up | 3 | 1 | 13 | 12 |
 | [`version`](#docker-compose-version) | ○ planned | view | planned: :version | 0 | 0 | 1 | 1 |
 | [`volumes`](#docker-compose-volumes) | ○ planned | view | planned: :volumes | 0 | 0 | 0 | 2 |
 | [`wait`](#docker-compose-wait) | ○ planned | self | planned: :wait | 0 | 0 | 1 | 0 |
 | [`watch`](#docker-compose-watch) | ○ planned | sdk | planned: projects/services · W · :watch | 0 | 0 | 3 | 0 |
-| **44 commands** | | | | **18** | **7** | **153** | **38** |
+| **44 commands** | | | | **19** | **6** | **153** | **38** |
 
 ✔ covered · ◐ partial · ○ planned (iteration) · — not applicable in a TUI (the classic command is named)
 
@@ -438,14 +438,14 @@ CLI shown: `docker compose -p shop port api 8080`
 
 CLI shown: `docker compose -p shop ps --all`
 
-the services view is ps; `:ps` shows the raw CLI output
+the services view is `ps`; `:ps` switches to it (the raw output of the classic command comes with the output viewer, I2)
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
 | `-a, --all` | bool | ○ I2 |  |
 | `--filter` | text | ○ I2 |  |
 | `--format` | text | — | scripting flag; the viewer is for humans. Classic: `docker compose ps --format json` |
-| `--no-trunc` | bool | — | the TUI never truncates what the terminal can show; `:ps --no-trunc` still works |
+| `--no-trunc` | bool | — | the TUI never truncates what the terminal can show |
 | `--orphans` | bool | ○ I2 |  |
 | `-q, --quiet` | bool | — | scripting flag. Classic: `docker compose ps -q` |
 | `--services` | bool | ○ I2 |  |
@@ -520,7 +520,7 @@ CLI shown: `docker compose -p shop rm --stop --volumes api`
 
 CLI shown: `docker compose -p shop run -T seed`
 
-jobs run detached with -T today; interactive run is a hand-off (I6)
+`:run <job>` and `t` run a job (detached, -T) or recreate a one-shot service, and show that exact CLI; the interactive run with its flags is a hand-off (I6)
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
@@ -636,7 +636,7 @@ CLI shown: `docker compose -p shop up -d --build api`
 | `--build` | bool | ✔ |  |
 | `-d, --detach` | bool | — | the TUI always starts detached (G9). Classic: `docker compose up` |
 | `--exit-code-from` | text | — | foreground-process semantics. Classic: `docker compose up --exit-code-from api` |
-| `--force-recreate` | bool | ◐ | only for jobs (`t`) today; form in I3 |
+| `--force-recreate` | bool | ✔ |  |
 | `--menu` | bool | — | the TUI is its own menu |
 | `--no-attach` | list | — | the TUI never attaches. Classic: `docker compose up --no-attach api` |
 | `--no-build` | bool | ✔ |  |

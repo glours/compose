@@ -241,16 +241,18 @@ type Action struct {
 	Args  []string
 }
 
-// FlagValue is a flag of the CLI: Value is "true" for a switch that is on.
+// FlagValue is a flag of the CLI. A switch (Switch) is on when Value is "true"; any other flag takes Value as its text,
+// whatever it says.
 type FlagValue struct {
 	Name, Value string
+	Switch      bool
 }
 
 // Flag returns the value of a flag and whether it was given.
 func (a Action) Flag(name string) (string, bool) {
-	for _, f := range a.Flags {
-		if f.Name == name {
-			return f.Value, true
+	for i := len(a.Flags) - 1; i >= 0; i-- { // the last one wins, like the CLI
+		if a.Flags[i].Name == name {
+			return a.Flags[i].Value, true
 		}
 	}
 	return "", false
@@ -294,12 +296,11 @@ func (a Action) CLI() string {
 		parts = append(parts, "--remove-orphans")
 	}
 	for _, f := range a.Flags {
-		switch f.Value {
-		case "true", "":
-			parts = append(parts, "--"+f.Name)
-		case "false":
-		default:
+		switch {
+		case !f.Switch:
 			parts = append(parts, "--"+f.Name, quote(f.Value))
+		case f.Value != "false":
+			parts = append(parts, "--"+f.Name)
 		}
 	}
 	parts = append(parts, a.Services...)
@@ -412,7 +413,7 @@ type PlanItem struct {
 
 // quote shell-quotes a word only when it needs it, so that the CLI shown can be pasted.
 func quote(s string) string {
-	if s != "" && !strings.ContainsAny(s, " \t\"'\\$&;|<>*?()`") {
+	if s != "" && !strings.ContainsAny(s, " \t\"'\\$&;|<>*?()`~{}[]#!") {
 		return s
 	}
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"

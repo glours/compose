@@ -24,9 +24,11 @@ import (
 	"strings"
 )
 
-// FlagValue is a flag as typed: Value is "true" for a bool that was given.
+// FlagValue is a flag as typed. A switch has Switch set and Value "true" or "false"; any other flag has its text in
+// Value, whatever it says (a text flag may well be "true" or empty).
 type FlagValue struct {
 	Name, Value string
+	Switch      bool
 }
 
 // Invocation is a parsed command line: `restart --timeout 5 worker`.
@@ -36,6 +38,9 @@ type Invocation struct {
 	// Args are the positional words: services, then whatever the command takes after them.
 	Args []string
 }
+
+// maxInt bounds the numbers of the flags: a number of seconds must not overflow a duration.
+const maxInt = 100_000_000
 
 // Tokenize splits a line into words, honouring single and double quotes.
 func Tokenize(line string) ([]string, error) {
@@ -138,7 +143,10 @@ func Parse(line string) (Invocation, error) {
 				return Invocation{}, err
 			}
 			i += used
-			if fv.Value != "false" || fv.Name == "" {
+			if f, _ := cmd.Flag(fv.Name); f.Kind != List && slices.ContainsFunc(inv.Flags, func(o FlagValue) bool { return o.Name == fv.Name }) {
+				return Invocation{}, fmt.Errorf("--%s is given twice", fv.Name)
+			}
+			if !fv.Switch || fv.Value != "false" { // a switch turned off is a switch not given
 				inv.Flags = append(inv.Flags, fv)
 			}
 		default:
@@ -170,7 +178,7 @@ func (c Command) parseFlag(w string, next []string) (FlagValue, int, error) {
 		if value != "true" && value != "false" {
 			return FlagValue{}, 0, fmt.Errorf("--%s is a switch: true or false, not %q", f.Name, value)
 		}
-		return FlagValue{Name: f.Name, Value: value}, 0, nil
+		return FlagValue{Name: f.Name, Value: value, Switch: true}, 0, nil
 	}
 	if !hasValue {
 		if len(next) == 0 {
@@ -187,8 +195,12 @@ func (c Command) parseFlag(w string, next []string) (FlagValue, int, error) {
 func (f Flag) check(v string) error {
 	switch f.Kind {
 	case Int:
-		if _, err := strconv.Atoi(v); err != nil {
+		n, err := strconv.Atoi(v)
+		if err != nil {
 			return fmt.Errorf("--%s needs a number, not %q", f.Name, v)
+		}
+		if n < 0 || n > maxInt {
+			return fmt.Errorf("--%s takes a number from 0 to %d, not %d", f.Name, maxInt, n)
 		}
 	case Choice:
 		if len(f.Choices) > 0 && !slices.Contains(f.Choices, "*") && !slices.Contains(f.Choices, v) {

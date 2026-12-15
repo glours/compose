@@ -43,17 +43,17 @@ func TestParse(t *testing.T) {
 	inv, err := Parse("restart --timeout 5 -- api --weird")
 	assert.NilError(t, err)
 	assert.Equal(t, inv.Command.ID, "restart")
-	assert.DeepEqual(t, inv.Flags, []FlagValue{{"timeout", "5"}})
+	assert.DeepEqual(t, inv.Flags, []FlagValue{{"timeout", "5", false}})
 	assert.DeepEqual(t, inv.Args, []string{"api", "--weird"})
 
 	inv, err = Parse("restart -t=3 --no-deps api db")
 	assert.NilError(t, err)
-	assert.DeepEqual(t, inv.Flags, []FlagValue{{"timeout", "3"}, {"no-deps", "true"}})
+	assert.DeepEqual(t, inv.Flags, []FlagValue{{"timeout", "3", false}, {"no-deps", "true", true}})
 	assert.DeepEqual(t, inv.Args, []string{"api", "db"})
 
 	inv, err = Parse("logs api --follow=false --tail 10")
 	assert.NilError(t, err)
-	assert.DeepEqual(t, inv.Flags, []FlagValue{{"tail", "10"}}) // a switch given as false is not given
+	assert.DeepEqual(t, inv.Flags, []FlagValue{{"tail", "10", false}}) // a switch given as false is not given
 
 	_, err = Parse("bridge convert -o out")
 	assert.ErrorContains(t, err, "not available yet", "its flags are still planned")

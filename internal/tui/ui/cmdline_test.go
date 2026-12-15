@@ -120,7 +120,7 @@ func TestPaletteRefusesWithAReasonAndStaysUntilFixed(t *testing.T) {
 		"up --attach api":           "not available in the TUI",
 		"pause api":                 "pause is not available yet (I3)",
 		"frobnicate":                `unknown command "frobnicate"`,
-		"logs --tail many api":      "--tail is a number of lines or all",
+		"logs --tail many api":      "--tail is a number of lines",
 		"down --rmi all":            "not available yet",
 		"ls --format json":          "not available in the TUI",
 		"restart 'unterminated api": "unterminated quote",
@@ -243,16 +243,22 @@ func TestPaletteHistoryIsBoundedAndWalkedWithUp(t *testing.T) {
 	assert.Equal(t, len(m.history), maxHistory)
 }
 
-func TestAPromptWhileTheCommandLineIsOpenGetsTheDefaultAnswer(t *testing.T) {
+func TestAPromptWhileTheCommandLineIsOpenReplacesItAndWaitsForTheDelay(t *testing.T) {
 	h := newHarness(t, fake.New(), nil)
 	h.loaded()
 	h.press(":")
+	h.typeLine("restart a")
 	reply := make(chan bool, 1)
 	m, cmd := h.m.onPrompt(&cc.Prompt{Message: "Recreate volume?", Default: false, Reply: reply})
 	h.m = m
 	h.run(cmd)
-	assert.Assert(t, h.m.dlg == nil, "typing must not answer it")
-	assert.Equal(t, <-reply, false)
+	assert.Assert(t, h.m.dlg != nil && h.m.pal == nil, "the question is shown, not hidden behind the line")
+	h.press("y") // a stray keystroke of the command being typed
+	select {
+	case <-reply:
+		t.Fatal("answered before the delay")
+	default:
+	}
 }
 
 // every command the matrix calls covered is accepted by the command line and does something.
@@ -273,4 +279,98 @@ func TestEveryCoveredCommandRunsFromTheCommandLine(t *testing.T) {
 		assert.Assert(t, !strings.Contains(h.m.flash.Text, "not available yet"), "%s: %q", c.ID, h.m.flash.Text)
 		assert.Assert(t, h.m.pal == nil, "%s left the command line open", c.ID)
 	}
+}
+
+func TestRunNeedsOneJobAndTellsWhatItReallyRuns(t *testing.T) {
+	f := fake.New()
+	f.SetLab()
+	h := newHarness(t, f, nil)
+	h.listLoaded()
+	h.command("run") // the list: no service to run, and no panic
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "open a project first") || strings.Contains(h.m.flash.Text, "name the job") || strings.Contains(h.m.flash.Text, "open the project"), h.m.flash.Text)
+	h.press("enter")
+	h.until("services", func(m Model) bool { return m.loaded && m.hasProject })
+	h.command("run seed nightly")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "name the job"), h.m.flash.Text)
+	h.command("run seed")
+	h.until("ran", func(m Model) bool { return len(f.Actions()) == 1 })
+	assert.Equal(t, f.Actions()[0].CLI(), "docker compose -p lab run -T seed")
+	h.until("done", func(m Model) bool { return m.runningOps() == 0 })
+	// a one-shot service is recreated: the line says so
+	h.press(":")
+	h.typeLine("run migrate")
+	assert.Assert(t, strings.Contains(h.screen(), "$ docker compose -p lab up -d --force-recreate migrate"), h.screen())
+	h.press("esc")
+}
+
+func TestWhatIsNotApplicableNeverRuns(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	for _, line := range []string{"tui", "alpha watch", "alpha dry-run", "alpha scale web=2", "bridge convert", "pause api"} {
+		h.command(line)
+		assert.Assert(t, strings.Contains(h.m.flash.Text, "not available"), "%s: %q", line, h.m.flash.Text)
+	}
+	assert.Equal(t, len(f.Actions()), 0)
+}
+
+func TestWhatIsPreviewedIsWhatRuns(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	h.command("up --force-recreate api")
+	h.until("up", func(m Model) bool { return len(f.Actions()) == 1 })
+	a := f.Actions()[0]
+	assert.Assert(t, a.ForceRecreate, "the flag reaches the action")
+	assert.Equal(t, a.CLI(), "docker compose -p shop up -d --force-recreate api", "and is shown once")
+	h.until("done", func(m Model) bool { return m.runningOps() == 0 })
+	for line, want := range map[string]string{
+		"restart --timeout 5 --timeout 7 api": "given twice",
+		"stop --timeout -1":                   "from 0 to",
+		"stop --timeout 99999999999":          "from 0 to",
+		"logs --tail 0 api":                   "1 or more",
+	} {
+		h.command(line)
+		assert.Assert(t, strings.Contains(h.m.flash.Text, want), "%s: %q", line, h.m.flash.Text)
+		h.press("esc")
+	}
+	assert.Equal(t, len(f.Actions()), 1)
+}
+
+func TestLogsOfAJobTakeTheTailOnly(t *testing.T) {
+	f := fake.New()
+	f.SetLab()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	h.command("logs seed --since 5m")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "take --tail and -f only"), h.m.flash.Text)
+	assert.Assert(t, h.m.view() == viewServices)
+}
+
+func TestTheCommandLineIsBoundedAndCleanOfControlCharacters(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.press(":")
+	h.send(tea.PasteMsg{Content: "restart\n" + strings.Repeat("x", 5000)})
+	assert.Assert(t, len(h.m.pal.text) <= maxLine && strings.HasPrefix(h.m.pal.text, "restart "), len(h.m.pal.text))
+	h.press("ctrl+u")
+	h.send(tea.PasteMsg{Content: "ab\u202ecd\x1b[2Jef"})
+	assert.Equal(t, h.m.pal.text, "abcd[2Jef", "bidi and escape characters are dropped")
+	h.resize(80, 24)
+	assert.Assert(t, len(strings.Split(h.screen(), "\n")) == 24)
+}
+
+func TestCompletionOfAFlagValueOffersItsChoicesNotServices(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.press(":")
+	h.typeLine("restart --timeout ")
+	assert.Equal(t, len(h.m.suggestions(h.m.pal.text)), 0, "a number is typed, not chosen")
+	h.press("ctrl+u")
+	h.typeLine("up --pull ")
+	var got []string
+	for _, s := range h.m.suggestions(h.m.pal.text) {
+		got = append(got, s.text)
+	}
+	assert.DeepEqual(t, got, []string{"always", "missing", "never", "build"})
 }

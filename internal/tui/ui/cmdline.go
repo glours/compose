@@ -102,7 +102,7 @@ func (m Model) paletteKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 		p.sel, p.hist = 0, -1
 	default:
 		if t := k.Text; t != "" && !k.Mod.Contains(tea.ModCtrl) && !k.Mod.Contains(tea.ModAlt) {
-			p.text += typed(t)
+			p.text = appendTyped(p.text, t)
 			p.sel, p.hist = 0, -1
 		}
 	}
@@ -114,11 +114,27 @@ func (m Model) paletteKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 func typed(s string) string {
 	var b strings.Builder
 	for _, r := range s {
-		if r >= 0x20 && r != 0x7f && (r < 0x80 || r > 0x9f) {
+		switch {
+		case r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f):
+		case r == 0x200e || r == 0x200f || (r >= 0x2028 && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069):
+			// line separators and bidi controls could reorder the CLI shown
+		default:
 			b.WriteRune(r)
 		}
 	}
 	return b.String()
+}
+
+// maxLine bounds the text of the command line and every history entry.
+const maxLine = 1024
+
+// appendTyped adds typed text to the line, up to maxLine bytes.
+func appendTyped(text, add string) string {
+	add = typed(add)
+	if room := maxLine - len(text); len(add) > room {
+		add = strings.ToValidUTF8(add[:max(room, 0)], "")
+	}
+	return text + add
 }
 
 func dropLast(s string) string {
@@ -177,6 +193,14 @@ func (m Model) suggestions(text string) []suggestion {
 		word = rest[len(rest)-1]
 	}
 	var out []suggestion
+	if f, ok := awaitedValue(cmd, rest, word != ""); ok { // the word being typed is the value of a flag
+		for _, c := range f.Choices {
+			if strings.HasPrefix(c, word) && c != "*" {
+				out = append(out, suggestion{text: c, label: c, detail: "--" + f.Name, tone: theme.Sub})
+			}
+		}
+		return out
+	}
 	if strings.HasPrefix(word, "-") {
 		for _, f := range cmd.UsableFlags() {
 			name := "--" + f.Name
@@ -198,6 +222,19 @@ func (m Model) suggestions(text string) []suggestion {
 		}
 	}
 	return out
+}
+
+// awaitedValue is the flag whose value is being typed: the word before the current one is a flag that takes a value.
+func awaitedValue(cmd catalog.Command, rest []string, typing bool) (catalog.Flag, bool) {
+	prev := len(rest) - 1
+	if typing {
+		prev--
+	}
+	if prev < 0 || !strings.HasPrefix(rest[prev], "-") || strings.Contains(rest[prev], "=") || rest[prev] == "--" {
+		return catalog.Flag{}, false
+	}
+	f, ok := cmd.Flag(strings.TrimLeft(rest[prev], "-"))
+	return f, ok && f.Kind != catalog.Bool
 }
 
 // exactOnly is whether the text is a command that is also the prefix of others ("up" and "unpause" do not collide,
@@ -297,27 +334,33 @@ func (m Model) submitPalette(p palette, rows []suggestion) (Model, tea.Cmd) {
 	return m.runInvocation(inv)
 }
 
-// preview is what the command line would run: the exact CLI, or why it cannot.
-func (m Model) preview(text string) (cli string, problem string) {
+// preview is what the command line would run: the exact CLI, or why it cannot; hint is said when no process runs.
+func (m Model) preview(text string) (cli, problem, hint string) {
 	toks, err := catalog.Tokenize(text)
 	if err != nil || len(toks) == 0 {
-		return "", ""
+		return "", "", ""
 	}
 	if _, _, ok := catalog.Lookup(toks); !ok {
-		return "", ""
+		return "", "", ""
 	}
 	inv, err := catalog.Parse(text)
 	if err != nil {
-		return "", err.Error()
+		return "", err.Error(), ""
 	}
-	if inv.Command.Status == catalog.Planned {
-		return "", inv.Command.ID + " is not available yet (" + inv.Command.Iter + "): classic command: " + inv.Command.CLI
+	if why := unavailable(inv.Command); why != "" {
+		return "", why, ""
+	}
+	switch inv.Command.ID {
+	case "ls":
+		return "", "", "shows the list of projects (the classic ls prints it)"
+	case "ps":
+		return "", "", "shows the services of the project (the classic ps prints them)"
 	}
 	a, why := m.invocationAction(inv)
 	if why != "" {
-		return "", why
+		return "", why, ""
 	}
-	return a.CLI(), ""
+	return a.CLI(), "", ""
 }
 
 // paletteBox is the overlay of the command line.
@@ -350,13 +393,15 @@ func (m Model) paletteBox(screenRows int) (out []string, x, y int) {
 	if len(rows) == 0 && strings.TrimSpace(p.text) == "" {
 		lines = append(lines, plain(th, theme.Muted, "no command"))
 	}
-	cli, problem := m.preview(p.text)
+	cli, problem, hint := m.preview(p.text)
 	lines = append(lines, "")
 	switch {
 	case problem != "":
 		lines = append(lines, wrapLine(th.Style(theme.Error).Render(problem), inner-2)...)
 	case cli != "":
 		lines = append(lines, plain(th, theme.Muted, "Runs"), "  "+plain(th, theme.Sub, "$ "+cli))
+	case hint != "":
+		lines = append(lines, plain(th, theme.Muted, hint))
 	default:
 		lines = append(lines, plain(th, theme.Muted, "a docker compose command, flags as on the command line"))
 	}

@@ -185,11 +185,11 @@ var Commands = []Command{
 		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Planned, Iter: "I4"},
 		{Name: "protocol", Short: "", Kind: Choice, Choices: []string{"tcp", "udp"}, Default: "tcp", Status: Planned, Iter: "I2"},
 	}},
-	{ID: "ps", Mech: View, Scope: "project", Risk: Read, Status: Covered, Iter: "", Where: "services view · :ps", Journey: "J7", CLI: "docker compose -p shop ps --all", Note: "the services view is ps; `:ps` shows the raw CLI output", Flags: []Flag{
+	{ID: "ps", Mech: View, Scope: "project", Risk: Read, Status: Covered, Iter: "", Where: "services view · :ps", Journey: "J7", CLI: "docker compose -p shop ps --all", Note: "the services view is `ps`; `:ps` switches to it (the raw output of the classic command comes with the output viewer, I2)", Flags: []Flag{
 		{Name: "all", Short: "a", Kind: Bool, Status: Planned, Iter: "I2"},
 		{Name: "filter", Short: "", Kind: Text, Status: Planned, Iter: "I2"},
 		{Name: "format", Short: "", Kind: Text, Status: NotApplicable, Note: "scripting flag; the viewer is for humans. Classic: `docker compose ps --format json`"},
-		{Name: "no-trunc", Short: "", Kind: Bool, Status: NotApplicable, Note: "the TUI never truncates what the terminal can show; `:ps --no-trunc` still works"},
+		{Name: "no-trunc", Short: "", Kind: Bool, Status: NotApplicable, Note: "the TUI never truncates what the terminal can show"},
 		{Name: "orphans", Short: "", Kind: Bool, Default: "true", Status: Planned, Iter: "I2"},
 		{Name: "quiet", Short: "q", Kind: Bool, Status: NotApplicable, Note: "scripting flag. Classic: `docker compose ps -q`"},
 		{Name: "services", Short: "", Kind: Bool, Status: Planned, Iter: "I2"},
@@ -223,7 +223,7 @@ var Commands = []Command{
 		{Name: "stop", Short: "s", Kind: Bool, Status: Planned, Iter: "I3"},
 		{Name: "volumes", Short: "v", Kind: Bool, Status: Planned, Iter: "I3"},
 	}},
-	{ID: "run", Mech: Handoff, Scope: "services,jobs", Risk: Recoverable, Status: Covered, Iter: "", Where: "jobs · t · :run", Journey: "J9", CLI: "docker compose -p shop run -T seed", Note: "jobs run detached with -T today; interactive run is a hand-off (I6)", Flags: []Flag{
+	{ID: "run", Mech: Handoff, Scope: "services,jobs", Risk: Recoverable, Status: Covered, Iter: "", Where: "jobs · t · :run", Journey: "J9", CLI: "docker compose -p shop run -T seed", Note: "`:run <job>` and `t` run a job (detached, -T) or recreate a one-shot service, and show that exact CLI; the interactive run with its flags is a hand-off (I6)", Flags: []Flag{
 		{Name: "build", Short: "", Kind: Bool, Status: Planned, Iter: "I6"},
 		{Name: "cap-add", Short: "", Kind: List, Status: Planned, Iter: "I6"},
 		{Name: "cap-drop", Short: "", Kind: List, Status: Planned, Iter: "I6"},
@@ -282,7 +282,7 @@ var Commands = []Command{
 		{Name: "build", Short: "", Kind: Bool, Status: Covered},
 		{Name: "detach", Short: "d", Kind: Bool, Status: NotApplicable, Note: "the TUI always starts detached (G9). Classic: `docker compose up`"},
 		{Name: "exit-code-from", Short: "", Kind: Text, Status: NotApplicable, Note: "foreground-process semantics. Classic: `docker compose up --exit-code-from api`"},
-		{Name: "force-recreate", Short: "", Kind: Bool, Status: Partial, Note: "only for jobs (`t`) today; form in I3"},
+		{Name: "force-recreate", Short: "", Kind: Bool, Status: Covered},
 		{Name: "menu", Short: "", Kind: Bool, Status: NotApplicable, Note: "the TUI is its own menu"},
 		{Name: "no-attach", Short: "", Kind: List, Status: NotApplicable, Note: "the TUI never attaches. Classic: `docker compose up --no-attach api`"},
 		{Name: "no-build", Short: "", Kind: Bool, Status: Covered},

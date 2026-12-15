@@ -60,6 +60,9 @@ func (m Model) invocationAction(inv catalog.Invocation) (cc.Action, string) {
 	} else if len(inv.Args) > 0 {
 		return cc.Action{}, c.ID + " takes no argument here (got " + inv.Args[0] + ")"
 	}
+	if c.ID == "run" {
+		return m.runInvocationAction(inv, a)
+	}
 	for _, f := range inv.Flags {
 		if why := applyFlag(&a, f); why != "" {
 			return cc.Action{}, why
@@ -93,8 +96,8 @@ func (m Model) invocationServices(c catalog.Command, args []string) ([]string, s
 		return nil, ""
 	}
 	targets, skipped := m.serviceTargets()
-	if c.ID == "logs" {
-		targets = m.actionTargets()
+	if c.ID == "logs" || c.ID == "run" {
+		targets = m.actionTargets() // jobs are logged and run too
 	}
 	if len(targets) == 0 {
 		if r, ok := m.rowNamed(skipped); ok {
@@ -120,12 +123,29 @@ func applyFlag(a *cc.Action, f catalog.FlagValue) string {
 		default:
 			return "up --pull " + f.Value + " is not available yet: always or missing"
 		}
+	case a.Verb == cc.VerbUp && f.Name == "force-recreate":
+		a.ForceRecreate = true
 	case a.Verb == cc.VerbDown && f.Name == "volumes":
 		a.Volumes = true
 	case a.Verb == cc.VerbDown && f.Name == "remove-orphans":
 		a.RemoveOrphans = true
 	default:
-		a.Flags = append(a.Flags, cc.FlagValue{Name: f.Name, Value: f.Value})
+		a.Flags = append(a.Flags, cc.FlagValue{Name: f.Name, Value: f.Value, Switch: f.Switch})
+	}
+	return ""
+}
+
+// runnable are the commands the command line can run today: a command of the matrix is only accepted when it is
+// covered AND wired here, so that what is previewed is what runs.
+var runnable = map[string]bool{"up": true, "down": true, "start": true, "stop": true, "restart": true, "run": true, "logs": true, "ls": true, "ps": true}
+
+// unavailable says why a command cannot run from the command line, or "".
+func unavailable(c catalog.Command) string {
+	switch {
+	case c.Status == catalog.NotApplicable:
+		return fmt.Sprintf("%s is not available in the TUI: %s (classic command: %s)", c.ID, c.Note, c.CLI)
+	case c.Status == catalog.Planned || !runnable[c.ID]:
+		return fmt.Sprintf("%s is not available yet (%s): classic command: %s", c.ID, firstNonEmpty(c.Iter, "later"), c.CLI)
 	}
 	return ""
 }
@@ -133,8 +153,8 @@ func applyFlag(a *cc.Action, f catalog.FlagValue) string {
 // runInvocation runs a command typed in the command line, through the same gates as the keys.
 func (m Model) runInvocation(inv catalog.Invocation) (Model, tea.Cmd) {
 	c := inv.Command
-	if c.Status == catalog.Planned {
-		return m.setFlash(flashWarn, fmt.Sprintf("%s is not available yet (%s): classic command: %s", c.ID, c.Iter, c.CLI), ""), nil
+	if why := unavailable(c); why != "" {
+		return m.setFlash(flashWarn, why, ""), nil
 	}
 	switch c.ID {
 	case "ls":
@@ -162,8 +182,6 @@ func (m Model) runInvocation(inv catalog.Invocation) (Model, tea.Cmd) {
 		} else {
 			return m.setFlash(flashWarn, "open "+a.Project+" first (enter): up needs its compose file", ""), nil
 		}
-	case cc.VerbRun:
-		return m.runNamed(a)
 	}
 	return m.mutate(a, string(a.Verb))
 }
@@ -243,6 +261,13 @@ func (m Model) logsOf(a cc.Action, inv catalog.Invocation) (Model, tea.Cmd) {
 		return m.setFlash(flashInfo, "open "+a.Project+" first (enter): logs are of the project on screen", ""), nil
 	}
 	req := cc.LogRequest{Services: a.Services, Tail: -1}
+	if len(m.lastRuns(a.Services)) > 0 { // the runs of a job come from the engine, which takes the tail only
+		for _, f := range inv.Flags {
+			if f.Name == "since" || f.Name == "until" || f.Name == "index" || f.Name == "timestamps" {
+				return m.setFlash(flashWarn, "the logs of a job's last run take --tail and -f only, not --"+f.Name, ""), nil
+			}
+		}
+	}
 	for _, f := range inv.Flags {
 		switch f.Name {
 		case "follow":
@@ -250,13 +275,10 @@ func (m Model) logsOf(a cc.Action, inv catalog.Invocation) (Model, tea.Cmd) {
 		case "tail":
 			if f.Value != "all" {
 				n, err := strconv.Atoi(f.Value)
-				if err != nil || n < 0 {
-					return m.setFlash(flashWarn, "--tail is a number of lines or all, not "+f.Value, ""), nil
+				if err != nil || n < 1 {
+					return m.setFlash(flashWarn, "--tail is a number of lines (1 or more) or all, not "+f.Value, ""), nil
 				}
-				req.Tail = max(n, 1)
-				if n == 0 {
-					req.Tail = 1
-				}
+				req.Tail = n
 			}
 		case "since":
 			req.Since = f.Value
@@ -271,11 +293,20 @@ func (m Model) logsOf(a cc.Action, inv catalog.Invocation) (Model, tea.Cmd) {
 	return m.openLogsFor(a.Services, req)
 }
 
-// runNamed runs the job or one-shot service named in the command line.
-func (m Model) runNamed(a cc.Action) (Model, tea.Cmd) {
+// runInvocationAction is the action of `run <job or service>`: exactly one name and no flag, and what it runs is what
+// the TUI does for that row (a job runs, a one-shot service is recreated), so the CLI shown is that one.
+func (m Model) runInvocationAction(inv catalog.Invocation, a cc.Action) (cc.Action, string) {
+	if len(inv.Flags) > 0 {
+		return cc.Action{}, "run takes no flag in the TUI yet"
+	}
+	if len(a.Services) != 1 {
+		return cc.Action{}, "name the job to run: run <job>"
+	}
 	r, ok := m.rowNamed(a.Services[0])
 	if !ok {
-		return m.setFlash(flashWarn, "no service "+a.Services[0], ""), nil
+		return cc.Action{}, "no service " + a.Services[0]
 	}
-	return m.runRow(r)
+	ra, why := m.runAction(r)
+	ra.Project = a.Project
+	return ra, why
 }
