@@ -18,6 +18,7 @@ package ui
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -564,4 +565,25 @@ func TestTheWheelScrollsTheLogsAndTheSuggestions(t *testing.T) {
 	h.press("esc", ":")
 	h.wheel(tea.MouseWheelDown)
 	assert.Equal(t, h.m.pal.sel, wheelRows, "the wheel chooses a suggestion")
+}
+
+func TestAFileNameCannotMoveTheCursorOrForgeAZone(t *testing.T) {
+	assert.Equal(t, styledOnly("\x1b[1mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r\n"), "\x1b[1mdir\x1b[m\nxyz\n")
+	h := newBrowseHarness(t)
+	evil := "a\x1b[2Jb\x1b_zsk:q\x1b\\c\x1b]0;pwned\x07"
+	assert.NilError(t, os.WriteFile(h.real("/src/shop/"+evil), []byte("x"), 0o644))
+	h.press("o")
+	h.inDir("/src/shop")
+	h.until("the file is listed", func(m Model) bool { return strings.Contains(ansi.Strip(m.View().Content), "abc") })
+	for _, shown := range []string{h.m.View().Content, h.m.render()} {
+		assert.Assert(t, !strings.Contains(shown, "\x1b[2J") && !strings.Contains(shown, "\x1b_z") && !strings.Contains(shown, "\x1b]"), "%q", shown)
+	}
+	_, hits := zonedFrame(h.m)
+	quits := 0
+	for _, z := range hits {
+		if z.id == "k:q" {
+			quits++
+		}
+	}
+	assert.Equal(t, quits, 1, "only the footer quits: the file name forged no zone")
 }

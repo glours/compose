@@ -362,7 +362,7 @@ func (m Model) pickerLines(width, height int) []string {
 	pk := m.browse.pk
 	pk.Styles, pk.Cursor = pickerStyles(th), th.Cursor()
 	pk.SetHeight(height)
-	lines := strings.Split(strings.TrimRight(pk.View(), "\n"), "\n")
+	lines := strings.Split(strings.TrimRight(styledOnly(pk.View()), "\n"), "\n")
 	sel := th.SelectedRow()
 	for i, l := range lines {
 		if plainLine := ansi.Strip(l); strings.HasPrefix(plainLine, th.Cursor()) { // the selected row, with its surface to the edge
@@ -377,6 +377,23 @@ func (m Model) pickerLines(width, height int) []string {
 		}
 	}
 	return lines
+}
+
+// styledOnly keeps the text and the colours (SGR) of s and drops every other control and escape sequence: a file
+// name can hold any byte, and what the picker draws must not move the cursor, clear the screen or forge a zone.
+func styledOnly(s string) string {
+	var b strings.Builder
+	var state byte
+	for s != "" {
+		seq, width, n, next := ansi.DecodeSequence(s, state, nil)
+		state = next
+		switch {
+		case seq == "\n", width > 0, ansi.HasCsiPrefix(seq) && strings.HasSuffix(seq, "m"):
+			b.WriteString(seq)
+		}
+		s = s[n:]
+	}
+	return b.String()
 }
 
 // dirCard says what `docker compose` would do in the directory.
