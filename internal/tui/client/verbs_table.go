@@ -21,7 +21,7 @@ package client
 // Available only when a key runs it, and Done lists what its form supports.
 var Verbs = []Verb{
 	{
-		Path: "", Via: ViaSDK, Available: true, Note: "global flags, honoured for the whole session",
+		Path: "", Via: ViaSDK, Available: true, Note: "global flags, honoured for the whole session when given on the command line; dry-run is honoured but not yet shown on screen",
 		CLI: "docker compose [-f FILE] [-p NAME] [--profile P] [--env-file F] [--project-directory D] [--dry-run] [--parallel N] [--ansi MODE] [--progress MODE] [--compatibility] [--all-resources]",
 		Flags: parseFlags(
 			"all-resources:b ansi:c=auto|never|always compatibility:b dry-run:b env-file:l file:l parallel:i profile:l ",
@@ -64,7 +64,8 @@ var Verbs = []Verb{
 		Flags: parseFlags("author:t change:l index:i message:t pause:b"),
 	},
 	{
-		Path: "config", Via: ViaSDK, CLI: "docker compose config [--format F] [--services|--volumes|--networks|--profiles|--images|--models] [-o FILE]",
+		Path: "config", Via: ViaCLI, Note: "no SDK call: the project is loaded by compose-go, the rest is the CLI",
+		CLI: "docker compose config [--format F] [--services|--volumes|--networks|--profiles|--images|--models] [-o FILE]",
 		Flags: parseFlags(
 			"environment:b format:c=yaml|json hash:t images:b lock-image-digests:b models:b networks:b no-consistency:b ",
 			"no-env-resolution:b no-interpolate:b no-normalize:b no-path-resolution:b output:t! profiles:b quiet:b ",
@@ -104,23 +105,24 @@ var Verbs = []Verb{
 	},
 	{
 		Path: "images", Via: ViaSDK, CLI: "docker compose images [--format F] [-q] [SERVICE...]",
-		Flags: parseFlags("format:c=table|json quiet:b"),
+		Flags: parseFlags("format:t quiet:b"),
 	},
 	{
 		Path: "kill", Via: ViaSDK, Danger: DangerCaution, CLI: "docker compose kill [-s SIGNAL] [--remove-orphans] [SERVICE...]",
-		Flags: parseFlags("remove-orphans:b! signal:c=SIGKILL|SIGTERM|SIGINT|SIGHUP|SIGUSR1|SIGUSR2"),
+		Flags: parseFlags("remove-orphans:b! signal:t"),
 	},
 	{
 		Path: "logs", Via: ViaSDK, Available: true, Letter: "l", Key: "enter", Journey: "J3",
 		CLI:   "docker compose logs [-f] [-n N] [--since T] [--until T] [-t] [--no-color] [--no-log-prefix] [--index N] [SERVICE...]",
 		Flags: parseFlags("follow:b index:i no-color:b no-log-prefix:b since:t tail:t timestamps:b until:t"),
 		Done:  []string{"follow", "tail"},
-		Note:  "the logs panel is the live, merged, filtered view; `docker compose logs -f` as a raw stream is a hand-off",
+		Note:  "fixed value: tail is always 200, not selectable yet; the logs panel is the live, merged, filtered view; `docker compose logs -f` as a raw stream is a hand-off",
 	},
 	{
 		Path: "ls", Via: ViaSDK, Available: true, Letter: "P", Key: "P", Journey: "H0", CLI: "docker compose ls [-a] [--filter F] [--format F] [-q]",
-		Flags: parseFlags("all:b filter:l format:c=table|json quiet:b"),
+		Flags: parseFlags("all:b filter:l format:t quiet:b"),
 		Done:  []string{"all"},
+		Note:  "fixed value: the projects list always shows all (-a), not selectable",
 	},
 	{
 		Path: "pause", Via: ViaSDK, CLI: "docker compose pause [SERVICE...]",
@@ -131,9 +133,9 @@ var Verbs = []Verb{
 	},
 	{
 		Path: "ps", Via: ViaSDK, Available: true, Key: "panel", Journey: "J1", CLI: "docker compose ps [-a] [--filter F] [--format F] [--status S] [--services] [--orphans] [-q] [--no-trunc] [SERVICE...]",
-		Flags: parseFlags("all:b filter:t format:c=table|json no-trunc:b orphans:b quiet:b services:b status:l"),
+		Flags: parseFlags("all:b filter:t format:t no-trunc:b orphans:b quiet:b services:b status:l"),
 		Done:  []string{"all", "orphans"},
-		Note:  "the services panel is a live ps -a",
+		Note:  "fixed values: the panel always lists all (-a) and orphans, not selectable; the services panel is a live ps -a",
 	},
 	{
 		Path: "publish", Via: ViaSDK, Danger: DangerCaution, CLI: "docker compose publish [--app] [--oci-version V] [--resolve-image-digests] [--with-env] [-y] REPOSITORY",
@@ -208,12 +210,13 @@ var Verbs = []Verb{
 		FlagNA: map[string]string{"detach": "the Deck always runs up detached; the attached mode is the hand-off of the flags below"},
 	},
 	{
-		Path: "version", Via: ViaSDK, CLI: "docker compose version [--short] [--format F]",
+		Path: "version", Via: ViaCLI, Note: "no SDK call: printed by the CLI",
+		CLI:   "docker compose version [--short] [--format F]",
 		Flags: parseFlags("format:c=pretty|json short:b"),
 	},
 	{
 		Path: "volumes", Via: ViaSDK, CLI: "docker compose volumes [--format F] [-q] [SERVICE...]",
-		Flags: parseFlags("format:c=table|json quiet:b"),
+		Flags: parseFlags("format:t quiet:b"),
 	},
 	{
 		Path: "wait", Via: ViaSDK, CLI: "docker compose wait [--down-project] SERVICE...",
@@ -223,6 +226,7 @@ var Verbs = []Verb{
 		Path: "watch", Via: ViaSDK, Available: true, Letter: "W", Key: "W", Journey: "J5", CLI: "docker compose watch [--no-up] [--prune] [--quiet] [SERVICE...]",
 		Flags: parseFlags("no-up:b prune:b quiet:b"),
 		Done:  []string{"prune"},
+		Note:  "fixed value: prune is always on, not selectable yet",
 	},
 	{
 		Path: "alpha", Via: ViaNA, Note: "experimental parent command (hidden in the CLI)",

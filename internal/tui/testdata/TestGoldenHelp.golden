@@ -18,7 +18,7 @@
 │ │   f     follow / pause the logs                                          │ │
 │ │   esc   go back                                                          │ │
 │ │ Other                                                                    │ │
-│ │   :     command palette: every verb with the exact docker compose comman │ │
+│ │   :     command palette: every verb and its exact command line           │ │
 ╰─│   q     quit                                                             │─╯
  n│ any key closes this help                                                 │  
  j╰──────────────────────────────────────────────────────────────────────────╯  

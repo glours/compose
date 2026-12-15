@@ -47,4 +47,4 @@
 │ engine  default · unix:///var/run/docker.sock                        │╭─ Activity ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ ✔ healthy  ● running  ◔ starting  ↻ restarting  ✗ unhealthy          ││ no activity yet                                                                                                              │
 ╰──────────────────────────────────────────────────────────────────────╯╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- jk move  ⏎ run  / filter  esc cancel                                                                                                                                        8 services · 9 containers  
+ jk move  ⏎ run  / filter  esc close                                                                                                                                         8 services · 9 containers  

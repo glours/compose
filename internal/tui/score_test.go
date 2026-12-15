@@ -391,7 +391,7 @@ func scoreConsistency(t *testing.T) (int, string) {
 			k.Up, k.Down, k.Top, k.Bottom, k.Mark, k.Enter, k.Restart, k.Stop, k.Start, k.UpAll, k.DownAll, k.Watch, k.Problem,
 			k.TabNext, k.TabPrev, k.LogsTab, k.Projects, k.Help, k.Quit, k.Follow, k.Back, k.Palette,
 		},
-		"palette":  {k.Up, k.Down, k.PaletteRun, k.PaletteFilter, k.Cancel},
+		"palette":  {k.Up, k.Down, k.PaletteRun, k.PaletteFilter, k.PaletteClose},
 		"dialog":   {k.Confirm, k.Cancel, k.Volumes, k.Images, k.Orphans, k.StopOnly},
 		"projects": {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.Browse, k.Refresh, k.Back, k.Help, k.Quit},
 		"browser":  {k.Up, k.Down, k.Top, k.Bottom, k.Select, k.ParentDir, k.HomeDir, k.Back, k.Help, k.Quit},

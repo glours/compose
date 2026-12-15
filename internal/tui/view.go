@@ -412,7 +412,7 @@ func (m *Model) footerView() string {
 	case m.dialog != nil:
 		bindings, pinned = []key.Binding{k.Confirm, k.StopOnly, k.Volumes, k.Images, k.Orphans, k.Cancel}, nil
 	case m.palette != nil:
-		bindings, pinned = []key.Binding{k.Up, k.PaletteRun, k.PaletteFilter, k.Cancel}, nil
+		bindings, pinned = []key.Binding{k.Up, k.PaletteRun, k.PaletteFilter, k.PaletteClose}, nil
 	case m.tab == tabHealth:
 		bindings = append(append([]key.Binding{k.Up, k.LogsTab, k.TabNext, k.UpAll}, verbs...), k.DownAll, k.Watch)
 		if m.hasProblem() {

@@ -26,6 +26,7 @@ type keymap struct {
 	Stop, Start, StopOnly  key.Binding
 	Palette, PaletteFilter key.Binding
 	PaletteRun             key.Binding
+	PaletteClose           key.Binding
 	Retry                  key.Binding
 	Quit                   key.Binding
 	UpAll, DownAll         key.Binding
@@ -61,6 +62,7 @@ func newKeymap(ascii bool) keymap {
 		Restart:       key.NewBinding(key.WithKeys("r"), key.WithHelp("r", "restart")),
 		Palette:       key.NewBinding(key.WithKeys(":"), key.WithHelp(":", "cmds")),
 		PaletteFilter: key.NewBinding(key.WithKeys("/"), key.WithHelp("/", "filter")),
+		PaletteClose:  key.NewBinding(key.WithKeys("esc"), key.WithHelp("esc", "close")),
 		PaletteRun:    key.NewBinding(key.WithKeys("enter"), key.WithHelp(enter, "run")),
 		Stop:          key.NewBinding(key.WithKeys("s"), key.WithHelp("s", "stop")),
 		Start:         key.NewBinding(key.WithKeys("S"), key.WithHelp("S", "start")),

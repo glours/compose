@@ -437,6 +437,14 @@ interactive hand-off (`tea.ExecProcess`) for exec, run, attach and live logs.
 * **Verification**: palette tests (letters, enter and memory, help row, filter,
   read-only, scrolling with many rows, resize), goldens `Palette80x24` and
   `Palette200x50`, J12 (1 key).
+* **Review fixes**: the help line of `:` fits 80 columns; a row without a
+  handler warns instead of closing silently (`TestEveryPaletteRowHasAHandler`);
+  `config` and `version` are CLI verbs (no SDK call); free-form values
+  (`format`, `kill --signal`) are text, not choices; Done flags that are fixed
+  values say so in the Note; the palette footer reads `esc close`; the guard
+  also sees the persistent flags of any command. Known limit: the palette's
+  command line is the dashboard's for the current targets; with no service
+  listed the stop/start/restart rows show the bare command and do nothing.
 * **Decision**: kept.
 
 ## Final grid

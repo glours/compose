@@ -153,3 +153,44 @@ func TestGoldenPalette(t *testing.T) {
 		})
 	}
 }
+
+func TestPaletteKeysQuitAndCtrlC(t *testing.T) {
+	m, _ := shopModel(t, 120, 40)
+	press(m, ":")
+	assert.Assert(t, press(m, "q") != nil, "q quits from the palette list")
+	m, _ = shopModel(t, 120, 40)
+	press(m, ":", "/", "a")
+	assert.Assert(t, press(m, "ctrl+c") != nil, "ctrl+c quits even while typing a filter")
+}
+
+func TestPaletteAndHelpNeverCoexist(t *testing.T) {
+	m, _ := shopModel(t, 120, 40)
+	press(m, ":", "?")
+	assert.Assert(t, m.showHelp && m.palette == nil)
+	press(m, ":")
+	assert.Assert(t, m.palette == nil, "the palette does not open over the help")
+}
+
+func TestEveryPaletteRowHasAHandler(t *testing.T) {
+	m, _ := shopModel(t, 120, 40)
+	for _, r := range m.paletteRows() {
+		m, _ := shopModel(t, 120, 40)
+		press(m, ":", r.Letter)
+		for _, a := range m.activity {
+			assert.Assert(t, !strings.Contains(a.Text, "not available from the palette"), "%s has no handler", r.Title)
+		}
+	}
+}
+
+func TestMutatesMatchesTheReadOnlyList(t *testing.T) {
+	for _, p := range []string{"up", "down", "stop", "start", "restart", "watch", "kill", "rm"} {
+		v, ok := client.Find(p)
+		assert.Assert(t, ok, p)
+		assert.Assert(t, v.Mutates(), p)
+	}
+	for _, p := range []string{"ls", "logs", "ps", "config", "images"} {
+		v, ok := client.Find(p)
+		assert.Assert(t, ok, p)
+		assert.Assert(t, !v.Mutates(), p)
+	}
+}

@@ -86,7 +86,7 @@ var helpDescriptions = map[string]string{
 	"esc":       "go back",
 	"P":         "projects: switch project or open a Compose file",
 	"?":         "this help",
-	":":         "command palette: every verb with the exact docker compose command it runs",
+	":":         "command palette: every verb and its exact command line",
 	"q":         "quit",
 	"o":         "browse the file system for a Compose file",
 	"bksp":      "go to the parent directory",

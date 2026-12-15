@@ -81,10 +81,7 @@ func TestEveryCommandAndFlagIsCovered(t *testing.T) {
 			assert.Assert(t, known[f.Name], "docker compose %s --%s is not in internal/tui/client/verbs_table.go", path, f.Name)
 			delete(known, f.Name)
 		}
-		c.LocalNonPersistentFlags().VisitAll(check)
-		if path == "" {
-			c.PersistentFlags().VisitAll(check)
-		}
+		c.LocalFlags().VisitAll(check)
 		for name := range known {
 			t.Errorf("docker compose %s: the matrix lists --%s, which Compose does not have", path, name)
 		}

@@ -199,6 +199,8 @@ func (m *Model) runPalette(r paletteRow) tea.Cmd {
 		m.pushActivity(activity{At: m.now, Verb: "ls", Status: client.OpWarning, Text: "no engine access to list projects"})
 	case "logs":
 		m.tab, m.focus = tabLogs, paneLogs
+	default:
+		m.pushActivity(activity{At: m.now, Verb: r.Verb, Status: client.OpWarning, Text: "not available from the palette yet"})
 	}
 	return nil
 }
