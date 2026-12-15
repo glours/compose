@@ -164,15 +164,15 @@ var Commands = []Command{
 		{Name: "remove-orphans", Short: "", Kind: Bool, Status: Planned, Iter: "I3"},
 		{Name: "signal", Short: "s", Kind: Choice, Choices: []string{"SIGKILL", "SIGTERM", "SIGINT", "SIGHUP", "SIGUSR1"}, Default: "SIGKILL", Status: Planned, Iter: "I3"},
 	}},
-	{ID: "logs", Mech: View, Scope: "services", Risk: Read, Status: Covered, Iter: "", Where: "services · l · :logs", Journey: "J3", CLI: "docker compose -p shop logs -f api db", Note: "", Flags: []Flag{
-		{Name: "follow", Short: "f", Kind: Bool, Status: Covered},
-		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Covered},
+	{ID: "logs", Mech: View, Scope: "services", Risk: Read, Status: Covered, Iter: "", Where: "services · l · :logs", Journey: "J3", CLI: "docker compose -p shop logs -f api db", Note: "the logs of a job come from the engine (its last one-off container, G27), not from `docker compose logs`", Flags: []Flag{
+		{Name: "follow", Short: "f", Kind: Bool, Status: Partial, Note: "refused for a job's last run: those logs are a snapshot"},
+		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Partial, Note: "refused for a job's last run: those logs come from the engine and take --tail only"},
 		{Name: "no-color", Short: "", Kind: Bool, Status: NotApplicable, Note: "the logs view colours by service; NO_COLOR at launch. Classic: `docker compose logs --no-color`"},
 		{Name: "no-log-prefix", Short: "", Kind: Bool, Status: NotApplicable, Note: "the logs view always shows the service column. Classic: `docker compose logs --no-log-prefix`"},
-		{Name: "since", Short: "", Kind: Text, Status: Covered},
-		{Name: "tail", Short: "n", Kind: Text, Default: "all", Status: Covered},
-		{Name: "timestamps", Short: "t", Kind: Bool, Status: Covered},
-		{Name: "until", Short: "", Kind: Text, Status: Covered},
+		{Name: "since", Short: "", Kind: Text, Status: Partial, Note: "refused for a job's last run: those logs come from the engine and take --tail only"},
+		{Name: "tail", Short: "n", Kind: Text, Default: "all", Status: Partial, Note: "a number of lines (1 or more) or all"},
+		{Name: "timestamps", Short: "t", Kind: Bool, Status: Partial, Note: "refused for a job's last run: those logs come from the engine and take --tail only"},
+		{Name: "until", Short: "", Kind: Text, Status: Partial, Note: "refused for a job's last run: those logs come from the engine and take --tail only"},
 	}},
 	{ID: "ls", Mech: View, Scope: "none", Risk: Read, Status: Covered, Iter: "", Where: "projects view · :ls", Journey: "J7", CLI: "docker compose ls --all", Note: "the projects view is ls", Flags: []Flag{
 		{Name: "all", Short: "a", Kind: Bool, Status: Planned, Iter: "I2"},

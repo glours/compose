@@ -86,8 +86,12 @@ func (m Model) invocationServices(c catalog.Command, args []string) ([]string, s
 			return nil, "open the project first (enter) to name its services"
 		}
 		for _, name := range args {
-			if r, ok := m.rowNamed(name); !ok || !r.isService() && c.ID != "run" && c.ID != "logs" {
+			r, ok := m.rowNamed(name)
+			switch {
+			case !ok:
 				return nil, "no service " + name + " in " + m.project.Name
+			case !r.isService() && c.ID != "run" && c.ID != "logs":
+				return nil, notAService(r)
 			}
 		}
 		return args, ""
@@ -119,9 +123,8 @@ func applyFlag(a *cc.Action, f catalog.FlagValue) string {
 		switch f.Value {
 		case "always":
 			a.Pull = cc.PullAlways
-		case "missing":
 		default:
-			return "up --pull " + f.Value + " is not available yet: always or missing"
+			return "up --pull " + f.Value + " is not available yet (it overrides every service's pull_policy): only always"
 		}
 	case a.Verb == cc.VerbUp && f.Name == "force-recreate":
 		a.ForceRecreate = true
@@ -150,38 +153,118 @@ func unavailable(c catalog.Command) string {
 	return ""
 }
 
-// runInvocation runs a command typed in the command line, through the same gates as the keys.
-func (m Model) runInvocation(inv catalog.Invocation) (Model, tea.Cmd) {
+// refusal is why a command typed in the command line cannot run now, or "": the same answer for the preview and for
+// enter, so that what is shown as running is what runs. a is the action the command is, when it is one.
+func (m Model) refusal(inv catalog.Invocation) (cc.Action, string) {
 	c := inv.Command
 	if why := unavailable(c); why != "" {
-		return m.setFlash(flashWarn, why, ""), nil
+		return cc.Action{}, why
 	}
 	switch c.ID {
+	case "ls":
+		if len(inv.Args) > 0 || len(inv.Flags) > 0 {
+			return cc.Action{}, "ls takes no argument here: it shows the list of projects"
+		}
+		return cc.Action{}, ""
+	case "ps":
+		switch {
+		case len(inv.Args) > 0 || len(inv.Flags) > 0:
+			return cc.Action{}, "ps takes no argument here: it shows the services of the project"
+		case m.view() == viewProjects:
+			return cc.Action{}, "open a project first (enter): ps shows its services"
+		}
+		return cc.Action{}, ""
+	}
+	a, why := m.invocationAction(inv)
+	if why != "" {
+		return cc.Action{}, why
+	}
+	if why := m.runtimeRefusal(a, inv); why != "" {
+		return cc.Action{}, why
+	}
+	if cli := a.CLI(); !m.previewFits(cli) {
+		return cc.Action{}, "the command is too long to be shown in full at this size: widen the terminal or shorten it"
+	}
+	return a, ""
+}
+
+// runtimeRefusal are the refusals that depend on the state of the TUI rather than on the command.
+func (m Model) runtimeRefusal(a cc.Action, inv catalog.Invocation) string {
+	if a.Verb != cc.VerbLogs {
+		if why := m.gate(a, string(a.Verb)); why != "" {
+			return why
+		}
+	}
+	switch a.Verb {
+	case cc.VerbLogs:
+		return m.logsRefusal(a, inv)
+	case cc.VerbUp:
+		r, ok := m.projectModel(a.Project)
+		switch {
+		case !ok:
+			return "open " + a.Project + " first (enter): up needs its compose file"
+		case r.LoadErr != nil:
+			return "up needs a valid compose file: " + invalidSummary(*r.LoadErr, m.opts.Home)
+		case r.LabelOnly:
+			return "up needs the compose file: this project is known from its containers only"
+		}
+	}
+	return ""
+}
+
+// logsRefusal is why `logs` cannot show what was typed.
+func (m Model) logsRefusal(a cc.Action, inv catalog.Invocation) string {
+	if m.project.Name != a.Project || !m.hasProject {
+		return "open " + a.Project + " first (enter): logs are of the project on screen"
+	}
+	job := len(m.lastRuns(a.Services)) > 0 // the runs of a job come from the engine, which takes the tail only
+	for _, f := range inv.Flags {
+		switch f.Name {
+		case "since", "until", "index", "timestamps", "follow":
+			if job {
+				return "the logs of a job's last run take --tail only, not --" + f.Name
+			}
+		case "tail":
+			if _, err := logTail(f.Value); err != nil {
+				return err.Error()
+			}
+		}
+		if f.Name == "index" && f.Value != "0" && len(a.Services) != 1 {
+			return "--index requires one service to be selected"
+		}
+	}
+	return ""
+}
+
+// logTail is the number of lines of --tail: -1 for all.
+func logTail(v string) (int, error) {
+	if v == "all" {
+		return -1, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 1 || strconv.Itoa(n) != v {
+		return 0, fmt.Errorf("--tail is a number of lines (1 or more) or all, not %s", v)
+	}
+	return n, nil
+}
+
+// runInvocation runs a command typed in the command line, through the same gates as the keys.
+func (m Model) runInvocation(inv catalog.Invocation) (Model, tea.Cmd) {
+	a, why := m.refusal(inv)
+	if why != "" {
+		return m.setFlash(flashWarn, why, ""), nil
+	}
+	switch inv.Command.ID {
 	case "ls":
 		return m.showProjects()
 	case "ps":
 		return m.showServices()
-	}
-	a, why := m.invocationAction(inv)
-	if why != "" {
-		return m.setFlash(flashWarn, why, ""), nil
 	}
 	switch a.Verb {
 	case cc.VerbLogs:
 		return m.logsOf(a, inv)
 	case cc.VerbDown:
 		return m.confirmDown(a)
-	case cc.VerbUp:
-		if r, ok := m.projectModel(a.Project); ok {
-			switch {
-			case r.LoadErr != nil:
-				return m.setFlash(flashWarn, "up needs a valid compose file: "+invalidSummary(*r.LoadErr, m.opts.Home), ""), nil
-			case r.LabelOnly:
-				return m.setFlash(flashWarn, "up needs the compose file: this project is known from its containers only", ""), nil
-			}
-		} else {
-			return m.setFlash(flashWarn, "open "+a.Project+" first (enter): up needs its compose file", ""), nil
-		}
 	}
 	return m.mutate(a, string(a.Verb))
 }
@@ -221,9 +304,6 @@ func (m Model) showServices() (Model, tea.Cmd) {
 		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
 		return m, stopCmd(m.subs, "logs", m.logsGen)
 	}
-	if m.view() == viewProjects {
-		m.stack = []viewID{viewProjects, viewServices}
-	}
 	return m, nil
 }
 
@@ -257,29 +337,13 @@ func (m Model) confirmDown(a cc.Action) (Model, tea.Cmd) {
 
 // logsOf opens the logs of the command `logs`, with its flags: it follows only with -f, like the command.
 func (m Model) logsOf(a cc.Action, inv catalog.Invocation) (Model, tea.Cmd) {
-	if m.project.Name != a.Project || !m.hasProject {
-		return m.setFlash(flashInfo, "open "+a.Project+" first (enter): logs are of the project on screen", ""), nil
-	}
 	req := cc.LogRequest{Services: a.Services, Tail: -1}
-	if len(m.lastRuns(a.Services)) > 0 { // the runs of a job come from the engine, which takes the tail only
-		for _, f := range inv.Flags {
-			if f.Name == "since" || f.Name == "until" || f.Name == "index" || f.Name == "timestamps" {
-				return m.setFlash(flashWarn, "the logs of a job's last run take --tail and -f only, not --"+f.Name, ""), nil
-			}
-		}
-	}
 	for _, f := range inv.Flags {
 		switch f.Name {
 		case "follow":
 			req.Follow = true
 		case "tail":
-			if f.Value != "all" {
-				n, err := strconv.Atoi(f.Value)
-				if err != nil || n < 1 {
-					return m.setFlash(flashWarn, "--tail is a number of lines (1 or more) or all, not "+f.Value, ""), nil
-				}
-				req.Tail = n
-			}
+			req.Tail, _ = logTail(f.Value) // checked by the refusal
 		case "since":
 			req.Since = f.Value
 		case "until":

@@ -607,8 +607,12 @@ the CLI's own shell-outs.
   confirmation dialog, red and armed with `--volumes`) and all of `logs` (`--since --until --tail --index --timestamps -f`;
   like the command it follows only with `-f`). `ls` and `ps` are the views. Read-only mode, an unreachable engine and
   the "one heavy operation per project" rule gate it like the keys. Typing `q` in it does not quit; a question of
-  Compose that arrives while it is open gets its default answer instead of a stray keystroke.
-* **Verify**: unit tests for the tokenizer, the parser (errors with their reasons), the lookup and the match; 14 tests of the command line
+  Compose that arrives while it is open replaces it (the answer keys wait for the delay, so typing does not answer it).
+  What is previewed is what runs: one function (`refusal`) decides for the preview and for enter, the CLI is wrapped
+  (never cut) and the end of what is typed stays visible; a command that does not fit the terminal is refused;
+  `run` takes exactly one name and no flag; numbers are canonical (`010` is refused: pflag reads it as octal);
+  `up --pull missing` (which overrides every pull_policy) is refused; `ls` and `ps` take no argument and `ps` needs an open project.
+* **Verify**: unit tests for the tokenizer, the parser (errors with their reasons), the lookup and the match; 24 tests of the command line
   on the fake (flags reach the action and the CLI, defaults to marks, refusals, read-only, down confirmation, logs flags, completion, history,
   prompts); an SDK test that the flags reach the options; a test that every command the matrix calls covered runs from
   the command line; goldens of the list, a typed line and an error at 80×24, 120×30 and 200×50 (frame size, colour

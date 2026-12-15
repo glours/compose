@@ -335,18 +335,24 @@ func (m Model) servicesAction(id actionID) (Model, tea.Cmd, bool) {
 
 // mutate is the gate of every mutation: read-only mode, an unreachable engine, a missing target.
 func (m Model) mutate(a cc.Action, label string) (Model, tea.Cmd) {
-	switch {
-	case m.opts.ReadOnly:
-		return m.setFlash(flashWarn, "read-only mode: "+label+" is disabled", ""), nil
-	case m.stale:
-		return m.setFlash(flashWarn, "engine unreachable: "+label+" is disabled", ""), nil
-	case a.Project == "":
+	if a.Project == "" && !m.opts.ReadOnly && !m.stale {
 		return m, nil
 	}
-	if why := m.busy(a); why != "" {
+	if why := m.gate(a, label); why != "" {
 		return m.setFlash(flashWarn, why, ""), nil
 	}
 	return m.startOp(a)
+}
+
+// gate is why a mutation cannot start now (read-only, engine unreachable, another operation on the project), or "".
+func (m Model) gate(a cc.Action, label string) string {
+	switch {
+	case m.opts.ReadOnly:
+		return "read-only mode: " + label + " is disabled"
+	case m.stale:
+		return "engine unreachable: " + label + " is disabled"
+	}
+	return m.busy(a)
 }
 
 // serviceAction is a verb on the selected service (or on the whole project when whole is set).

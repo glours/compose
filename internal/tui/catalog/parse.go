@@ -159,12 +159,15 @@ func Parse(line string) (Invocation, error) {
 // parseFlag reads one flag at the head of words and says how many of the following words it took.
 func (c Command) parseFlag(w string, next []string) (FlagValue, int, error) {
 	name := strings.TrimLeft(w, "-")
+	if strings.HasPrefix(w, "---") {
+		return FlagValue{}, 0, c.unknownFlag(w)
+	}
 	value, hasValue := "", false
 	if k := strings.IndexByte(name, '='); k >= 0 {
 		name, value, hasValue = name[:k], name[k+1:], true
 	}
 	f, ok := c.Flag(name)
-	if !ok || (strings.HasPrefix(w, "--") && f.Name != name) {
+	if !ok || (strings.HasPrefix(w, "--") && f.Name != name) || (!strings.HasPrefix(w, "--") && len([]rune(name)) > 1) {
 		return FlagValue{}, 0, c.unknownFlag(w)
 	}
 	if usable, why := c.Usable(f); !usable {
@@ -198,6 +201,9 @@ func (f Flag) check(v string) error {
 		n, err := strconv.Atoi(v)
 		if err != nil {
 			return fmt.Errorf("--%s needs a number, not %q", f.Name, v)
+		}
+		if strconv.Itoa(n) != v {
+			return fmt.Errorf("--%s: write the number as %d, not %q", f.Name, n, v)
 		}
 		if n < 0 || n > maxInt {
 			return fmt.Errorf("--%s takes a number from 0 to %d, not %d", f.Name, maxInt, n)

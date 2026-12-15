@@ -186,8 +186,56 @@ func TestPaletteLsAndPsMoveBetweenViews(t *testing.T) {
 	h.loaded()
 	h.command("ls")
 	assert.Equal(t, h.m.view(), viewProjects)
+	h.command("ps") // the list has no services: it is the project under the cursor that would be meant
+	assert.Equal(t, h.m.view(), viewProjects)
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "open a project first"), h.m.flash.Text)
+	h.command("ls foo")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "takes no argument"), h.m.flash.Text)
+	h.press("enter")
+	h.until("services", func(m Model) bool { return m.view() == viewServices })
+	h.command("logs api")
+	h.until("logs", func(m Model) bool { return m.view() == viewLogs })
 	h.command("ps")
 	assert.Equal(t, h.m.view(), viewServices)
+	h.command("ps api")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "takes no argument"), h.m.flash.Text)
+}
+
+func TestTheWholeCLIIsShownWrappedAndTheEndOfTheLineIsVisible(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.press(":")
+	h.typeLine("logs --since 2024-01-01T00:00:00Z --until 2024-01-02T00:00:00Z --tail 100 --timestamps -f api db")
+	screen := h.screen()
+	flat := strings.Join(strings.Fields(strings.NewReplacer("│", " ", "╭", " ", "╮", " ", "╰", " ", "╯", " ", "─", " ").Replace(screen)), " ")
+	assert.Assert(t, strings.Contains(flat, "-f api db"), screen)
+	assert.Assert(t, strings.Contains(screen, "$ docker compose -p shop logs"), screen)
+	assert.Assert(t, strings.Contains(screen, "api db▏"), "the caret and the end of what is typed are visible:\n"+screen)
+	for _, size := range [][2]int{{80, 24}, {60, 20}} {
+		h.resize(size[0], size[1])
+		assert.Equal(t, len(strings.Split(h.screen(), "\n")), size[1])
+	}
+}
+
+func TestLogsRefuseWhatTheCommandRefuses(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	h.command("logs --index 2 api db")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "requires one service"), h.m.flash.Text)
+	h.command("restart --timeout 010 api")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "write the number as 10"), h.m.flash.Text)
+	h.press("esc")
+	h.command("restart -timeout 5 api")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "unknown flag"), h.m.flash.Text)
+	h.press("esc")
+	h.command("up --pull missing")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "not available yet"), h.m.flash.Text)
+	h.press("esc")
+	h.press(":")
+	h.typeLine("logs --tail 0 api")
+	assert.Assert(t, !strings.Contains(h.screen(), "Runs"), "a refused command is not shown as running:\n"+h.screen())
+	assert.Equal(t, len(f.Actions()), 0)
 }
 
 func TestPaletteCompletesCommandsFlagsAndServices(t *testing.T) {
@@ -342,8 +390,10 @@ func TestLogsOfAJobTakeTheTailOnly(t *testing.T) {
 	f.SetLab()
 	h := newHarness(t, f, nil)
 	h.loaded()
+	h.command("logs seed -f")
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "take --tail only, not --follow"), h.m.flash.Text)
 	h.command("logs seed --since 5m")
-	assert.Assert(t, strings.Contains(h.m.flash.Text, "take --tail and -f only"), h.m.flash.Text)
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "take --tail only"), h.m.flash.Text)
 	assert.Assert(t, h.m.view() == viewServices)
 }
 

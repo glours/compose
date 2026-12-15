@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
@@ -116,8 +117,8 @@ func typed(s string) string {
 	for _, r := range s {
 		switch {
 		case r < 0x20 || r == 0x7f || (r >= 0x80 && r <= 0x9f):
-		case r == 0x200e || r == 0x200f || (r >= 0x2028 && r <= 0x202e) || (r >= 0x2066 && r <= 0x2069):
-			// line separators and bidi controls could reorder the CLI shown
+		case unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp):
+			// invisible format characters, bidi controls and line separators: they could reorder or hide the CLI shown
 		default:
 			b.WriteRune(r)
 		}
@@ -192,33 +193,45 @@ func (m Model) suggestions(text string) []suggestion {
 	if !strings.HasSuffix(text, " ") && len(rest) > 0 {
 		word = rest[len(rest)-1]
 	}
-	var out []suggestion
 	if f, ok := awaitedValue(cmd, rest, word != ""); ok { // the word being typed is the value of a flag
-		for _, c := range f.Choices {
-			if strings.HasPrefix(c, word) && c != "*" {
-				out = append(out, suggestion{text: c, label: c, detail: "--" + f.Name, tone: theme.Sub})
-			}
-		}
-		return out
+		return valueSuggestions(f, word)
 	}
 	if strings.HasPrefix(word, "-") {
-		for _, f := range cmd.UsableFlags() {
-			name := "--" + f.Name
-			if strings.HasPrefix(name, word) {
-				d := kindHint(f)
-				if f.Short != "" {
-					d = "-" + f.Short + " " + d
-				}
-				out = append(out, suggestion{text: name, label: name, detail: d, tone: theme.Sub})
-			}
-		}
-		return out
+		return flagSuggestions(cmd, word)
 	}
+	var out []suggestion
 	if strings.Contains(cmd.Scope, "services") {
 		for _, r := range m.serviceRows() {
-			if r.isService() && strings.HasPrefix(r.Name, word) && !slices.Contains(rest, r.Name) {
+			if (r.isService() || cmd.ID == "run" || cmd.ID == "logs") && strings.HasPrefix(r.Name, word) && !slices.Contains(rest, r.Name) {
 				out = append(out, suggestion{text: r.Name, label: r.Name, detail: "service", tone: theme.Sub})
 			}
+		}
+	}
+	return out
+}
+
+// valueSuggestions are the choices of a flag whose value is being typed.
+func valueSuggestions(f catalog.Flag, word string) []suggestion {
+	var out []suggestion
+	for _, c := range f.Choices {
+		if strings.HasPrefix(c, word) && c != "*" {
+			out = append(out, suggestion{text: c, label: c, detail: "--" + f.Name, tone: theme.Sub})
+		}
+	}
+	return out
+}
+
+// flagSuggestions are the flags of the command that start with what is typed.
+func flagSuggestions(cmd catalog.Command, word string) []suggestion {
+	var out []suggestion
+	for _, f := range cmd.UsableFlags() {
+		name := "--" + f.Name
+		if strings.HasPrefix(name, word) {
+			d := kindHint(f)
+			if f.Short != "" {
+				d = "-" + f.Short + " " + d
+			}
+			out = append(out, suggestion{text: name, label: name, detail: d, tone: theme.Sub})
 		}
 	}
 	return out
@@ -347,35 +360,72 @@ func (m Model) preview(text string) (cli, problem, hint string) {
 	if err != nil {
 		return "", err.Error(), ""
 	}
-	if why := unavailable(inv.Command); why != "" {
+	a, why := m.refusal(inv)
+	if why != "" {
 		return "", why, ""
 	}
 	switch inv.Command.ID {
 	case "ls":
-		return "", "", "shows the list of projects (the classic ls prints it)"
+		return "", "", "shows the list of projects (no process runs: the classic ls prints it)"
 	case "ps":
-		return "", "", "shows the services of the project (the classic ps prints them)"
-	}
-	a, why := m.invocationAction(inv)
-	if why != "" {
-		return "", why, ""
+		return "", "", "shows the services of the project (no process runs: the classic ps prints them)"
 	}
 	return a.CLI(), "", ""
+}
+
+// paletteInner is the width of the content of the command line box.
+func (m Model) paletteInner() int { return min(m.w-8, 92) }
+
+// cliLines is the CLI as lines of the box: wrapped, never cut.
+func (m Model) cliLines(cli string) []string {
+	var out []string
+	for _, l := range strings.Split(ansi.Wrap("$ "+cli, max(m.paletteInner()-4, 8), ""), "\n") {
+		out = append(out, "  "+l)
+	}
+	return out
+}
+
+// previewFits says whether the whole CLI can be shown in the box next to the line being typed.
+func (m Model) previewFits(cli string) bool {
+	return 4+len(m.cliLines(cli)) <= m.h-4 // the line, a blank, a blank and "Runs", the CLI, in the box inside the border
 }
 
 // paletteBox is the overlay of the command line.
 func (m Model) paletteBox(screenRows int) (out []string, x, y int) {
 	th, p := m.th, m.pal
-	inner := min(m.w-8, 92)
+	inner := m.paletteInner()
+	cli, problem, hint := m.preview(p.text)
+	bottom := []string{""}
+	switch {
+	case problem != "":
+		bottom = append(bottom, wrapLine(th.Style(theme.Error).Render(problem), inner-2)...)
+	case cli != "":
+		bottom = append(bottom, plain(th, theme.Muted, "Runs"))
+		for _, l := range m.cliLines(cli) {
+			bottom = append(bottom, plain(th, theme.Sub, l))
+		}
+	case hint != "":
+		bottom = append(bottom, wrapLine(plain(th, theme.Muted, hint), inner-2)...)
+	default:
+		bottom = append(bottom, plain(th, theme.Muted, "a docker compose command, flags as on the command line"))
+	}
 	rows := m.suggestions(p.text)
+	room := max(0, screenRows-4-2-len(bottom)) // what the box leaves to the suggestions
+	n := min(maxSuggest, room)
+	if len(rows) > n && n > 0 {
+		n = min(n, room-1) // the line that says how many more
+	}
 	sel := min(p.sel, max(0, len(rows)-1))
-	start := max(0, min(sel-maxSuggest+1, len(rows)-maxSuggest))
+	start := max(0, min(sel-n+1, len(rows)-n))
 	if sel < start {
 		start = sel
 	}
-	var lines []string
-	lines = append(lines, plain(th, theme.Accent, ":")+" "+p.text+plain(th, theme.Accent, caret(th)), "")
-	shown := rows[start:min(len(rows), start+maxSuggest)]
+	text := p.text
+	if avail := inner - 5; ansi.StringWidth(text) > avail { // the end of the line is what is being typed
+		text = ansi.TruncateLeft(text, ansi.StringWidth(text)-(avail-1), "…")
+	}
+	lines := []string{plain(th, theme.Accent, ":") + " " + text + plain(th, theme.Accent, caret(th)), ""}
+	shown := rows[start:min(len(rows), start+n)]
 	width := 0
 	for _, s := range shown {
 		width = max(width, ansi.StringWidth(s.label))
@@ -387,24 +437,13 @@ func (m Model) paletteBox(screenRows int) (out []string, x, y int) {
 		}
 		lines = append(lines, mark+plain(th, s.tone, pad(s.label, width, false, nil))+"  "+plain(th, theme.Muted, s.detail))
 	}
-	if len(rows) > len(shown) {
+	if len(rows) > len(shown) && n > 0 {
 		lines = append(lines, plain(th, theme.Muted, fmt.Sprintf("  … %d more: keep typing", len(rows)-len(shown))))
 	}
 	if len(rows) == 0 && strings.TrimSpace(p.text) == "" {
 		lines = append(lines, plain(th, theme.Muted, "no command"))
 	}
-	cli, problem, hint := m.preview(p.text)
-	lines = append(lines, "")
-	switch {
-	case problem != "":
-		lines = append(lines, wrapLine(th.Style(theme.Error).Render(problem), inner-2)...)
-	case cli != "":
-		lines = append(lines, plain(th, theme.Muted, "Runs"), "  "+plain(th, theme.Sub, "$ "+cli))
-	case hint != "":
-		lines = append(lines, plain(th, theme.Muted, hint))
-	default:
-		lines = append(lines, plain(th, theme.Muted, "a docker compose command, flags as on the command line"))
-	}
+	lines = append(lines, bottom...)
 	h := min(len(lines)+2, screenRows-2)
 	out = box(th, th.Header().Render("Command"), plain(th, theme.Muted, "enter / esc"), lines, inner+2, h, theme.Accent)
 	return out, (m.w - inner - 2) / 2, max(0, min(2, screenRows-h))

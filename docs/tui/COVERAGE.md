@@ -17,7 +17,7 @@ code, so another front end can reuse it) and kept true by tests:
 
 | Symbol | Meaning |
 |---|---|
-| ✔ covered | reachable in the TUI, with its key / palette entry; the exact CLI is shown before it runs |
+| ✔ covered | reachable in the TUI, with its key / palette entry; the exact CLI is shown before it runs (the views `ls` and `ps` show the screen that replaces them instead) |
 | ◐ partial | reachable with a limit, named in the note |
 | ○ planned Ix | not yet; the iteration of [ITERATIONS.md](ITERATIONS.md) that covers it |
 | — not applicable | makes no sense in a full-screen TUI; the note says why and names the classic command |
@@ -61,7 +61,7 @@ no fuzzy-matching dependency (substring match).
 | [`export`](#docker-compose-export) | ○ planned | self | planned: containers · :export | 0 | 0 | 2 | 0 |
 | [`images`](#docker-compose-images) | ○ planned | view | planned: :images | 0 | 0 | 0 | 2 |
 | [`kill`](#docker-compose-kill) | ○ planned | sdk | planned: services · ctrl+k · :kill | 0 | 0 | 2 | 0 |
-| [`logs`](#docker-compose-logs) | ✔ covered | view | services · l · :logs | 6 | 0 | 0 | 2 |
+| [`logs`](#docker-compose-logs) | ◐ partial | view | services · l · :logs | 0 | 6 | 0 | 2 |
 | [`ls`](#docker-compose-ls) | ◐ partial | view | projects view · :ls | 0 | 0 | 2 | 2 |
 | [`pause`](#docker-compose-pause) | ○ planned | sdk | planned: services · p · :pause | 0 | 0 | 0 | 0 |
 | [`port`](#docker-compose-port) | ○ planned | view | planned: :port | 0 | 0 | 2 | 0 |
@@ -84,7 +84,7 @@ no fuzzy-matching dependency (substring match).
 | [`volumes`](#docker-compose-volumes) | ○ planned | view | planned: :volumes | 0 | 0 | 0 | 2 |
 | [`wait`](#docker-compose-wait) | ○ planned | self | planned: :wait | 0 | 0 | 1 | 0 |
 | [`watch`](#docker-compose-watch) | ○ planned | sdk | planned: projects/services · W · :watch | 0 | 0 | 3 | 0 |
-| **44 commands** | | | | **19** | **6** | **153** | **38** |
+| **44 commands** | | | | **13** | **12** | **153** | **38** |
 
 ✔ covered · ◐ partial · ○ planned (iteration) · — not applicable in a TUI (the classic command is named)
 
@@ -385,20 +385,22 @@ CLI shown: `docker compose -p shop kill -s SIGTERM api`
 
 ### docker compose logs
 
-✔ **covered** · mechanism `view` · scope services · risk read · services · l · :logs · journey J3
+◐ **partial** · mechanism `view` · scope services · risk read · services · l · :logs · journey J3
 
 CLI shown: `docker compose -p shop logs -f api db`
 
+the logs of a job come from the engine (its last one-off container, G27), not from `docker compose logs`
+
 | Flag | Type | Status | Note |
 |---|---|---|---|
-| `-f, --follow` | bool | ✔ |  |
-| `--index` | int | ✔ |  |
+| `-f, --follow` | bool | ◐ | refused for a job's last run: those logs are a snapshot |
+| `--index` | int | ◐ | refused for a job's last run: those logs come from the engine and take --tail only |
 | `--no-color` | bool | — | the logs view colours by service; NO_COLOR at launch. Classic: `docker compose logs --no-color` |
 | `--no-log-prefix` | bool | — | the logs view always shows the service column. Classic: `docker compose logs --no-log-prefix` |
-| `--since` | text | ✔ |  |
-| `-n, --tail` | text | ✔ |  |
-| `-t, --timestamps` | bool | ✔ |  |
-| `--until` | text | ✔ |  |
+| `--since` | text | ◐ | refused for a job's last run: those logs come from the engine and take --tail only |
+| `-n, --tail` | text | ◐ | a number of lines (1 or more) or all |
+| `-t, --timestamps` | bool | ◐ | refused for a job's last run: those logs come from the engine and take --tail only |
+| `--until` | text | ◐ | refused for a job's last run: those logs come from the engine and take --tail only |
 
 ### docker compose ls
 

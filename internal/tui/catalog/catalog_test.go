@@ -196,5 +196,5 @@ func TestCoverageDocIsUpToDate(t *testing.T) {
 		assert.NilError(t, os.WriteFile(coveragePath, []byte(next), 0o644))
 		return
 	}
-	assert.Assert(t, got == next, "docs/tui/COVERAGE.md is stale: go test ./internal/tui/catalog -update")
+	assert.Assert(t, got == next, "docs/tui/COVERAGE.md is stale: go test ./internal/tui/catalog -update-coverage")
 }
