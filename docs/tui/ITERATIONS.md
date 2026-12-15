@@ -389,6 +389,33 @@ No UX change. Facts the plan assumed, measured with `--progress json`:
   checks, the J3 log line is still cut at 80 columns, K8); resilience
   scenarios *stack stopped* and *pull failed* join criterion 8.
 
+## Phase 6 — full coverage of the Compose CLI (human feedback: compare the three options fairly)
+
+The human wants the whole `docker compose` surface reachable from the Deck so
+that the three options can be compared on equal terms. Method as before; the
+gap metric is the number of **todo** rows of `docs/tui/COVERAGE.md`, which
+must reach 0 (covered, or n/a with a reason). Generic mechanisms first: one
+verb table (`internal/tui/client/verbs_table.go`), a command palette with the
+exact command line of every row, forms for flags, an output viewer for
+read-only commands, a background CLI runner for what the SDK lacks, and an
+interactive hand-off (`tea.ExecProcess`) for exec, run, attach and live logs.
+
+### C0 — the matrix and its guard
+
+* **Gap**: no inventory of what the Deck covers; nothing notices when Compose
+  gains a flag.
+* **Change**: `client.Verbs` lists every command (hidden `alpha` included) and
+  non-hidden flag with its kind, danger level, how it runs (`sdk`, `cli`,
+  `handoff`, `n/a`) and what the Deck supports today. `COVERAGE.md` is
+  generated from it (`TestCoverageDoc`, `TUI_UPDATE_DOCS=1` to refresh), and
+  `TestEveryCommandAndFlagIsCovered` in `cmd/compose` walks the real cobra tree
+  both ways (a Compose flag missing from the table, a table flag Compose does
+  not have).
+* **Baseline**: 44 commands (10 partial, 30 todo, 4 n/a), 213 flags (18
+  covered, 192 todo, 3 n/a). `TestNoTodoLeft` logs the count and is switched to
+  failing at the end of the work.
+* **Grid effect**: none (documentation and a test). **Decision**: kept.
+
 ## Final grid
 
 
