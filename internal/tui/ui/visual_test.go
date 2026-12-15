@@ -104,6 +104,23 @@ func scenarios() []scenario {
 			return h
 		}},
 		{"lab", labHarness},
+		{"palette", func(t *testing.T) *harness {
+			h := services(t)
+			h.press(":")
+			return h
+		}},
+		{"palette-typed", func(t *testing.T) *harness {
+			h := services(t)
+			h.press(":")
+			h.typeLine("restart --timeout 5 wor")
+			return h
+		}},
+		{"palette-error", func(t *testing.T) *harness {
+			h := services(t)
+			h.press(":")
+			h.typeLine("restart --bogus ")
+			return h
+		}},
 		{"marked", func(t *testing.T) *harness {
 			h := newHarness(t, fake.New(), browseOpts)
 			h.loaded()

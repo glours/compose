@@ -205,7 +205,7 @@ func replyCmd(p *cc.Prompt, ok bool) tea.Cmd {
 
 // onPrompt opens Compose's question as a dialog; a second question while one is open gets the default answer.
 func (m Model) onPrompt(p *cc.Prompt) (Model, tea.Cmd) {
-	if m.dlg != nil { // the user is in the middle of another dialog: it must not be answered by a key meant for it
+	if m.dlg != nil || m.pal != nil { // the user is in the middle of another dialog or typing a command: it must not be answered by a key meant for it
 		m = m.setFlash(flashWarn, "Compose asked: "+sanitize(firstLine(p.Message))+" — answered by default ("+map[bool]string{true: "yes", false: "no"}[p.Default]+")", "")
 		return m, replyCmd(p, p.Default)
 	}

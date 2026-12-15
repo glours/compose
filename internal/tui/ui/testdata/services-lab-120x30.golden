@@ -26,5 +26,5 @@
                                                                                                                         
                                                                                                                         
                                                                       12 services · 8 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down                
+  o  browse   r  restart   u  up   s  stop   space  mark   :  command   l  logs   U  up all   S  start   ctrl+d  down   
   ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                         

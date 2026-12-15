@@ -9,12 +9,12 @@
 │   blog        ● running 2  /src/blog    compose.yaml                                                                    │ │                                                                          │
 │   infra       ● running 5  /src/infra   compose.yaml                                                                    │ │ Directory  /src/shop                                                     │
 │   legacy      ■ exited 2   /src/legacy  compose.yaml                                                                    │ │ Source     working directory                                             │
-│                                                                                                                         │ │ Files      compose.yaml                                                  │
-│                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮                                                             │
+│                                                             ╭─ keys · projects ────────────────────────────────────── ? or esc closes ─╮ompose.yaml                                                  │
 │                                                             │ Actions                                                                  │                                                             │
 │                                                             │  ⏎   l   right   Open the project, directory or Compose file             │                                                             │
 │                                                             │  o               Browse the file system for a Compose file or project    │                                                             │
 │                                                             │  s               Stop the containers, keeping them (stop)                │                                                             │
+│                                                             │  :               Command line (ctrl+p too): any command, CLI shown       │                                                             │
 │                                                             │  U               Create and start the whole project (up -d)              │                                                             │
 │                                                             │  S               Start the stopped containers (start)                    │                                                             │
 │                                                             │  ctrl+d          Bring the project down, after a confirmation (down)     │                                                             │
@@ -47,4 +47,4 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                              4 projects 
-  ⏎  open   o  browse   s  stop   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                                                                   
+  ⏎  open   o  browse   s  stop   :  command   U  up all   S  start   ctrl+d  down   ctrl+r  reload  │   j/k  move   G  end  │   ?  help   q  quit                                                      

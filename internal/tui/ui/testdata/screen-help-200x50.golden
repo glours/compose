@@ -5,14 +5,14 @@
 │ ▸ api      ✗ running  unhealthy  1/1   8080→8080    shop-api                                                            │ │                                                                          │
 │   cache    ✔ running  healthy    1/1   -            shop-cache                                                          │ │ Replicas     1 running of 1                                              │
 │   db       ✔ running  healthy    1/1   -            shop-db                                                             │ │ Ports        8080→8080                                                   │
-│   mail     ● running  -          1/1   8025→8025    shop-mail                                                           │ │ Image        shop-api                                                    │
-│   proxy    ✔ running  healthy    1/1   80,443       shop-pro╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮ yes                                                         │
-│   queue    ✔ running  healthy    1/1   15672→15672  shop-que│ Actions                                                                  │ yes                                                         │
-│   web      ✔ running  healthy    1/1   3000→3000    shop-web│  o          Browse the file system for a Compose file or project         │                                                             │
-│   worker   ● running  -          2/2   -            shop-wor│  r          Restart the service                                          │                                                             │
-│                                                             │  u          Create and start the service (up -d <service>)               │nning                                                        │
-│                                                             │  s          Stop the containers, keeping them (stop)                     │                                                             │
+│   mail     ● running  -          1/1   8025→8025    shop-mai╭─ keys · services ────────────────────────────────────── ? or esc closes ─╮ shop-api                                                    │
+│   proxy    ✔ running  healthy    1/1   80,443       shop-pro│ Actions                                                                  │ yes                                                         │
+│   queue    ✔ running  healthy    1/1   15672→15672  shop-que│  o          Browse the file system for a Compose file or project         │ yes                                                         │
+│   web      ✔ running  healthy    1/1   3000→3000    shop-web│  r          Restart the service                                          │                                                             │
+│   worker   ● running  -          2/2   -            shop-wor│  u          Create and start the service (up -d <service>)               │                                                             │
+│                                                             │  s          Stop the containers, keeping them (stop)                     │nning                                                        │
 │                                                             │  space      Mark the service: actions apply to the marked (esc clears)   │                                                             │
+│                                                             │  :          Command line (ctrl+p too): any command, CLI shown            │                                                             │
 │                                                             │  l          Follow the logs of the service                               │                                                             │
 │                                                             │  U          Create and start the whole project (up -d)                   │                                                             │
 ╰─────────────────────────────────────────────────────────────│  S          Start the stopped containers (start)                         │─────────────────────────────────────────────────────────────╯
@@ -45,6 +45,6 @@
                                                                                                                                                                                                         
                                                                                                                                                                                                         
                                                                                                                                                                                                         
-                                                                                                                                                                                                        
                                                                                                                                                        8 services · 9 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back   ?  help   q  quit
+  o  browse   r  restart   u  up   s  stop   space  mark   :  command   l  logs   U  up all   S  start   ctrl+d  down   ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back       
+  ?  help   q  quit                                                                                                                                                                                     

@@ -55,36 +55,36 @@ no fuzzy-matching dependency (substring match).
 | [`config`](#docker-compose-config) | ○ planned | view | planned: services · y · :config | 0 | 0 | 18 | 1 |
 | [`cp`](#docker-compose-cp) | ○ planned | self | planned: containers · :cp | 0 | 0 | 4 | 0 |
 | [`create`](#docker-compose-create) | ○ planned | sdk | planned: :create | 0 | 0 | 8 | 1 |
-| [`down`](#docker-compose-down) | ◐ partial | sdk | projects/services · ctrl+d | 2 | 0 | 2 | 0 |
+| [`down`](#docker-compose-down) | ◐ partial | sdk | projects/services · ctrl+d · :down | 2 | 0 | 2 | 0 |
 | [`events`](#docker-compose-events) | ○ planned | view | planned: :events | 0 | 0 | 3 | 0 |
 | [`exec`](#docker-compose-exec) | ○ planned | handoff | planned: services/containers · e · :exec | 0 | 0 | 7 | 0 |
 | [`export`](#docker-compose-export) | ○ planned | self | planned: containers · :export | 0 | 0 | 2 | 0 |
 | [`images`](#docker-compose-images) | ○ planned | view | planned: :images | 0 | 0 | 0 | 2 |
 | [`kill`](#docker-compose-kill) | ○ planned | sdk | planned: services · ctrl+k · :kill | 0 | 0 | 2 | 0 |
-| [`logs`](#docker-compose-logs) | ◐ partial | view | services · l | 1 | 0 | 5 | 2 |
-| [`ls`](#docker-compose-ls) | ◐ partial | view | projects view | 0 | 0 | 2 | 2 |
+| [`logs`](#docker-compose-logs) | ✔ covered | view | services · l · :logs | 6 | 0 | 0 | 2 |
+| [`ls`](#docker-compose-ls) | ◐ partial | view | projects view · :ls | 0 | 0 | 2 | 2 |
 | [`pause`](#docker-compose-pause) | ○ planned | sdk | planned: services · p · :pause | 0 | 0 | 0 | 0 |
 | [`port`](#docker-compose-port) | ○ planned | view | planned: :port | 0 | 0 | 2 | 0 |
-| [`ps`](#docker-compose-ps) | ◐ partial | view | services view | 0 | 0 | 5 | 3 |
+| [`ps`](#docker-compose-ps) | ◐ partial | view | services view · :ps | 0 | 0 | 5 | 3 |
 | [`publish`](#docker-compose-publish) | ○ planned | self | planned: :publish | 0 | 0 | 4 | 1 |
 | [`pull`](#docker-compose-pull) | ○ planned | sdk | planned: services · :pull | 0 | 0 | 5 | 0 |
 | [`push`](#docker-compose-push) | ○ planned | sdk | planned: services · :push | 0 | 0 | 3 | 0 |
-| [`restart`](#docker-compose-restart) | ◐ partial | sdk | services · r | 0 | 0 | 2 | 0 |
+| [`restart`](#docker-compose-restart) | ✔ covered | sdk | services · r · :restart | 2 | 0 | 0 | 0 |
 | [`rm`](#docker-compose-rm) | ○ planned | sdk | planned: services · x · :rm | 0 | 1 | 2 | 0 |
-| [`run`](#docker-compose-run) | ◐ partial | handoff | jobs · t | 0 | 0 | 24 | 1 |
+| [`run`](#docker-compose-run) | ◐ partial | handoff | jobs · t · :run | 0 | 0 | 24 | 1 |
 | [`scale`](#docker-compose-scale) | ○ planned | sdk | planned: :scale | 0 | 0 | 1 | 0 |
-| [`start`](#docker-compose-start) | ◐ partial | sdk | services · S | 0 | 0 | 2 | 0 |
+| [`start`](#docker-compose-start) | ✔ covered | sdk | services · S · :start | 2 | 0 | 0 | 0 |
 | [`stats`](#docker-compose-stats) | ○ planned | view | planned: services · CPU/MEM columns · :stats | 0 | 1 | 3 | 2 |
-| [`stop`](#docker-compose-stop) | ◐ partial | sdk | services · s | 0 | 0 | 1 | 0 |
+| [`stop`](#docker-compose-stop) | ✔ covered | sdk | services · s · :stop | 1 | 0 | 0 | 0 |
 | [`top`](#docker-compose-top) | ○ planned | view | planned: :top | 0 | 0 | 0 | 0 |
 | [`tui`](#docker-compose-tui) | — n/a | none |  | 0 | 0 | 0 | 1 |
 | [`unpause`](#docker-compose-unpause) | ○ planned | sdk | planned: services · p · :unpause | 0 | 0 | 0 | 0 |
-| [`up`](#docker-compose-up) | ◐ partial | sdk | projects/services · U u b | 2 | 2 | 13 | 12 |
+| [`up`](#docker-compose-up) | ◐ partial | sdk | projects/services · U u b · :up | 2 | 2 | 13 | 12 |
 | [`version`](#docker-compose-version) | ○ planned | view | planned: :version | 0 | 0 | 1 | 1 |
 | [`volumes`](#docker-compose-volumes) | ○ planned | view | planned: :volumes | 0 | 0 | 0 | 2 |
 | [`wait`](#docker-compose-wait) | ○ planned | self | planned: :wait | 0 | 0 | 1 | 0 |
 | [`watch`](#docker-compose-watch) | ○ planned | sdk | planned: projects/services · W · :watch | 0 | 0 | 3 | 0 |
-| **44 commands** | | | | **8** | **7** | **163** | **38** |
+| **44 commands** | | | | **18** | **7** | **153** | **38** |
 
 ✔ covered · ◐ partial · ○ planned (iteration) · — not applicable in a TUI (the classic command is named)
 
@@ -311,7 +311,7 @@ CLI shown: `docker compose -p shop create --build api`
 
 ### docker compose down
 
-◐ **partial** · mechanism `sdk` · scope project · risk destructive · projects/services · ctrl+d · journey J6
+◐ **partial** · mechanism `sdk` · scope project · risk destructive · projects/services · ctrl+d · :down · journey J6
 
 CLI shown: `docker compose -p shop down --volumes --remove-orphans`
 
@@ -385,24 +385,24 @@ CLI shown: `docker compose -p shop kill -s SIGTERM api`
 
 ### docker compose logs
 
-◐ **partial** · mechanism `view` · scope services · risk read · services · l · journey J3
+✔ **covered** · mechanism `view` · scope services · risk read · services · l · :logs · journey J3
 
 CLI shown: `docker compose -p shop logs -f api db`
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
 | `-f, --follow` | bool | ✔ |  |
-| `--index` | int | ○ I1 |  |
+| `--index` | int | ✔ |  |
 | `--no-color` | bool | — | the logs view colours by service; NO_COLOR at launch. Classic: `docker compose logs --no-color` |
 | `--no-log-prefix` | bool | — | the logs view always shows the service column. Classic: `docker compose logs --no-log-prefix` |
-| `--since` | text | ○ I1 |  |
-| `-n, --tail` | text | ○ I1 |  |
-| `-t, --timestamps` | bool | ○ I1 |  |
-| `--until` | text | ○ I1 |  |
+| `--since` | text | ✔ |  |
+| `-n, --tail` | text | ✔ |  |
+| `-t, --timestamps` | bool | ✔ |  |
+| `--until` | text | ✔ |  |
 
 ### docker compose ls
 
-◐ **partial** · mechanism `view` · scope none · risk read · projects view · journey J7
+◐ **partial** · mechanism `view` · scope none · risk read · projects view · :ls · journey J7
 
 CLI shown: `docker compose ls --all`
 
@@ -434,7 +434,7 @@ CLI shown: `docker compose -p shop port api 8080`
 
 ### docker compose ps
 
-◐ **partial** · mechanism `view` · scope project · risk read · services view · journey J7
+◐ **partial** · mechanism `view` · scope project · risk read · services view · :ps · journey J7
 
 CLI shown: `docker compose -p shop ps --all`
 
@@ -493,14 +493,14 @@ CLI shown: `docker compose -p shop push api`
 
 ### docker compose restart
 
-◐ **partial** · mechanism `sdk` · scope services · risk recoverable · services · r · journey J4
+✔ **covered** · mechanism `sdk` · scope services · risk recoverable · services · r · :restart · journey J4
 
 CLI shown: `docker compose -p shop restart api`
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
-| `--no-deps` | bool | ○ I1 |  |
-| `-t, --timeout` | int | ○ I1 |  |
+| `--no-deps` | bool | ✔ |  |
+| `-t, --timeout` | int | ✔ |  |
 
 ### docker compose rm
 
@@ -516,7 +516,7 @@ CLI shown: `docker compose -p shop rm --stop --volumes api`
 
 ### docker compose run
 
-◐ **partial** · mechanism `handoff` · scope services,jobs · risk recoverable · jobs · t · journey J9
+◐ **partial** · mechanism `handoff` · scope services,jobs · risk recoverable · jobs · t · :run · journey J9
 
 CLI shown: `docker compose -p shop run -T seed`
 
@@ -562,14 +562,14 @@ CLI shown: `docker compose -p shop scale worker=3`
 
 ### docker compose start
 
-◐ **partial** · mechanism `sdk` · scope services · risk recoverable · services · S · journey J8
+✔ **covered** · mechanism `sdk` · scope services · risk recoverable · services · S · :start · journey J8
 
 CLI shown: `docker compose -p shop start api`
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
-| `--wait` | bool | ○ I1 |  |
-| `--wait-timeout` | int | ○ I1 |  |
+| `--wait` | bool | ✔ |  |
+| `--wait-timeout` | int | ✔ |  |
 
 ### docker compose stats
 
@@ -588,13 +588,13 @@ CLI shown: `docker compose -p shop stats --no-stream`
 
 ### docker compose stop
 
-◐ **partial** · mechanism `sdk` · scope services · risk recoverable · services · s · journey J8
+✔ **covered** · mechanism `sdk` · scope services · risk recoverable · services · s · :stop · journey J8
 
 CLI shown: `docker compose -p shop stop api`
 
 | Flag | Type | Status | Note |
 |---|---|---|---|
-| `-t, --timeout` | int | ○ I1 |  |
+| `-t, --timeout` | int | ✔ |  |
 
 ### docker compose top
 
@@ -622,7 +622,7 @@ CLI shown: `docker compose -p shop unpause api`
 
 ### docker compose up
 
-◐ **partial** · mechanism `sdk` · scope project,services · risk disruptive · projects/services · U u b · journey J1
+◐ **partial** · mechanism `sdk` · scope project,services · risk disruptive · projects/services · U u b · :up · journey J1
 
 CLI shown: `docker compose -p shop up -d --build api`
 

@@ -132,7 +132,7 @@ var Commands = []Command{
 		{Name: "scale", Short: "", Kind: List, Status: Planned, Iter: "I3"},
 		{Name: "yes", Short: "y", Kind: Bool, Status: NotApplicable, Note: "Compose's questions are answered in the TUI dialog (prompt bridge)"},
 	}},
-	{ID: "down", Mech: Sdk, Scope: "project", Risk: Destructive, Status: Covered, Iter: "I3", Where: "projects/services · ctrl+d", Journey: "J6", CLI: "docker compose -p shop down --volumes --remove-orphans", Note: "", Flags: []Flag{
+	{ID: "down", Mech: Sdk, Scope: "project", Risk: Destructive, Status: Covered, Iter: "", Where: "projects/services · ctrl+d · :down", Journey: "J6", CLI: "docker compose -p shop down --volumes --remove-orphans", Note: "", Flags: []Flag{
 		{Name: "remove-orphans", Short: "", Kind: Bool, Status: Covered},
 		{Name: "rmi", Short: "", Kind: Choice, Choices: []string{"local", "all"}, Status: Planned, Iter: "I3"},
 		{Name: "timeout", Short: "t", Kind: Int, Default: "0", Status: Planned, Iter: "I3"},
@@ -164,17 +164,17 @@ var Commands = []Command{
 		{Name: "remove-orphans", Short: "", Kind: Bool, Status: Planned, Iter: "I3"},
 		{Name: "signal", Short: "s", Kind: Choice, Choices: []string{"SIGKILL", "SIGTERM", "SIGINT", "SIGHUP", "SIGUSR1"}, Default: "SIGKILL", Status: Planned, Iter: "I3"},
 	}},
-	{ID: "logs", Mech: View, Scope: "services", Risk: Read, Status: Covered, Iter: "I1", Where: "services · l", Journey: "J3", CLI: "docker compose -p shop logs -f api db", Note: "", Flags: []Flag{
+	{ID: "logs", Mech: View, Scope: "services", Risk: Read, Status: Covered, Iter: "", Where: "services · l · :logs", Journey: "J3", CLI: "docker compose -p shop logs -f api db", Note: "", Flags: []Flag{
 		{Name: "follow", Short: "f", Kind: Bool, Status: Covered},
-		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Planned, Iter: "I1"},
+		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Covered},
 		{Name: "no-color", Short: "", Kind: Bool, Status: NotApplicable, Note: "the logs view colours by service; NO_COLOR at launch. Classic: `docker compose logs --no-color`"},
 		{Name: "no-log-prefix", Short: "", Kind: Bool, Status: NotApplicable, Note: "the logs view always shows the service column. Classic: `docker compose logs --no-log-prefix`"},
-		{Name: "since", Short: "", Kind: Text, Status: Planned, Iter: "I1"},
-		{Name: "tail", Short: "n", Kind: Text, Default: "all", Status: Planned, Iter: "I1"},
-		{Name: "timestamps", Short: "t", Kind: Bool, Status: Planned, Iter: "I1"},
-		{Name: "until", Short: "", Kind: Text, Status: Planned, Iter: "I1"},
+		{Name: "since", Short: "", Kind: Text, Status: Covered},
+		{Name: "tail", Short: "n", Kind: Text, Default: "all", Status: Covered},
+		{Name: "timestamps", Short: "t", Kind: Bool, Status: Covered},
+		{Name: "until", Short: "", Kind: Text, Status: Covered},
 	}},
-	{ID: "ls", Mech: View, Scope: "none", Risk: Read, Status: Covered, Iter: "I2", Where: "projects view", Journey: "J7", CLI: "docker compose ls --all", Note: "the projects view is ls", Flags: []Flag{
+	{ID: "ls", Mech: View, Scope: "none", Risk: Read, Status: Covered, Iter: "", Where: "projects view · :ls", Journey: "J7", CLI: "docker compose ls --all", Note: "the projects view is ls", Flags: []Flag{
 		{Name: "all", Short: "a", Kind: Bool, Status: Planned, Iter: "I2"},
 		{Name: "filter", Short: "", Kind: Text, Status: Planned, Iter: "I2"},
 		{Name: "format", Short: "", Kind: Choice, Choices: []string{"table", "json"}, Default: "table", Status: NotApplicable, Note: "scripting flag. Classic: `docker compose ls --format json`"},
@@ -185,7 +185,7 @@ var Commands = []Command{
 		{Name: "index", Short: "", Kind: Int, Default: "0", Status: Planned, Iter: "I4"},
 		{Name: "protocol", Short: "", Kind: Choice, Choices: []string{"tcp", "udp"}, Default: "tcp", Status: Planned, Iter: "I2"},
 	}},
-	{ID: "ps", Mech: View, Scope: "project", Risk: Read, Status: Covered, Iter: "I2", Where: "services view", Journey: "J7", CLI: "docker compose -p shop ps --all", Note: "the services view is ps; `:ps` shows the raw CLI output", Flags: []Flag{
+	{ID: "ps", Mech: View, Scope: "project", Risk: Read, Status: Covered, Iter: "", Where: "services view · :ps", Journey: "J7", CLI: "docker compose -p shop ps --all", Note: "the services view is ps; `:ps` shows the raw CLI output", Flags: []Flag{
 		{Name: "all", Short: "a", Kind: Bool, Status: Planned, Iter: "I2"},
 		{Name: "filter", Short: "", Kind: Text, Status: Planned, Iter: "I2"},
 		{Name: "format", Short: "", Kind: Text, Status: NotApplicable, Note: "scripting flag; the viewer is for humans. Classic: `docker compose ps --format json`"},
@@ -214,16 +214,16 @@ var Commands = []Command{
 		{Name: "include-deps", Short: "", Kind: Bool, Status: Planned, Iter: "I5"},
 		{Name: "quiet", Short: "q", Kind: Bool, Status: Planned, Iter: "I5"},
 	}},
-	{ID: "restart", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "I1", Where: "services · r", Journey: "J4", CLI: "docker compose -p shop restart api", Note: "", Flags: []Flag{
-		{Name: "no-deps", Short: "", Kind: Bool, Status: Planned, Iter: "I1"},
-		{Name: "timeout", Short: "t", Kind: Int, Default: "0", Status: Planned, Iter: "I1"},
+	{ID: "restart", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "", Where: "services · r · :restart", Journey: "J4", CLI: "docker compose -p shop restart api", Note: "", Flags: []Flag{
+		{Name: "no-deps", Short: "", Kind: Bool, Status: Covered},
+		{Name: "timeout", Short: "t", Kind: Int, Default: "0", Status: Covered},
 	}},
 	{ID: "rm", Mech: Sdk, Scope: "services", Risk: Destructive, Status: Planned, Iter: "I3", Where: "services · x · :rm", Journey: "", CLI: "docker compose -p shop rm --stop --volumes api", Note: "", Flags: []Flag{
 		{Name: "force", Short: "f", Kind: Bool, Status: Partial, Note: "answered by the TUI's own confirmation dialog"},
 		{Name: "stop", Short: "s", Kind: Bool, Status: Planned, Iter: "I3"},
 		{Name: "volumes", Short: "v", Kind: Bool, Status: Planned, Iter: "I3"},
 	}},
-	{ID: "run", Mech: Handoff, Scope: "services,jobs", Risk: Recoverable, Status: Covered, Iter: "I6", Where: "jobs · t", Journey: "J9", CLI: "docker compose -p shop run -T seed", Note: "jobs run detached with -T today; interactive run is a hand-off (I6)", Flags: []Flag{
+	{ID: "run", Mech: Handoff, Scope: "services,jobs", Risk: Recoverable, Status: Covered, Iter: "", Where: "jobs · t · :run", Journey: "J9", CLI: "docker compose -p shop run -T seed", Note: "jobs run detached with -T today; interactive run is a hand-off (I6)", Flags: []Flag{
 		{Name: "build", Short: "", Kind: Bool, Status: Planned, Iter: "I6"},
 		{Name: "cap-add", Short: "", Kind: List, Status: Planned, Iter: "I6"},
 		{Name: "cap-drop", Short: "", Kind: List, Status: Planned, Iter: "I6"},
@@ -253,9 +253,9 @@ var Commands = []Command{
 	{ID: "scale", Mech: Sdk, Scope: "services", Risk: Disruptive, Status: Planned, Iter: "I3", Where: ":scale", Journey: "", CLI: "docker compose -p shop scale worker=3", Note: "", Flags: []Flag{
 		{Name: "no-deps", Short: "", Kind: Bool, Status: Planned, Iter: "I3"},
 	}},
-	{ID: "start", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "I1", Where: "services · S", Journey: "J8", CLI: "docker compose -p shop start api", Note: "", Flags: []Flag{
-		{Name: "wait", Short: "", Kind: Bool, Status: Planned, Iter: "I1"},
-		{Name: "wait-timeout", Short: "", Kind: Int, Default: "0", Status: Planned, Iter: "I1"},
+	{ID: "start", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "", Where: "services · S · :start", Journey: "J8", CLI: "docker compose -p shop start api", Note: "", Flags: []Flag{
+		{Name: "wait", Short: "", Kind: Bool, Status: Covered},
+		{Name: "wait-timeout", Short: "", Kind: Int, Default: "0", Status: Covered},
 	}},
 	{ID: "stats", Mech: View, Scope: "project", Risk: Read, Status: Planned, Iter: "I8", Where: "services · CPU/MEM columns · :stats", Journey: "", CLI: "docker compose -p shop stats --no-stream", Note: "", Flags: []Flag{
 		{Name: "aggregate", Short: "", Kind: Bool, Status: Planned, Iter: "I8"},
@@ -265,15 +265,15 @@ var Commands = []Command{
 		{Name: "no-stream", Short: "", Kind: Bool, Status: Partial, Note: "the viewer refreshes by itself; the snapshot is the same data"},
 		{Name: "no-trunc", Short: "", Kind: Bool, Status: NotApplicable, Note: "the TUI never truncates what the terminal can show"},
 	}},
-	{ID: "stop", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "I1", Where: "services · s", Journey: "J8", CLI: "docker compose -p shop stop api", Note: "", Flags: []Flag{
-		{Name: "timeout", Short: "t", Kind: Int, Default: "0", Status: Planned, Iter: "I1"},
+	{ID: "stop", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Covered, Iter: "", Where: "services · s · :stop", Journey: "J8", CLI: "docker compose -p shop stop api", Note: "", Flags: []Flag{
+		{Name: "timeout", Short: "t", Kind: Int, Default: "0", Status: Covered},
 	}},
 	{ID: "top", Mech: View, Scope: "services", Risk: Read, Status: Planned, Iter: "I2", Where: ":top", Journey: "", CLI: "docker compose -p shop top api", Note: "", Flags: []Flag{}},
 	{ID: "tui", Mech: None, Scope: "none", Risk: Read, Status: NotApplicable, Iter: "", Where: "", Journey: "", CLI: "docker compose tui", Note: "recursion: it is the TUI itself", Flags: []Flag{
 		{Name: "read-only", Short: "", Kind: Bool, Status: NotApplicable, Note: "the TUI itself"},
 	}},
 	{ID: "unpause", Mech: Sdk, Scope: "services", Risk: Recoverable, Status: Planned, Iter: "I3", Where: "services · p · :unpause", Journey: "", CLI: "docker compose -p shop unpause api", Note: "", Flags: []Flag{}},
-	{ID: "up", Mech: Sdk, Scope: "project,services", Risk: Disruptive, Status: Covered, Iter: "I3", Where: "projects/services · U u b", Journey: "J1", CLI: "docker compose -p shop up -d --build api", Note: "", Flags: []Flag{
+	{ID: "up", Mech: Sdk, Scope: "project,services", Risk: Disruptive, Status: Covered, Iter: "", Where: "projects/services · U u b · :up", Journey: "J1", CLI: "docker compose -p shop up -d --build api", Note: "", Flags: []Flag{
 		{Name: "abort-on-container-exit", Short: "", Kind: Bool, Status: NotApplicable, Note: "foreground-process semantics. Classic: `docker compose up --abort-on-container-exit`"},
 		{Name: "abort-on-container-failure", Short: "", Kind: Bool, Status: NotApplicable, Note: "foreground-process semantics. Classic: `docker compose up --abort-on-container-failure`"},
 		{Name: "always-recreate-deps", Short: "", Kind: Bool, Status: Planned, Iter: "I3"},

@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ ╭─ Command ──────────────────────────────────────────────── enter / esc ─╮ ─╮
+│  │ : restart --timeout 5 wor▏                                             │  │
+│ ▸│                                                                        │  │
+│  │ ▸ worker  service                                                      │  │
+│  │                                                                        │  │
+│  │ no service wor in shop                                                 │  │
+│  ╰────────────────────────────────────────────────────────────────────────╯  │
+│   queue    ✔ running  healthy    1/1   15672→15672  shop-queue               │
+│   web      ✔ running  healthy    1/1   3000→3000    shop-web                 │
+│   worker   ● running  -          2/2   -            shop-worker              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ api  ✗ running                                                               │
+│ Image  shop-api                                                              │
+│ Ports  8080→8080                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                               8 services · 9 containers  │  ✗ 1 need attention 
+  ⏎  run   tab  complete   ↑/↓  choose  │   esc  close                          

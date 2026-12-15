@@ -20,5 +20,5 @@
 │                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
                                                                      4 projects 
-  ⏎  open   o  browse   ctrl+r  reload  │   j/k  move   G  end  │   ?  help     
-  q  quit                                                                       
+  ⏎  open   o  browse   :  command   ctrl+r  reload  │   j/k  move   G  end     
+  ?  help   q  quit                                                             

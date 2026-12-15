@@ -7,24 +7,24 @@
 │   db       ✔ running│  u          Create and start the service (up -d <service>)               │                     │
 │   mail     ● running│  s          Stop the containers, keeping them (stop)                     │                     │
 │   proxy    ✔ running│  space      Mark the service: actions apply to the marked (esc clears)   │                     │
-│   queue    ✔ running│  l          Follow the logs of the service                               │                     │
-│   web      ✔ running│  U          Create and start the whole project (up -d)                   │                     │
-│   worker   ● running│  S          Start the stopped containers (start)                         │                     │
+│   queue    ✔ running│  :          Command line (ctrl+p too): any command, CLI shown            │                     │
+│   web      ✔ running│  l          Follow the logs of the service                               │                     │
+│   worker   ● running│  U          Create and start the whole project (up -d)                   │                     │
+│                     │  S          Start the stopped containers (start)                         │                     │
 │                     │  ctrl+d     Bring the project down, after a confirmation (down)          │                     │
 │                     │  ctrl+r     Load the compose files of the project again                  │                     │
 │                     │  b          Up with options: build, pull always, no build                │                     │
 │                     │  t          Run the job now, or run a one-shot service again             │                     │
-│                     │  1-9        Mark the Nth row of the screen (1-9)                         │                     │
-╰─────────────────────│  *          Mark every service, or none                                  │─────────────────────╯
-╭─ activity ──────────│                                                                          │ents and operations ─╮
-│ Nothing yet: contain│ Move                                                                     │                     │
+╰─────────────────────│  1-9        Mark the Nth row of the screen (1-9)                         │─────────────────────╯
+╭─ activity ──────────│  *          Mark every service, or none                                  │ents and operations ─╮
+│ Nothing yet: contain│                                                                          │                     │
+│                     │ Move                                                                     │                     │
 │                     │  j   ↓      Move down (logs: towards newer lines)                        │                     │
 │                     │  G   end    Jump to the last row (logs: and follow)                      │                     │
-│                     │  k   ↑      Move up (logs: towards older lines)                          │                     │
-╰─────────────────────│  g   home   Jump to the first row                                        │─────────────────────╯
+╰─────────────────────│  k   ↑      Move up (logs: towards older lines)                          │─────────────────────╯
+                      │  g   home   Jump to the first row                                        │                      
                       │  PgDn       Page down (PgUp: page up)                                    │                      
                       │                                                                          │                      
-                      │ Anywhere                                                                 │                      
                       ╰──────────────────────────────────────────────────────────────────────────╯│  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   space  mark   l  logs   U  up all   S  start   ctrl+d  down                
+  o  browse   r  restart   u  up   s  stop   space  mark   :  command   l  logs   U  up all   S  start   ctrl+d  down   
   ctrl+r  reload   b  build   t  run  │   j/k  move   G  end  │   esc  back   ?  help   q  quit                         

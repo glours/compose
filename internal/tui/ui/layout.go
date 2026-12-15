@@ -58,6 +58,8 @@ func (m Model) layout() layout {
 	}
 	if m.dlg != nil {
 		items = dialogBindings(m.dlg)
+	} else if m.pal != nil {
+		items = paletteBindings()
 	}
 	footer := footerLines(m.th, items, m.w, maxFooter)
 	l := layout{footer: footer, alert: m.alertSpec().on}

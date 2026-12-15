@@ -38,3 +38,12 @@ func TestActionCLI(t *testing.T) {
 		})
 	}
 }
+
+func TestActionCLIWithFlagsAndArgs(t *testing.T) {
+	a := Action{Verb: VerbRestart, Project: "shop", Services: []string{"api"}, Flags: []FlagValue{{"timeout", "5"}, {"no-deps", "true"}, {"quiet", "false"}}}
+	assert.Equal(t, a.CLI(), "docker compose -p shop restart --timeout 5 --no-deps api")
+	a = Action{Verb: "exec", Project: "shop", Services: []string{"api"}, Args: []string{"sh", "-c", "echo 'hi'"}}
+	assert.Equal(t, a.CLI(), `docker compose -p shop exec api sh -c 'echo '\''hi'\'''`)
+	v, ok := a.Flag("x")
+	assert.Assert(t, !ok && v == "")
+}

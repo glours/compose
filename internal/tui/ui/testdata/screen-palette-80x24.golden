@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ ╭─ Command ──────────────────────────────────────────────── enter / esc ─╮ ─╮
+│  │ : ▏                                                                    │  │
+│ ▸│                                                                        │  │
+│  │ ▸ down     projects/services · ctrl+d · :down                          │  │
+│  │   logs     services · l · :logs                                        │  │
+│  │   ls       projects view · :ls                                         │  │
+│  │   ps       services view · :ps                                         │  │
+│  │   restart  services · r · :restart                                     │  │
+│  │   run      jobs · t · :run                                             │  │
+│  │   start    services · S · :start                                       │  │
+│  │   stop     services · s · :stop                                        │  │
+│  │   … 31 more: keep typing                                               │  │
+│  │                                                                        │  │
+│  │ a docker compose command, flags as on the command line                 │  │
+│  ╰────────────────────────────────────────────────────────────────────────╯  │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ api  ✗ running                                                               │
+│ Image  shop-api                                                              │
+│ Ports  8080→8080                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                               8 services · 9 containers  │  ✗ 1 need attention 
+  ⏎  run   tab  complete   ↑/↓  choose  │   esc  close                          

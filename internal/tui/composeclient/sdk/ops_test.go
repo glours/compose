@@ -19,6 +19,7 @@ package sdk
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/compose-spec/compose-go/v2/types"
 	"gotest.tools/v3/assert"
@@ -35,6 +36,12 @@ type recorder struct {
 	upFor *types.Project
 	start *api.StartOptions
 	stop  *api.StopOptions
+	rest  *api.RestartOptions
+}
+
+func (r *recorder) Restart(_ context.Context, _ string, o api.RestartOptions) error {
+	r.rest = &o
+	return nil
 }
 
 func (r *recorder) Up(_ context.Context, p *types.Project, o api.UpOptions) error {
@@ -167,4 +174,25 @@ func TestDryRunWordsBecomeChanges(t *testing.T) {
 		{Service: "web", Container: "shop-web-1", Change: cc.Create},
 		{Service: "web", Container: "shop-web-2", Change: cc.Start},
 	})
+}
+
+// the flags typed in the command line reach the SDK options (the CLI shown is what runs).
+func TestRestartStopAndStartFlagsReachTheSDK(t *testing.T) {
+	rec := &recorder{}
+	c := opsClient(t, rec)
+	flags := func(fs ...string) []cc.FlagValue {
+		var out []cc.FlagValue
+		for i := 0; i+1 < len(fs); i += 2 {
+			out = append(out, cc.FlagValue{Name: fs[i], Value: fs[i+1]})
+		}
+		return out
+	}
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbRestart, Project: "shop", Services: []string{"api"}, Flags: flags("timeout", "7", "no-deps", "true")})))
+	assert.Assert(t, rec.rest.NoDeps && rec.rest.Timeout != nil && *rec.rest.Timeout == 7*time.Second)
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbRestart, Project: "shop", Services: []string{"api"}})))
+	assert.Assert(t, !rec.rest.NoDeps && rec.rest.Timeout == nil, "unset keeps the container's own timeout, like the CLI")
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStop, Project: "shop", Flags: flags("timeout", "0")})))
+	assert.Assert(t, rec.stop.Timeout != nil && *rec.stop.Timeout == 0, "--timeout 0 is a timeout of zero, not unset")
+	assert.NilError(t, drain(c.Run(t.Context(), cc.Action{Verb: cc.VerbStart, Project: "shop", Flags: flags("wait", "true", "wait-timeout", "30")})))
+	assert.Assert(t, rec.start.Wait && rec.start.WaitTimeout == 30*time.Second)
 }

@@ -1,0 +1,30 @@
+  ◆ compose  projects › shop › services  │ ~/shop  compose.yaml                   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention                                                  l  logs  r  restart 
+╭─ services ·╭─ Command ──────────────────────────────────────────────────────────────────── enter / esc ─╮── service ─╮
+│   SERVICE  │ : restart --bogus ▏                                                                        │            │
+│ ▸ api      │                                                                                            │            │
+│   cache    │ ▸ api     service                                                                          │            │
+│   db       │   cache   service                                                                          │            │
+│   mail     │   db      service                                                                          │            │
+│   proxy    │   mail    service                                                                          │            │
+│   queue    │   proxy   service                                                                          │            │
+│   web      │   queue   service                                                                          │            │
+│   worker   │   web     service                                                                          │            │
+│            │   worker  service                                                                          │            │
+│            │                                                                                            │            │
+│            │ unknown flag --bogus for restart (try --no-deps, --timeout)                                │            │
+│            ╰────────────────────────────────────────────────────────────────────────────────────────────╯            │
+│                                                                     │ │                                              │
+╰─────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────╯
+╭─ activity ─────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run show up here.                                               │
+│                                                                                                                      │
+│                                                                                                                      │
+│                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                                                                        
+                                                                       8 services · 9 containers  │  ✗ 1 need attention 
+  ⏎  run   tab  complete   ↑/↓  choose  │   esc  close                                                                  

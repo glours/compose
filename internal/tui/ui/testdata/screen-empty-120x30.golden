@@ -4,13 +4,13 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                                                                                                        
                              ╭─ projects ─────────────────────────────────────────────────╮                             
                              │ No Compose project found.                                  │                             
                              │ Nothing in ~/shop and no project on context desktop-linux. │                             
                              │                                                            │                             
                              │  o  browse                                                 │                             
                              │  s  stop                                                   │                             
+                             │  :  command                                                │                             
                              │  ?  help                                                   │                             
                              │  q  quit                                                   │                             
                              ╰────────────────────────────────────────────────────────────╯                             

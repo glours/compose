@@ -359,9 +359,12 @@ func (c *Client) Logs(ctx context.Context, project string, req cc.LogRequest) (<
 	ch := make(chan cc.LogLine, 512)
 	errc := make(chan error, 1)
 	consumer := &logConsumer{ctx: ctx, project: project, out: ch}
-	tail := req.Tail
-	if tail == 0 {
-		tail = 200
+	tail := strconv.Itoa(max(req.Tail, 0))
+	switch {
+	case req.Tail == 0:
+		tail = "200"
+	case req.Tail < 0:
+		tail = "all"
 	}
 	go func() {
 		var err error
@@ -369,9 +372,13 @@ func (c *Client) Logs(ctx context.Context, project string, req cc.LogRequest) (<
 			err = c.containerLogs(ctx, req, consumer)
 		} else {
 			err = c.read.Logs(ctx, project, consumer, api.LogOptions{
-				Services: req.Services,
-				Tail:     strconv.Itoa(tail),
-				Follow:   req.Follow,
+				Services:   req.Services,
+				Tail:       tail,
+				Follow:     req.Follow,
+				Since:      req.Since,
+				Until:      req.Until,
+				Index:      req.Index,
+				Timestamps: req.Timestamps,
 			})
 		}
 		if err != nil && ctx.Err() == nil {
@@ -463,11 +470,13 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 	}
 	switch a.Verb {
 	case cc.VerbRestart:
-		return svc.Restart(ctx, a.Project, api.RestartOptions{Project: model, Services: a.Services})
+		return svc.Restart(ctx, a.Project, api.RestartOptions{Project: model, Services: a.Services, Timeout: timeoutOf(a), NoDeps: flagOn(a, "no-deps")})
 	case cc.VerbStart:
-		return svc.Start(ctx, a.Project, api.StartOptions{Project: model, AttachTo: a.Services, Services: a.Services})
+		return svc.Start(ctx, a.Project, api.StartOptions{
+			Project: model, AttachTo: a.Services, Services: a.Services, Wait: flagOn(a, "wait") || flagSet(a, "wait-timeout"), WaitTimeout: seconds(a, "wait-timeout"),
+		})
 	case cc.VerbStop:
-		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services})
+		return svc.Stop(ctx, a.Project, api.StopOptions{Project: model, Services: a.Services, Timeout: timeoutOf(a)})
 	case cc.VerbUp:
 		return upOptions(model, a).run(ctx, svc)
 	case cc.VerbRun:
@@ -477,6 +486,36 @@ func (c *Client) run(ctx context.Context, a cc.Action, proc *opProcessor) error 
 	default:
 		return fmt.Errorf("unsupported action %q", a.Verb)
 	}
+}
+
+// flagOn is whether a switch of the action is on; flagSet whether a flag was given at all.
+func flagOn(a cc.Action, name string) bool {
+	v, ok := a.Flag(name)
+	return ok && v != "false"
+}
+
+func flagSet(a cc.Action, name string) bool {
+	_, ok := a.Flag(name)
+	return ok
+}
+
+// seconds reads a number-of-seconds flag; 0 when it is absent or not a number (the parser validates it).
+func seconds(a cc.Action, name string) time.Duration {
+	v, _ := a.Flag(name)
+	n, err := strconv.Atoi(v)
+	if err != nil || n < 0 {
+		return 0
+	}
+	return time.Duration(n) * time.Second
+}
+
+// timeoutOf is `--timeout`: unset keeps the container's own stop timeout, like the CLI (optionalTimeout).
+func timeoutOf(a cc.Action) *time.Duration {
+	if !flagSet(a, "timeout") {
+		return nil
+	}
+	d := seconds(a, "timeout")
+	return &d
 }
 
 // upRun is `docker compose up -d [services]` with the CLI's defaults (gap G8): detached (never

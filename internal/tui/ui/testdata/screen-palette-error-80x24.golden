@@ -1,0 +1,24 @@
+  ◆ compose  projects › shop › services   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention          l  logs  r  restart 
+╭─ ╭─ Command ──────────────────────────────────────────────── enter / esc ─╮ ─╮
+│  │ : restart --bogus ▏                                                    │  │
+│ ▸│                                                                        │  │
+│  │ ▸ api     service                                                      │  │
+│  │   cache   service                                                      │  │
+│  │   db      service                                                      │  │
+│  │   mail    service                                                      │  │
+│  │   proxy   service                                                      │  │
+│  │   queue   service                                                      │  │
+│  │   web     service                                                      │  │
+│  │   worker  service                                                      │  │
+│  │                                                                        │  │
+│  │ unknown flag --bogus for restart (try --no-deps, --timeout)            │  │
+│  ╰────────────────────────────────────────────────────────────────────────╯  │
+│                                                                              │
+│ ──────────────────────────────────────────────────────────────────────────── │
+│ api  ✗ running                                                               │
+│ Image  shop-api                                                              │
+│ Ports  8080→8080                                                             │
+╰──────────────────────────────────────────────────────────────────────────────╯
+                               8 services · 9 containers  │  ✗ 1 need attention 
+  ⏎  run   tab  complete   ↑/↓  choose  │   esc  close                          

@@ -57,6 +57,7 @@ const (
 	actMarkAll
 	actUpOptions
 	actRunJob
+	actPalette
 )
 
 // group orders the footer and the help: what you do, how you move, the rest.
@@ -143,6 +144,10 @@ var bindings = []binding{
 		ID: actRunJob, Keys: []string{"t"}, Cap: "t", Label: "run", Help: "Run the job now, or run a one-shot service again",
 		Views: []viewID{viewServices}, Group: groupAct, Prio: 2, Mutating: true,
 	},
+	{
+		ID: actPalette, Keys: []string{":", "ctrl+p"}, Cap: ":", Label: "command", HelpKeys: ":", Help: "Command line (ctrl+p too): any command, CLI shown",
+		Views: []viewID{viewProjects, viewServices, viewLogs}, Group: groupAct, Prio: 1,
+	},
 	{ID: actLogs, Keys: []string{"l"}, Cap: "l", Label: "logs", Help: "Follow the logs of the service", Views: []viewID{viewServices}, Group: groupAct, Prio: 1},
 	{ID: actFollow, Keys: []string{"s"}, Cap: "s", Label: "follow", Help: "Pause or resume following", Views: []viewID{viewLogs}, Group: groupAct, Prio: 1},
 	{ID: actBottom, Keys: []string{"G", "end"}, Cap: "G", Label: "end", Help: "Jump to the last row (logs: and follow)", Views: allViews, Group: groupNav, Prio: 2},
@@ -192,15 +197,17 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 	armed := m.quitArmed
 	m.quitArmed = false
 	switch {
-	case key == "ctrl+c", key == "q" && (m.runningOps() == 0 || armed) && m.dlg == nil:
+	case key == "ctrl+c", key == "q" && (m.runningOps() == 0 || armed) && m.dlg == nil && m.pal == nil:
 		m.quitting = true
 		return m, tea.Sequence(stopAllCmd(m.subs), tea.Quit)
+	case m.pal != nil && m.dlg == nil && m.w >= minWidth && m.h >= minHeight:
+		return m.paletteKey(k) // the command line has the keyboard
 	case m.dlg != nil:
 		if m.w < minWidth || m.h < minHeight {
 			return m, nil
 		}
 		return m.dialogKey(key) // the dialog has the keyboard
-	case key == "q":
+	case key == "q" && m.pal == nil:
 		// quitting cancels the running operation, which can leave a service half restarted.
 		m.quitArmed = true
 		return m.setFlash(flashWarn, "an operation is still running: press q again to abort it, or wait", ""), nil
@@ -224,6 +231,9 @@ func (m Model) handleKey(k tea.KeyPressMsg) (Model, tea.Cmd) {
 
 // dispatch performs an action in the current view; handled is false when the view has no use for it.
 func (m Model) dispatch(id actionID) (_ Model, _ tea.Cmd, handled bool) {
+	if id == actPalette {
+		return m.openPalette(), nil, true
+	}
 	if id == actHelp {
 		m.help, m.helpOff = true, 0
 		return m, nil, true
@@ -395,10 +405,17 @@ func (m Model) openLogs() (Model, tea.Cmd) {
 	if len(targets) == 0 {
 		return m, nil
 	}
+	return m.openLogsFor(targets, cc.LogRequest{Services: targets, Tail: 200, Follow: true})
+}
+
+// openLogsFor opens the logs view on a request; the runs of a job are not part of the services' logs (gap G27).
+func (m Model) openLogsFor(targets []string, req cc.LogRequest) (Model, tea.Cmd) {
 	m = m.newLogs(targets)
+	if m.view() == viewLogs {
+		m.stack = slices.Clone(m.stack[:len(m.stack)-1])
+	}
 	m.stack = append(slices.Clone(m.stack), viewLogs)
-	req := cc.LogRequest{Services: m.logs.targets, Tail: 200, Follow: true}
-	if runs := m.lastRuns(targets); len(runs) > 0 { // the runs of a job are not part of the services' logs (gap G27)
+	if runs := m.lastRuns(targets); len(runs) > 0 {
 		req = cc.LogRequest{Containers: runs, Tail: 200, Follow: false}
 	}
 	return m, startLogsCmd(m.client, m.subs, m.logsGen, m.project.Name, req, m.opts.LogInterval, 2000)
@@ -531,6 +548,11 @@ func (m Model) runJob() (Model, tea.Cmd) {
 	if !ok {
 		return m, nil
 	}
+	return m.runRow(r)
+}
+
+// runRow runs a job, or a one-shot service again.
+func (m Model) runRow(r serviceRow) (Model, tea.Cmd) {
 	a := cc.Action{Project: m.project.Name, Services: []string{r.Name}}
 	switch {
 	case r.Job && r.JobSpec.ManualDisabled:

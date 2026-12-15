@@ -1,0 +1,50 @@
+  ◆ compose  projects › shop › services  │ ~/shop  compose.yaml                                                                                                   context desktop-linux │ engine 29.0 ● 
+▌ ✗ api unhealthy · 1 of 8 services need attention                                                                                                                                  l  logs  r  restart 
+╭─ services · shop ──────────────────────────────────╭─ Command ──────────────────────────────────────────────────────────────────── enter / esc ─╮────────────────────────────────────────── service ─╮
+│   SERVICE  STATE      HEALTH     REPL  PORTS       │ : restart --bogus ▏                                                                        │y                                                   │
+│ ▸ api      ✗ running  unhealthy  1/1   8080→8080   │                                                                                            │                                                    │
+│   cache    ✔ running  healthy    1/1   -           │ ▸ api     service                                                                          │g of 1                                              │
+│   db       ✔ running  healthy    1/1   -           │   cache   service                                                                          │0                                                   │
+│   mail     ● running  -          1/1   8025→8025   │   db      service                                                                          │                                                    │
+│   proxy    ✔ running  healthy    1/1   80,443      │   mail    service                                                                          │                                                    │
+│   queue    ✔ running  healthy    1/1   15672→15672 │   proxy   service                                                                          │                                                    │
+│   web      ✔ running  healthy    1/1   3000→3000   │   queue   service                                                                          │                                                    │
+│   worker   ● running  -          2/2   -           │   web     service                                                                          │                                                    │
+│                                                    │   worker  service                                                                          │                                                    │
+│                                                    │                                                                                            │                                                    │
+│                                                    │ unknown flag --bogus for restart (try --no-deps, --timeout)                                │                                                    │
+│                                                    ╰────────────────────────────────────────────────────────────────────────────────────────────╯                                                    │
+│                                                                                                                         │ │                                                                          │
+╰─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯ ╰──────────────────────────────────────────────────────────────────────────╯
+╭─ activity ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────── events and operations ─╮
+│ Nothing yet: container events and the operations you run show up here.                                                                                                                               │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+│                                                                                                                                                                                                      │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                                                                        
+                                                                                                                                                       8 services · 9 containers  │  ✗ 1 need attention 
+  ⏎  run   tab  complete   ↑/↓  choose  │   esc  close                                                                                                                                                  

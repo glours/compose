@@ -189,10 +189,14 @@ type LogRequest struct {
 	// the services' logs: gap G27); Services is then ignored.
 	Containers []Container
 	Services   []string
-	// Tail is the number of lines to start from; 0 means the default (200).
+	// Tail is the number of lines to start from; 0 means the default (200), -1 all of them.
 	Tail   int
 	Follow bool
-	Since  time.Duration
+	// Since and Until are as the CLI takes them (a timestamp or a duration such as 10m); Index selects one replica
+	// (1-based, 0 all); Timestamps prefixes the lines with the time.
+	Since, Until string
+	Index        int
+	Timestamps   bool
 }
 
 // LogLine is one line of a container's logs.
@@ -215,6 +219,8 @@ const (
 	VerbDown    Verb = "down"
 	// VerbRun runs a job, or a service once, like `docker compose run`: a one-off container whose run is kept.
 	VerbRun Verb = "run"
+	// VerbLogs is not a mutation: it names the command of the command line that opens the logs.
+	VerbLogs Verb = "logs"
 )
 
 // Action is a mutation to perform.
@@ -229,6 +235,25 @@ type Action struct {
 	Build, Pull string
 	// ForceRecreate recreates the containers of the services (up --force-recreate): how a one-shot service runs again.
 	ForceRecreate bool
+	// Flags are the flags typed or chosen in a form, in the order of the command line; Args are the words after the
+	// services (a command to run, a path). The CLI shown is built from all of them.
+	Flags []FlagValue
+	Args  []string
+}
+
+// FlagValue is a flag of the CLI: Value is "true" for a switch that is on.
+type FlagValue struct {
+	Name, Value string
+}
+
+// Flag returns the value of a flag and whether it was given.
+func (a Action) Flag(name string) (string, bool) {
+	for _, f := range a.Flags {
+		if f.Name == name {
+			return f.Value, true
+		}
+	}
+	return "", false
 }
 
 // The values of Action.Build and Action.Pull.
@@ -268,7 +293,19 @@ func (a Action) CLI() string {
 	if a.Verb == VerbDown && a.RemoveOrphans {
 		parts = append(parts, "--remove-orphans")
 	}
+	for _, f := range a.Flags {
+		switch f.Value {
+		case "true", "":
+			parts = append(parts, "--"+f.Name)
+		case "false":
+		default:
+			parts = append(parts, "--"+f.Name, quote(f.Value))
+		}
+	}
 	parts = append(parts, a.Services...)
+	for _, w := range a.Args {
+		parts = append(parts, quote(w))
+	}
 	return strings.Join(parts, " ")
 }
 
@@ -371,4 +408,12 @@ const (
 type PlanItem struct {
 	Service, Container string
 	Change             Change
+}
+
+// quote shell-quotes a word only when it needs it, so that the CLI shown can be pasted.
+func quote(s string) string {
+	if s != "" && !strings.ContainsAny(s, " \t\"'\\$&;|<>*?()`") {
+		return s
+	}
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }

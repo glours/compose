@@ -18,7 +18,7 @@
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│                                                                              │
 ╰──────────────────────────────────────────────────────────────────────────────╯
                                                            FOLLOW ●   │  1 line 
-  s  follow  │   j/k  move   G  end  │   esc  back   ?  help   q  quit          
+  :  command   s  follow  │   j/k  move   G  end  │   esc  back   ?  help       
+  q  quit                                                                       

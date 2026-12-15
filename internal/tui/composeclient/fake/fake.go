@@ -42,6 +42,7 @@ type Client struct {
 	containers []cc.Container
 	events     []*sub[cc.Event]
 	logs       []*logSub
+	logReqs    []cc.LogRequest
 	history    []cc.LogLine
 	actions    []cc.Action
 	psCalls    int
@@ -299,8 +300,18 @@ func (c *Client) Events(ctx context.Context, _ string, _ time.Time) (<-chan cc.E
 	return s.ch, s.errc
 }
 
+// LogRequests are the log requests received, in order.
+func (c *Client) LogRequests() []cc.LogRequest {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.logReqs)
+}
+
 // Logs implements ComposeClient.
 func (c *Client) Logs(ctx context.Context, _ string, req cc.LogRequest) (<-chan cc.LogLine, <-chan error) {
+	c.mu.Lock()
+	c.logReqs = append(c.logReqs, req)
+	c.mu.Unlock()
 	for _, ct := range req.Containers { // the runs of a job: its lines are tagged with the job's name
 		req.Services = append(req.Services, ct.Service)
 	}

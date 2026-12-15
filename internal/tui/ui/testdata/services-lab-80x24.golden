@@ -20,5 +20,5 @@
 │ Ports  -                                                                     │
 ╰──────────────────────────────────────────────────────────────────────────────╯
                               12 services · 8 containers  │  ✗ 1 need attention 
-  o  browse   r  restart   u  up   s  stop   space  mark   l  logs              
+  o  browse   r  restart   u  up   s  stop   space  mark   :  command   l  logs 
   j/k  move  │   esc  back   ?  help   q  quit                                  

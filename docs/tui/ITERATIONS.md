@@ -588,3 +588,34 @@ the CLI's own shell-outs.
   Every row is true today: what the TUI does now is ✔/◐, what comes next is ○ with its iteration.
 * **Verify**: the catalog tests (reference completeness both ways, well-formedness, generated doc up to date); lint.
 * **Grid**: documentation only; no change (Σ 34). **Decision**: keep, as the directive of the following iterations.
+
+#### I1 — the command line `:`: every command, its flags, the exact CLI
+
+* **Gap**: the single keys reach a dozen actions; nothing lists what the TUI can do, and nothing takes a flag
+  (`restart --timeout 5`, `logs --since 10m`). Discoverability is capped at 4.
+* **Hypothesis**: one generic entry point, driven by the matrix, makes every covered row reachable and discoverable,
+  and every later iteration only has to flip a row to run from it.
+* **Change**: `:` (or `ctrl+p`) opens a command line (`ui/cmdline.go`): a list of the commands filtered by what is typed
+  (covered ones first, planned ones dimmed with their iteration), tab completes the command, then its flags, then the
+  services, ↑/↓ choose, ↑ walks a history of 50, `enter` on a prefix completes instead of running something else. The
+  line is parsed against the matrix (`catalog.Parse`: quotes, `--flag value`, `--flag=value`, `-t 5`, `--`; a flag that
+  is not applicable or not yet available is refused with the reason and the classic command), and the exact CLI is shown
+  under the input before anything runs. Without service names it acts on the marked services or the row, like the keys
+  (`up` and `down` act on the project, like the command). `Action` carries `Flags` and `Args`, `CLI()` renders them, so
+  the CLI shown is built from what runs; the SDK honours `restart --no-deps/--timeout`, `stop --timeout`,
+  `start --wait/--wait-timeout`, `up --build/--no-build/--pull always`, `down --volumes/--remove-orphans` (through the
+  confirmation dialog, red and armed with `--volumes`) and all of `logs` (`--since --until --tail --index --timestamps -f`;
+  like the command it follows only with `-f`). `ls` and `ps` are the views. Read-only mode, an unreachable engine and
+  the "one heavy operation per project" rule gate it like the keys. Typing `q` in it does not quit; a question of
+  Compose that arrives while it is open gets its default answer instead of a stray keystroke.
+* **Verify**: unit tests for the tokenizer, the parser (errors with their reasons), the lookup and the match; 14 tests of the command line
+  on the fake (flags reach the action and the CLI, defaults to marks, refusals, read-only, down confirmation, logs flags, completion, history,
+  prompts); an SDK test that the flags reach the options; a test that every command the matrix calls covered runs from
+  the command line; goldens of the list, a typed line and an error at 80×24, 120×30 and 200×50 (frame size, colour
+  profiles and ASCII come with the scenarios). Real stack (lab project, tape `palette.tape`): `restart --timeout 2 web`
+  restarted the container for real (exit 137, "restart web done in 2.3s"), `logs --tail 3 --timestamps web` showed
+  timestamped lines, `restart --bogus` was refused with the list of flags, `down --volumes` opened the red dialog.
+* **Bug the tests found**: `q` typed in the command line quit the program (the quit key was tested before the open line).
+* **Grid before → after**: 2 discoverability 4 → 5 (one place lists everything, completes, explains why not, and shows
+  the CLI); 3 keystrokes unchanged (J1–J6 unaffected, the footer gains `:`). Σ 34 → **35**.
+* **Decision**: keep. Rows covered: restart/stop/start flags, logs flags, up/down flags already reachable, ls/ps views.

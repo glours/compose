@@ -170,6 +170,8 @@ type Model struct {
 	openSeq       uint64
 	help          bool
 	dlg           *dialog
+	pal           *palette
+	history       []string
 	key           tea.KeyPressMsg // the key being handled: the browser gives it to the file picker
 	helpOff       int
 	psPending     bool
