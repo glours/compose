@@ -428,7 +428,8 @@ Criteria stand at 4 where the harness is honest about a limit:
 
 * `q` during a running operation cancels it (no warning). One mutating
   operation runs at a time (K2), `W` waits for it too; a running watch is not
-  an operation, so `U`/`r`/`s` are not refused while one runs.
+  an operation, so `U`/`r`/`s` are not refused while one runs (nor while its
+  initial `up` is still in flight: accepted).
 * `targetOptions` does not carry `--project-directory` and `--insecure-registry`
   to projects opened from the list or the browser.
 * Probe timeout (3 s) also bounds the first connection probe: a very slow

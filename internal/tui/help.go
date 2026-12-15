@@ -42,7 +42,7 @@ func (m *Model) helpSections() []helpSection {
 	}
 	secs := []helpSection{
 		{"Services", []key.Binding{k.Up, k.Top, k.Mark, k.Enter, k.Problem}},
-		{"Actions", m.visible([]key.Binding{k.UpAll, k.Restart, k.Watch, k.DownAll})},
+		{"Actions", m.visible([]key.Binding{k.UpAll, k.Restart, k.Stop, k.Start, k.Watch, k.DownAll})},
 		{"Main panel", []key.Binding{k.TabNext, k.LogsTab, k.Follow, k.Back}},
 	}
 	if m.opts.ReadOnly {
@@ -76,6 +76,8 @@ var helpDescriptions = map[string]string{
 	"r":         "restart the marked services (or the one under the cursor)",
 	"r|refresh": "reload the list of projects",
 	"r|retry":   "retry the connection to the engine",
+	"s":         "stop the marked services (or the one under the cursor); containers stay",
+	"S":         "start the stopped ones (creates them with up -d if none exists)",
 	"W":         "start / stop watching files (docker compose watch)",
 	"D":         "down: stop and remove the project, with a confirmation",
 	"[ ]":       "switch the main panel between Logs and Health",

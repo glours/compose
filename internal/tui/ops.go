@@ -51,7 +51,7 @@ func (m *Model) startAction(a action) tea.Cmd {
 	m.forgetFailures(a.services)
 	m.opSeq++
 	id := m.opSeq
-	m.ops[id] = &op{id: id, verb: a.verb, services: a.services, busy: a.busy}
+	m.ops[id] = &op{id: id, verb: a.verb, services: a.services, busy: a.busy, running: m.runningIDs(a)}
 	if a.busy {
 		for _, s := range a.services {
 			m.busy[s]++
@@ -264,15 +264,20 @@ func (m *Model) needsCreate(targets []string) bool {
 	return false
 }
 
-// stopping reports whether an operation that stops containers is running.
-func (m *Model) stopping() bool {
-	for _, o := range m.ops {
-		switch o.verb {
-		case "stop", "down", "restart":
-			return true
+// runningIDs are the containers of a stopping operation's targets that are up.
+func (m *Model) runningIDs(a action) map[string]bool {
+	switch a.verb {
+	case "stop", "down", "restart":
+	default:
+		return nil
+	}
+	ids := map[string]bool{}
+	for id, c := range m.containers {
+		if c.State != "exited" && c.State != "created" && (len(a.services) == 0 || slices.Contains(a.services, c.Service)) {
+			ids[id] = true
 		}
 	}
-	return false
+	return ids
 }
 
 func (m *Model) running(verb string) bool {
@@ -530,7 +535,7 @@ func (m *Model) onOpDone(msg opDoneMsg) tea.Cmd {
 	delete(m.ops, msg.id)
 	switch o.verb {
 	case "stop", "down", "restart":
-		m.stopScope = stopScope{services: o.services, all: len(o.services) == 0, until: msg.at.Add(stopGrace)}
+		m.stopScope = stopScope{ids: o.running, until: msg.at.Add(stopGrace)}
 	}
 	if msg.err != nil {
 		m.failUnfinished(o, msg.err)

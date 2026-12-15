@@ -92,7 +92,7 @@ func TestSigkillDuringOurStopIsAStop(t *testing.T) {
 	die() // nobody asked: a crash
 	assert.Equal(t, rowOf(m, "web").State, client.Failed)
 	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{{Time: t0, Service: "web", ContainerID: "web1-id", Action: "start"}}})
-	m.ops[1] = &op{id: 1, verb: "stop"}
+	m.ops[1] = &op{id: 1, verb: "stop", running: map[string]bool{"web1-id": true}}
 	die()
 	assert.Equal(t, rowOf(m, "web").State, client.Stopped)
 	// started again: a later SIGKILL is a crash again
@@ -104,7 +104,7 @@ func TestSigkillDuringOurStopIsAStop(t *testing.T) {
 
 func TestSigkillExitReachingUsAfterTheStopEndedIsAStop(t *testing.T) {
 	m, _ := shopModel(t, 80, 24)
-	m.ops[1] = &op{id: 1, verb: "stop", services: []string{"web"}}
+	m.ops[1] = &op{id: 1, verb: "stop", services: []string{"web"}, running: map[string]bool{"web1-id": true}}
 	m.Update(opDoneMsg{id: 1, at: t0})
 	// the die event was lost (reconnect) or late: only the Ps says so
 	send(m, psMsg{cs: []client.Container{
@@ -113,6 +113,45 @@ func TestSigkillExitReachingUsAfterTheStopEndedIsAStop(t *testing.T) {
 	}, at: t0})
 	assert.Equal(t, rowOf(m, "web").State, client.Stopped)
 	assert.Equal(t, rowOf(m, "db").State, client.Failed, "not covered by that stop")
+}
+
+func TestOOMKilledBeforeTheStopStaysAFailure(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	// db was already dead (SIGKILL by the OOM killer) when the stack was stopped
+	send(m, psMsg{cs: []client.Container{
+		{ID: "web1-id", Name: "shop-web-1", Service: "web", State: "running"},
+		{ID: "db1-id", Name: "shop-db-1", Service: "db", State: "exited", ExitCode: 137},
+	}, at: t0})
+	m.ops[1] = &op{id: 1, verb: "down", running: m.runningIDs(action{verb: "down"})}
+	m.Update(opDoneMsg{id: 1, at: t0})
+	send(m, psMsg{cs: []client.Container{
+		{ID: "web1-id", Name: "shop-web-1", Service: "web", State: "exited", ExitCode: 137},
+		{ID: "db1-id", Name: "shop-db-1", Service: "db", State: "exited", ExitCode: 137},
+	}, at: t0})
+	assert.Equal(t, rowOf(m, "web").State, client.Stopped)
+	assert.Equal(t, rowOf(m, "db").State, client.Failed)
+}
+
+func TestLateDieOfOurStopMakesNoNoise(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.ops[1] = &op{id: 1, verb: "stop", running: map[string]bool{"web1-id": true}}
+	m.Update(opDoneMsg{id: 1, at: t0})
+	before := len(m.activity)
+	send(m, eventsMsg{gen: m.evGen, batch: []client.Event{
+		{Time: t0, Service: "web", ContainerID: "web1-id", Action: "die", Attrs: map[string]string{"exitCode": "137"}},
+	}})
+	for _, a := range m.activity[before:] {
+		assert.Assert(t, !strings.Contains(a.Text, "exited (137)"), a.Text)
+	}
+	assert.Equal(t, rowOf(m, "web").State, client.Stopped)
+}
+
+func TestStaleStopMarksArePrunedByPs(t *testing.T) {
+	m, _ := shopModel(t, 80, 24)
+	m.stoppedByUs["web1-id"] = true
+	m.stoppedByUs["gone-id"] = true
+	send(m, psMsg{cs: []client.Container{{ID: "web1-id", Name: "shop-web-1", Service: "web", State: "running"}}, at: t0})
+	assert.Equal(t, len(m.stoppedByUs), 0)
 }
 
 func TestCreatedContainerIsNotStarting(t *testing.T) {

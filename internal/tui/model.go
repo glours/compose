@@ -124,18 +124,20 @@ type op struct {
 	busy     bool
 	// outcome is the strongest final event of each container (by resource id).
 	outcome map[string]string
+	// running are the containers that were up when a stopping operation began:
+	// only their SIGKILL exits are ours.
+	running map[string]bool
 	// working holds the resources whose last event is not final, and layers
 	// the pull progress of each image by layer.
 	working map[string]string
 	layers  map[string]map[string]int
 }
 
-// stopScope is the set of services a finished stopping operation covered, until
-// a deadline (all: the whole project).
+// stopScope is the set of containers a finished stopping operation stopped, until
+// a deadline.
 type stopScope struct {
-	services []string
-	all      bool
-	until    time.Time
+	ids   map[string]bool
+	until time.Time
 }
 
 // stopGrace is how long after a stop its SIGKILL exits still count as stops.

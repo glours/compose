@@ -18,7 +18,6 @@ package tui
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -205,9 +204,28 @@ func (m *Model) onPs(msg psMsg) tea.Cmd {
 		m.containers[c.ID] = c
 	}
 	m.loaded = true
+	for id := range m.stoppedByUs { // a dropped start or destroy event must not leave a stale mark
+		if c, ok := m.containers[id]; !ok || c.State != "exited" {
+			delete(m.stoppedByUs, id)
+		}
+	}
 	m.markStopped()
 	m.rebuild()
 	return nil
+}
+
+// ourStop reports whether a stop of ours, running or just ended, covers the
+// container.
+func (m *Model) ourStop(id string) bool {
+	for _, o := range m.ops {
+		switch o.verb {
+		case "stop", "down", "restart":
+			if o.running[id] {
+				return true
+			}
+		}
+	}
+	return m.now.Before(m.stopScope.until) && m.stopScope.ids[id]
 }
 
 // markStopped reads the SIGKILL exits of the services our last stop covered
@@ -218,7 +236,7 @@ func (m *Model) markStopped() {
 		return
 	}
 	for id, c := range m.containers {
-		if c.State == "exited" && c.ExitCode == 137 && (sc.all || slices.Contains(sc.services, c.Service)) {
+		if c.State == "exited" && c.ExitCode == 137 && sc.ids[id] {
 			m.stoppedByUs[id] = true
 		}
 	}
@@ -381,7 +399,7 @@ func (m *Model) applyEvent(e client.Event) bool {
 		delete(m.detailErr, c.ID)
 		c.State = "exited"
 		c.ExitCode, _ = strconv.Atoi(e.Attrs["exitCode"])
-		if c.ExitCode == 137 && m.stopping() {
+		if c.ExitCode == 137 && m.ourStop(c.ID) {
 			m.stoppedByUs[c.ID] = true
 		}
 		m.noteDie(c, e)
@@ -411,7 +429,8 @@ func (m *Model) applyEvent(e client.Event) bool {
 
 func (m *Model) noteDie(c client.Container, e client.Event) {
 	// containers stopped by an operation of ours exit by signal: not news
-	if c.ExitCode != 0 && c.ExitCode != 143 && c.ExitCode != 130 && len(m.ops) == 0 {
+	signalStop := c.ExitCode == 143 || c.ExitCode == 130 || (c.ExitCode == 137 && m.ourStop(c.ID))
+	if c.ExitCode != 0 && !signalStop && len(m.ops) == 0 {
 		m.pushActivity(activity{At: e.Time, Verb: "event", Status: client.OpError, Text: fmt.Sprintf("%s exited (%d)", c.Name, c.ExitCode)})
 	}
 }

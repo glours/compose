@@ -1,16 +1,17 @@
- ◆ Compose Deck  shop  1✗ 5✔ 2●                    watch: off   ● engine  14:02 
-▌ ╭─ Help ───────────────────────────────────────────────────────────────────╮t 
-╭─│ Services                                                                 │─╮
-│▌│   jk    move the cursor (or scroll the logs)                             │ │
-│ │   g/G   jump to the top / bottom                                         │ │
+ ◆╭─ Help ───────────────────────────────────────────────────────────────────╮2 
+▌ │ Services                                                                 │t 
+╭─│   jk    move the cursor (or scroll the logs)                             │─╮
+│▌│   g/G   jump to the top / bottom                                         │ │
 │ │   ␣     mark a service: logs and actions then apply to the marked ones   │ │
 │ │   ⏎     open: focus the logs, a project or a directory                   │ │
 │ │   !     jump to the next service in trouble and open its Health tab      │ │
 │ │ Actions                                                                  │ │
 │ │   U     up: create and start the whole project                           │ │
 │ │   r     restart the marked services (or the one under the cursor)        │ │
-╰─│   W     start / stop watching files (docker compose watch)               │ │
-╭─│   D     down: stop and remove the project, with a confirmation           │ │
+│ │   s     stop the marked services (or the one under the cursor); containe │ │
+╰─│   S     start the stopped ones (creates them with up -d if none exists)  │ │
+╭─│   W     start / stop watching files (docker compose watch)               │ │
+│ │   D     down: stop and remove the project, with a confirmation           │ │
 │ │ Main panel                                                               │ │
 │ │   [ ]   switch the main panel between Logs and Health                    │ │
 │ │   l     back to the Logs tab                                             │ │
@@ -18,7 +19,6 @@
 │ │   esc   go back                                                          │ │
 │ │ Other                                                                    │ │
 │ │   q     quit                                                             │ │
-│ │ any key closes this help                                                 │ │
-╰─╰──────────────────────────────────────────────────────────────────────────╯─╯
- no operation yet                                                               
+╰─│ any key closes this help                                                 │─╯
+ n╰──────────────────────────────────────────────────────────────────────────╯  
  jk move  ␣ mark  U up  s stop  r restart  D down  W watch  ? help  q quit      
