@@ -76,7 +76,7 @@ var helpDescriptions = map[string]string{
 	"r":         "restart the marked services (or the one under the cursor)",
 	"r|refresh": "reload the list of projects",
 	"r|retry":   "retry the connection to the engine",
-	"s":         "stop the marked services (or the one under the cursor); containers stay",
+	"s":         "stop the marked services (or the cursor one); containers stay",
 	"S":         "start the stopped ones (creates them with up -d if none exists)",
 	"W":         "start / stop watching files (docker compose watch)",
 	"D":         "down: stop and remove the project, with a confirmation",

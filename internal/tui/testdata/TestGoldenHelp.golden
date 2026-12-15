@@ -8,7 +8,7 @@
 │ │ Actions                                                                  │ │
 │ │   U     up: create and start the whole project                           │ │
 │ │   r     restart the marked services (or the one under the cursor)        │ │
-│ │   s     stop the marked services (or the one under the cursor); containe │ │
+│ │   s     stop the marked services (or the cursor one); containers stay    │ │
 ╰─│   S     start the stopped ones (creates them with up -d if none exists)  │ │
 ╭─│   W     start / stop watching files (docker compose watch)               │ │
 │ │   D     down: stop and remove the project, with a confirmation           │ │
