@@ -654,4 +654,9 @@ the CLI's own shell-outs.
 * **Grid before → after**: 2 discoverability 5 → 5 (the keycaps become buttons; unchanged score), 3 keystrokes: the
   mouse journeys are 1 click per key. No criterion is worse (6 safety: the sweep proves the gates hold). Σ 35 → **35**.
   The change is kept on the human's request, not on the grid: the grid has no criterion for pointing devices.
+* **Review (round 1) found**: text from outside could forge a zone and reach the terminal raw (an ESC in an image name of a
+  compose file, in a path, in a file name; the raw-ESC leak predates the mouse, the forged zone did not): fixed with a
+  per-process marker tag and `onlyColours` on every frame (test over every string field); a banner button acted on the
+  cursor row instead of the service it names (it now selects that service, and refuses with marks); only the selected row
+  was clickable on its whole width.
 * **Decision**: keep. Not done: drag (nothing to drag), right click, horizontal wheel.

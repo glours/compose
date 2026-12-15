@@ -172,9 +172,16 @@ known only by what drew it, so widgets **draw what is clickable with what it doe
   read-only mode, once and twice, and fails if anything starts or opens a dialog.
 * Double click (two clicks on the same zone within 400 ms, by the injected clock) = the default key of the row:
   `enter` for a project, a suggestion or a directory, `l` (logs) for a service. The wheel moves three rows of what is
-  under it (list, logs, help, suggestions; nothing in a dialog). Motion, release and the other buttons are ignored; the
+  of the current screen, wherever the pointer is (list, logs, help, suggestions; nothing in a dialog). Motion, release and the other buttons are ignored; the
   keyboard is unchanged.
-* The text of a zone is never text from outside: log lines and compose-file strings are stripped of escape sequences
-  before they reach a frame, so they cannot forge a zone.
+* **Text from outside cannot forge a zone nor reach the terminal.** Compose files, image and path names, file names and
+  engine strings can hold any byte, and only some of them were sanitised on the way in. So (1) the markers carry a random
+  per-process tag: text cannot contain a valid one; (2) the frame that is shown goes through `onlyColours`, which keeps
+  text and SGR colours (`ESC [ digits ; : m`) and drops every other control or escape sequence (cursor moves, screen
+  clears, titles, APC/OSC/DCS, 8-bit C1); (3) the file picker's rows go through it too. A test appends such a string
+  (forged zone, `ESC[2J`, a window title) to every string of the project, the stacks, the containers, the engine and the
+  plan, at three sizes, over the screens and boxes, and checks both.
+* A banner button about a service (`t:<i>:<key>`) first puts the cursor on that service; with marks it refuses, because the
+  keys act on the marks.
 * The footer keeps its zones while a box is open (a dimmed screen has none): the keycaps of a dialog are its buttons.
 * New screens get the mouse by drawing their keycaps and rows through `m.zone` / `tableZones`; there is no other step.

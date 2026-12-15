@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"testing"
@@ -168,6 +169,9 @@ func TestOnlyWhatIsDrawnCanBeClicked(t *testing.T) {
 	assert.Equal(t, len(h.m.ops), 0)
 	h.clickAt(500, 500)
 	h.send(tea.MouseClickMsg{X: -1, Y: -1, Button: tea.MouseLeft})
+	assert.Equal(t, h.m.svcCur.Row, before)
+	assert.Equal(t, len(h.m.ops), 0)
+	assert.Equal(t, h.m.view(), viewServices)
 }
 
 // ReadOnlyOff is the default options; it only says so in the test.
@@ -568,7 +572,7 @@ func TestTheWheelScrollsTheLogsAndTheSuggestions(t *testing.T) {
 }
 
 func TestAFileNameCannotMoveTheCursorOrForgeAZone(t *testing.T) {
-	assert.Equal(t, styledOnly("\x1b[1mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r\n"), "\x1b[1mdir\x1b[m\nxyz\n")
+	assert.Equal(t, onlyColours("\x1b[1mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r\n"), "\x1b[1mdir\x1b[m\nxyz\n")
 	h := newBrowseHarness(t)
 	evil := "a\x1b[2Jb\x1b_zsk:q\x1b\\c\x1b]0;pwned\x07"
 	assert.NilError(t, os.WriteFile(h.real("/src/shop/"+evil), []byte("x"), 0o644))
@@ -586,4 +590,127 @@ func TestAFileNameCannotMoveTheCursorOrForgeAZone(t *testing.T) {
 		}
 	}
 	assert.Equal(t, quits, 1, "only the footer quits: the file name forged no zone")
+}
+
+// evil is text that tries everything: a forged zone, a cleared screen, a new window title.
+const evil = "\x1b_zsk:Z\x1b\\b\x1b_ze\x1b\\\x1b[2J\x1b]0;pwned\x07\x1b_zsk:Z"
+
+// evilize appends evil to every string reachable from v (maps are left alone).
+func evilize(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.String:
+		if v.CanSet() {
+			v.SetString(v.String() + evil)
+		}
+	case reflect.Pointer:
+		if !v.IsNil() {
+			evilize(v.Elem())
+		}
+	case reflect.Struct:
+		for i := range v.NumField() {
+			evilize(v.Field(i))
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			evilize(v.Index(i))
+		}
+	}
+}
+
+func TestNoTextFromOutsideCanForgeAZoneOrReachTheTerminal(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	h.until("containers", func(m Model) bool { return len(m.containers) > 0 })
+	for _, f := range []any{&h.m.project, &h.m.stacks, &h.m.containers, &h.m.engine.info, &h.m.plan} {
+		evilize(reflect.ValueOf(f).Elem())
+	}
+	if h.m.cwd != nil {
+		evilize(reflect.ValueOf(h.m.cwd).Elem())
+	}
+	for _, size := range [][2]int{{80, 24}, {120, 30}, {200, 50}} {
+		h.resize(size[0], size[1])
+		for _, open := range []string{"", "?", ":", "ctrl+d", "b"} {
+			if open != "" {
+				h.press(open)
+			}
+			shown := h.m.View().Content
+			assert.Equal(t, shown, onlyColours(shown), "%v %q: only text and colours reach the terminal", size, open)
+			_, hits := zonedFrame(h.m)
+			for _, z := range hits {
+				assert.Assert(t, !strings.Contains(z.id, "Z"), "%v %q: forged zone %+v", size, open, z)
+			}
+			if open != "" {
+				h.press("esc")
+			}
+		}
+		h.press("l")
+		shown := h.m.View().Content
+		assert.Equal(t, shown, onlyColours(shown), "logs")
+		h.press("esc", "esc")
+		h.loaded()
+	}
+}
+
+func TestOnlyColoursKeepsTextAndSGRAndNothingElse(t *testing.T) {
+	assert.Equal(t, onlyColours("\x1b[1;38;2;1;2;3mdir\x1b[m\nx\x1b[2Jy\x1b_zsk:q\x1b\\z\x07\r"), "\x1b[1;38;2;1;2;3mdir\x1b[m\nxyz")
+	for _, evil := range []string{"\x1b[>4;2m", "\x1b[?1049m", "\x1b[$m", "\x9b31m", "\x1b[%m", "\x1b]0;t\x07", "\x1bP1$r\x1b\\"} {
+		assert.Equal(t, onlyColours("a"+evil+"b"), "ab", "%q", evil)
+	}
+}
+
+func TestABannerButtonActsOnTheServiceItNames(t *testing.T) {
+	f := fake.New()
+	h := newHarness(t, f, nil)
+	h.loaded()
+	h.until("containers", func(m Model) bool { return len(m.containers) > 0 && m.alertSpec().target > 0 })
+	worst := h.m.serviceRows()[h.m.alertSpec().target-1].Name
+	h.goToService("db")
+	assert.Assert(t, worst != "db")
+	_, hits := zonedFrame(h.m)
+	var banner hit
+	lines, _ := zonedFrame(h.m)
+	for _, z := range hits {
+		if strings.HasPrefix(z.id, "t:") && strings.Contains(zoneText(lines, z), "restart") {
+			banner = z
+		}
+	}
+	assert.Assert(t, banner.w > 0, strings.Join(lines, "\n"))
+	h.clickZone(banner)
+	h.until("restart ran", func(m Model) bool { return len(f.Actions()) == 1 })
+	assert.DeepEqual(t, f.Actions()[0].Services, []string{worst})
+	// with marks the keys act on the marks, and the button says no instead of acting on something else
+	h.until("done", func(m Model) bool { return m.runningOps() == 0 })
+	h.goToService("db")
+	h.press("space")
+	h.clickZone(banner)
+	assert.Assert(t, strings.Contains(h.m.flash.Text, "marked"), h.m.flash.Text)
+	assert.Equal(t, len(f.Actions()), 1)
+}
+
+func TestEveryRowIsClickableOnItsWholeWidth(t *testing.T) {
+	h := newHarness(t, fake.New(), nil)
+	h.loaded()
+	for _, size := range [][2]int{{80, 24}, {200, 50}} {
+		h.resize(size[0], size[1])
+		_, hits := zonedFrame(h.m)
+		width := map[string]int{}
+		for _, z := range hits {
+			if strings.HasPrefix(z.id, "r:s:") {
+				width[z.id] = z.w
+			}
+		}
+		assert.Assert(t, len(width) > 2)
+		for id, w := range width {
+			assert.Equal(t, w, width["r:s:0"], "%v %s", size, id)
+		}
+	}
+}
+
+func TestAMarkerWithoutTheTagOfTheProcessIsText(t *testing.T) {
+	clean, hits := scanZones("a\x1b_zsk:Z\x1b\\b\x1b_ze\x1b\\c")
+	assert.Equal(t, len(hits), 0)
+	assert.Assert(t, strings.Contains(clean, "k:Z"))
+	_, hits = scanZones("a" + zoneStart + "k:q" + zoneEnd + "bc" + zoneStop + zoneEnd + "d")
+	assert.Equal(t, len(hits), 1)
+	assert.Equal(t, hits[0], hit{x: 1, y: 0, w: 2, id: "k:q"})
 }

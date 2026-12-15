@@ -213,8 +213,8 @@ func renderTable(th theme.Theme, cols []column, rows []row, cur cursor, width, h
 	for ri := cur.Offset; ri < end; ri++ {
 		r := rows[ri]
 		l := line(func(i int) cell { return r.Cells[i] }, ri == cur.Row, ri)
-		if z.row != nil {
-			l = z.row(ri, l)
+		if z.row != nil { // the whole width of the row is the target, selected or not
+			l = z.row(ri, l+strings.Repeat(" ", max(0, width-ansi.StringWidth(l))))
 		}
 		lines = append(lines, l)
 	}

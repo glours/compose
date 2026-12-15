@@ -192,12 +192,18 @@ type alert struct {
 	tone theme.Token
 	left []seg
 	cap  []binding
+	// target is 1 + the index of the service the banner is about (0: none): its keycaps act on that service.
+	target int
 }
 
 func (a alert) render(th theme.Theme, w int, z zoneFunc) string {
 	var keys []string
 	for _, b := range a.cap {
-		keys = append(keys, onFill(th, th.Fill(a.tone), seg{Text: " "})+z.wrap("k:"+capKey(b), keycap(th, b.Cap)+onFill(th, th.Fill(a.tone), seg{Text: " " + b.Label, Tok: theme.Sub})))
+		id := "k:" + capKey(b)
+		if a.target > 0 {
+			id = "t:" + strconv.Itoa(a.target-1) + ":" + capKey(b)
+		}
+		keys = append(keys, onFill(th, th.Fill(a.tone), seg{Text: " "})+z.wrap(id, keycap(th, b.Cap)+onFill(th, th.Fill(a.tone), seg{Text: " " + b.Label, Tok: theme.Sub})))
 	}
 	return banner(th, a.tone, a.left, strings.Join(keys, ""), w)
 }
@@ -264,14 +270,14 @@ func (m Model) serviceAlert() alert {
 	th := m.th
 	rows := m.serviceRows()
 	var worst *serviceRow
-	n := 0
+	worstAt, n := 0, 0
 	for i := range rows {
 		if rows[i].Kind != theme.Failed && rows[i].Kind != theme.Restarting {
 			continue
 		}
 		n++
 		if worst == nil || severity(rows[i].Kind) > severity(worst.Kind) {
-			worst = &rows[i]
+			worst, worstAt = &rows[i], i
 		}
 	}
 	if worst == nil {
@@ -285,7 +291,7 @@ func (m Model) serviceAlert() alert {
 	if worst.Health != "" && worst.Health != cc.HealthNone {
 		what = worst.Health
 	}
-	a := alert{on: true, tone: tone, left: []seg{
+	a := alert{on: true, tone: tone, target: worstAt + 1, left: []seg{
 		{Text: th.Glyph(worst.Kind) + " " + worst.Name, Tok: tone, Bold: true},
 		{Text: " " + what, Tok: tone},
 		{Text: fmt.Sprintf(" · %d of %d services need attention", n, len(rows)), Tok: theme.Sub},

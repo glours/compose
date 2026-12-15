@@ -17,6 +17,8 @@
 package ui
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"strconv"
 	"strings"
 	"time"
@@ -36,14 +38,27 @@ import (
 // engine unreachable, one heavy operation per project, the armed delay of a
 // dialog) apply to the mouse without a second implementation.
 //
-// Zone ids: "k:<key>" press a key, "r:<list>:<i>" a row of a list, "g:<i>" the
+// Zone ids: "k:<key>" press a key, "t:<i>:<key>" press it on the service i, "r:<list>:<i>" a row of a list, "g:<i>" the
 // mark gutter of a service, "c:<depth>" a breadcrumb, "n" a box that swallows the click.
-// The text of a zone never comes from outside (log lines and compose files are
-// sanitised: no escape sequence reaches the screen).
+// A marker carries a random tag of the process, so no text that reaches a frame
+// (a compose file, an image name, a path, a file name) can contain one; and the
+// frame that is shown is cleaned of every escape sequence but colours (see
+// onlyColours), so such text cannot reach the terminal either.
+var zoneTag = func() string {
+	b := make([]byte, 8)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}()
+
+const zoneEnd = "\x1b\\"
+
+var (
+	zonePrefix = "\x1b_z" + zoneTag
+	zoneStart  = zonePrefix + "s"
+	zoneStop   = zonePrefix + "e"
+)
+
 const (
-	zoneStart = "\x1b_zs"
-	zoneStop  = "\x1b_ze"
-	zoneEnd   = "\x1b\\"
 
 	// wheelRows is how many rows a notch of the wheel moves.
 	wheelRows = 3
@@ -93,14 +108,14 @@ func scanZones(frame string) (string, []hit) {
 		var stack []opened
 		x := 0
 		for {
-			i := strings.Index(line, "\x1b_z")
+			i := strings.Index(line, zonePrefix)
 			if i < 0 {
 				b.WriteString(line)
 				break
 			}
 			b.WriteString(line[:i])
 			x += ansi.StringWidth(line[:i])
-			rest := line[i+3:]
+			rest := line[i+len(zonePrefix):]
 			j := strings.Index(rest, zoneEnd)
 			if j < 0 {
 				break // a marker that does not end: what follows is not text
@@ -172,7 +187,7 @@ func (m Model) onMouse(msg tea.MouseMsg) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// wheel scrolls what is under the pointer: the help, the suggestions, the list or the logs of the view.
+// wheel scrolls the help, the suggestions, the list or the logs of the current screen, wherever the pointer is.
 func (m Model) wheel(dir string) (Model, tea.Cmd) {
 	if m.dlg != nil {
 		return m, nil
@@ -210,6 +225,8 @@ func (m Model) resolve(id string, double bool) (Model, tea.Cmd) {
 	switch kind {
 	case "k":
 		return m.handleKey(synthKey(arg))
+	case "t": // a key of a banner about a service: on that service, not on whatever the cursor is on
+		return m.clickBanner(arg)
 	case "g": // the gutter of a service: select it and mark it
 		i, err := strconv.Atoi(arg)
 		if err != nil {
@@ -227,6 +244,21 @@ func (m Model) resolve(id string, double bool) (Model, tea.Cmd) {
 		return m.clickRow(arg, double)
 	}
 	return m, nil
+}
+
+// clickBanner presses a key of the banner on the service it names.
+func (m Model) clickBanner(arg string) (Model, tea.Cmd) {
+	idx, key, _ := strings.Cut(arg, ":")
+	i, err := strconv.Atoi(idx)
+	rows := m.serviceRows()
+	if err != nil || i < 0 || i >= len(rows) {
+		return m, nil
+	}
+	if len(m.marks) > 0 { // the keys act on the marked services: this one is not what the button says
+		return m.setFlash(flashWarn, "services are marked: the keys act on them, not on "+rows[i].Name+" (esc forgets the marks)", ""), nil
+	}
+	m.svcCur = m.svcCur.moved(i-m.svcCur.Row, len(rows), m.tableHeight())
+	return m.handleKey(synthKey(key))
 }
 
 // popTo goes back, like esc, until the stack is d+1 views deep.
