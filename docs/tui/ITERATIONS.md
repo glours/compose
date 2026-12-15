@@ -623,3 +623,35 @@ the CLI's own shell-outs.
 * **Grid before → after**: 2 discoverability 4 → 5 (one place lists everything, completes, explains why not, and shows
   the CLI); 3 keystrokes unchanged (J1–J6 unaffected, the footer gains `:`). Σ 34 → **35**.
 * **Decision**: keep. Rows covered: restart/stop/start flags, logs flags, up/down flags already reachable, ls/ps views.
+
+### F5-IM (human, task c907989a): the mouse
+
+* **Gap** (human: "il me manque le support de la souris", for every proposed TUI): nothing can be clicked or scrolled; the
+  people who reach for the mouse first (a footer keycap, a row, a dialog button, the wheel in the logs) cannot use the TUI.
+* **Hypothesis**: if what is drawn says what a click on it does, the mouse is complete for free on every current and
+  future screen, and it cannot bypass the gates if a click is only a way to press a key.
+* **Change**: `ui/mouse.go` and the arguments of `ARCHITECTURE.md#mouse-zones`: Bubble Tea mouse mode on (`M` turns it off
+  and shows `MOUSE OFF`, which gives the terminal its native selection back); clickable: footer keycaps, the keycaps of the
+  alert banner, rows of the projects and services tables (a double click opens / shows the logs), the mark gutter, the
+  breadcrumbs, the buttons of the dialogs (toggles, confirm, cancel), the suggestions of the command line, the rows of
+  the file picker and its "open this directory"; the wheel scrolls lists, logs, help and suggestions; a click outside a box closes it.
+  The footer is clickable while a box is open. Table headers and tabs: nothing to click yet (no sort, no tabs); the
+  zone mechanism takes them when they exist. Planner decision changed: the plan threaded a region accumulator through
+  every renderer; zones inside the drawn text do the same with one wrapper and cannot drift from the drawing.
+* **Verify**: unit tests (frame shown has no marker and the same cells as the zoned one at 80×24, 120×30, 200×50 and with
+  box overlays; every zone is inside the frame and on what it names; zones follow a resize; the key synthesised for a keycap
+  is the key of the binding; every footer keycap presses the binding it shows); model tests (keycap = key, rows, double
+  click with a fake clock, gutter, crumbs, wheel in lists/logs/help/suggestions, outside click, dialog buttons incl. the
+  unarmed `y`, suggestions, picker rows, `M`, a terminal too small); the **read-only sweep** (click and double-click on
+  every zone of projects, services, marked, help, command line, logs and the browser at 80×24 and 200×50 starts nothing)
+  with its non-vacuous twin; teatest on the real program at 80×24 and 200×50 (the program asks for the mouse, a click
+  restarts the clicked service, motion and release are ignored, a resize in the middle). Goldens of a selected row and of
+  a dialog after clicks at both sizes. VHS cannot send mouse events (its tapes are keyboard only), so the evidence on a real
+  stack is the built binary run in a pseudo-terminal that sends real xterm SGR mouse reports (80×24 and 200×50, lab
+  project): two quick clicks open the project, a click selects a service, the wheel moves three rows, a click on the
+  `restart` keycap runs the key's code path on the selected row (it said "seed is a job" for a job, as `r` does), a click
+  outside the help closes it, `M` shows `MOUSE OFF` and the next click does nothing. The keyboard tapes are unchanged.
+* **Grid before → after**: 2 discoverability 5 → 5 (the keycaps become buttons; unchanged score), 3 keystrokes: the
+  mouse journeys are 1 click per key. No criterion is worse (6 safety: the sweep proves the gates hold). Σ 35 → **35**.
+  The change is kept on the human's request, not on the grid: the grid has no criterion for pointing devices.
+* **Decision**: keep. Not done: drag (nothing to drag), right click, horizontal wheel.

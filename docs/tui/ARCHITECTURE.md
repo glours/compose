@@ -149,3 +149,32 @@ the text is identical and that no colour or escape is left where there must be n
 * Engine lost: banner + stale stamp, mutating keys disabled, events re-subscribed.
 * Rendering goes to stdout (alt screen), as Bubble Tea does; refusals and fatal errors
   go to stderr.
+
+## Mouse: zones
+
+Bubble Tea's mouse mode (`MouseModeCellMotion`, on by default, `M` toggles it) only gives cells; what is at a cell is
+known only by what drew it, so widgets **draw what is clickable with what it does**:
+
+* `m.zone(id, text)` wraps a drawn text in a pair of zero-width markers (an APC sequence: `ESC _ zs<id> ESC \` …
+  `ESC _ ze ESC \`). The frame that is shown has none (`render`: `zones` off); a click re-composes the frame once with
+  `zones` on (`regions()`) and `scanZones` turns it into rectangles (cell columns measured with `ansi.StringWidth`, so
+  wide runes, ASCII chrome and every layout, terminal size and resize agree with what is drawn: there is no second
+  layout to keep in step). Nothing is stored in the model between frames.
+* Zone ids say what to do: `k:<key>` press that key, `r:<list>:<i>` a row (`p` projects, `s` services, `c` suggestions of
+  the command line, `f` rows of the file picker), `g:<i>` the gutter of a service (select and mark), `c:<depth>` a
+  breadcrumb (go back until the stack is that deep), `n` a box (a click inside a box that hits nothing is not a click
+  outside it).
+* The narrowest zone under the pointer wins (a gutter inside a row). A click outside the box of an open help, dialog or
+  command line closes it, like `esc`.
+* **A click never calls an action: it presses the key** (`handleKey(synthKey(…))`), moves a cursor, or pops the stack
+  with `esc`. So the gates are the keyboard's: read-only, engine unreachable, one heavy operation per project, the armed
+  delay of a dialog that deletes data, the refusals of the command line. A test sweeps every zone of every screen in
+  read-only mode, once and twice, and fails if anything starts or opens a dialog.
+* Double click (two clicks on the same zone within 400 ms, by the injected clock) = the default key of the row:
+  `enter` for a project, a suggestion or a directory, `l` (logs) for a service. The wheel moves three rows of what is
+  under it (list, logs, help, suggestions; nothing in a dialog). Motion, release and the other buttons are ignored; the
+  keyboard is unchanged.
+* The text of a zone is never text from outside: log lines and compose-file strings are stripped of escape sequences
+  before they reach a frame, so they cannot forge a zone.
+* The footer keeps its zones while a box is open (a dimmed screen has none): the keycaps of a dialog are its buttons.
+* New screens get the mouse by drawing their keycaps and rows through `m.zone` / `tableZones`; there is no other step.
