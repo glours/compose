@@ -74,7 +74,7 @@ func (c *cockpit) view(m Model, r rend) string {
 	if cb := c.changedBanner(r, width); cb != "" && (!compact || len(notices) == 0) {
 		notices = append(notices, cb)
 	}
-	if n := c.stoppedNotice(r, compact); n != "" && (!compact || len(notices) == 0) {
+	if n := c.stoppedNotice(r); n != "" && (!compact || len(notices) == 0) {
 		notices = append(notices, r.pad(n, width))
 	}
 	if n := c.orphanNotice(r); n != "" && !compact {
@@ -164,28 +164,22 @@ func (c *cockpit) header(m Model, r rend, width int, compact bool) string {
 		return r.lr(left, right, width)
 	}
 	sep := r.txt(t.faint, "  "+t.ch("│", "|")+"  ")
-	mkRight := func(withVersion bool) string {
-		right := ""
-		if ctx := m.env.Context; ctx != "" {
-			right = r.txt(t.muted, "context ") + r.txt(t.sub, ctx) + sep
-		}
-		if withVersion {
-			right += m.composeTag(r, true)
-		}
-		if m.engineOK {
-			right += r.txt(t.ok, t.ch("●", "*")) + r.txt(t.muted, " engine ")
-			if m.env.ServerVersion != "" {
-				right += r.txt(t.sub, m.env.ServerVersion)
-			}
-		} else {
-			right += r.bold(t.err, t.ch("✗", "x")+" engine unreachable")
-		}
-		return right + sep + r.txt(t.sub, m.now.Format("15:04:05")+" ")
+	ctxPart := ""
+	if ctx := m.env.Context; ctx != "" {
+		ctxPart = r.txt(t.muted, "context ") + r.txt(t.sub, ctx) + sep
 	}
+	eng := r.bold(t.err, t.ch("✗", "x")+" engine unreachable")
+	if m.engineOK {
+		eng = r.txt(t.ok, t.ch("●", "*")) + r.txt(t.muted, " engine ")
+		if m.env.ServerVersion != "" {
+			eng += r.txt(t.sub, m.env.ServerVersion)
+		}
+	}
+	clock := sep + r.txt(t.sub, m.now.Format("15:04:05")+" ")
 	// the version goes first when the line is full: never the logo, the engine or the clock
-	right := mkRight(true)
+	right := ctxPart + m.composeTag(r, true) + eng + clock
 	if w(left)+w(right)+2 > width {
-		right = mkRight(false)
+		right = ctxPart + eng + clock
 	}
 	// optional parts, in order of importance, while they fit
 	optional := []string{sep + watch}
@@ -290,14 +284,10 @@ func (c *cockpit) chip(m Model, r rend, i, width int) string {
 	svc := c.snap.Services[i]
 	st := svc.State()
 	bc := t.border
-	cr := r
+	cr := r.rowRend(i == c.focus)
 	switch {
 	case i == c.focus:
 		bc = t.accent
-		cr = r.with(t.focusBg)
-		if t.NoColor {
-			cr = r
-		}
 	case st.Faulty():
 		bc = t.err
 	case st == client.StateStarting:
@@ -378,13 +368,7 @@ func (c *cockpit) compactStrip(m Model, r rend, width int) string {
 	items := make([]string, len(c.snap.Services))
 	widths := make([]int, len(items))
 	for i, svc := range c.snap.Services {
-		cr := r
-		if i == c.focus {
-			cr = r.with(t.focusBg)
-			if t.NoColor {
-				cr = r
-			}
-		}
+		cr := r.rowRend(i == c.focus)
 		it := cr.txt(t.muted, itoaIf(i)) + cr.txt(t.stateColor(svc.State()), t.glyph(svc.State(), m.spin)) + cr.bold(t.svc[i%8], svc.Name)
 		if len(svc.Containers) > 1 {
 			it += cr.txt(t.muted, fmt.Sprintf("×%d", len(svc.Containers)))
@@ -479,7 +463,7 @@ func (c *cockpit) anyRunning() bool {
 }
 
 // stoppedNotice tells, with the next keys, that part or all of the project is stopped.
-func (c *cockpit) stoppedNotice(r rend, compact bool) string {
+func (c *cockpit) stoppedNotice(r rend) string {
 	t := r.t
 	stopped := c.stoppedNames()
 	if !c.have || len(stopped) == 0 || c.stale {
@@ -496,9 +480,6 @@ func (c *cockpit) stoppedNotice(r rend, compact bool) string {
 			names = fmt.Sprintf("%s and %d more", strings.Join(stopped[:3], ", "), len(stopped)-3)
 		}
 		msg = r.bold(t.sub, names+" stopped") + r.txt(t.muted, "  ·  ") + r.bold(t.accent, "S") + r.txt(t.sub, " start them")
-	}
-	if compact {
-		return r.sp(1) + icon + r.sp(1) + msg
 	}
 	return r.sp(1) + icon + r.sp(1) + msg
 }
@@ -1029,5 +1010,3 @@ func (c *cockpit) statusLine(m Model, r rend, width int) string {
 	}
 	return r.lr(r.sp(1)+left, right, width)
 }
-
-var _ = time.Second

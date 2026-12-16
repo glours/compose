@@ -20,6 +20,7 @@ import (
 	"net"
 	"slices"
 	"strconv"
+	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -30,7 +31,7 @@ import (
 func (m Model) onKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if k.String() == "ctrl+c" {
 		if m.runningOps() > 0 && m.ov.kind != ovQuit {
-			m.ov = overlay{kind: ovQuit}
+			m.ov = overlay{kind: ovQuit, vw: m.ov.vw}
 			return m, nil
 		}
 		return m, m.quitCmd()
@@ -38,7 +39,7 @@ func (m Model) onKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	if m.ov.kind != ovNone {
 		return m.keysOverlay(k)
 	}
-	typing := (m.screen == scrBrowser && m.br.path.on) || (m.screen == scrProjects && m.proj.filter.on) || (m.screen == scrCockpit && m.ck != nil && m.ck.query.on)
+	typing := m.typing()
 	if !typing {
 		switch k.String() {
 		case "?":
@@ -49,7 +50,7 @@ func (m Model) onKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 				return m.openSettings(), nil
 			}
 		case "ctrl+p":
-			if (m.screen == scrProjects || m.screen == scrCockpit && m.ck != nil && m.ck.have) && m.ov.kind == ovNone {
+			if m.screen == scrProjects || m.screen == scrCockpit && m.ck != nil && m.ck.have {
 				return m.openPalette(), nil
 			}
 		case "q":
@@ -71,6 +72,51 @@ func (m Model) onKey(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// typing reports whether a text field of the current screen owns the keyboard (no overlay open).
+func (m Model) typing() bool {
+	return (m.screen == scrBrowser && m.br.path.on) || (m.screen == scrProjects && m.proj.filter.on) || (m.screen == scrCockpit && m.ck != nil && m.ck.query.on)
+}
+
+// pasteSink reports whether a text field is waiting for input, so that a paste can type into it.
+func (m Model) pasteSink() bool {
+	switch m.ov.kind {
+	case ovNone:
+		return m.typing()
+	case ovPalette:
+		return true
+	case ovUp:
+		return m.ov.up.filtering
+	case ovForm:
+		f := m.ov.fm
+		if len(f.fields) == 0 {
+			return false
+		}
+		k := f.fields[f.cursor].kind
+		return k == fkText || k == fkInt || k == fkList
+	}
+	return false
+}
+
+// onPaste types a bracketed paste into the active text field, one rune at a
+// time and without control runes; anywhere else a paste is ignored, since its
+// runes would be taken for shortcuts.
+func (m Model) onPaste(p tea.PasteMsg) (tea.Model, tea.Cmd) {
+	if !m.pasteSink() {
+		return m, nil
+	}
+	var cur tea.Model = m
+	var cmds []tea.Cmd
+	for _, r := range p.Content {
+		if unicode.IsControl(r) {
+			continue
+		}
+		var cmd tea.Cmd
+		cur, cmd = cur.(Model).onKey(tea.KeyPressMsg{Code: r, Text: string(r)})
+		cmds = append(cmds, cmd)
+	}
+	return cur, tea.Batch(cmds...)
+}
+
 func (m Model) quitCmd() tea.Cmd {
 	var stop tea.Cmd
 	if m.ck != nil {
@@ -82,18 +128,19 @@ func (m Model) quitCmd() tea.Cmd {
 func (m Model) keysOverlay(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	switch m.ov.kind {
 	case ovHelp:
-		m.ov.helpTop = min(m.ov.helpTop, m.helpMaxTop()) // the counter never runs past the end
+		maxTop := m.helpMaxTop()
+		m.ov.helpTop = min(m.ov.helpTop, maxTop) // the counter never runs past the end
 		switch k.String() {
 		case "esc", "?", "q", "enter":
 			m.ov = overlay{}
 		case "up", "k":
 			m.ov.helpTop = max(m.ov.helpTop-1, 0)
 		case "down", "j":
-			m.ov.helpTop = min(m.ov.helpTop+1, m.helpMaxTop())
+			m.ov.helpTop = min(m.ov.helpTop+1, maxTop)
 		case "pgup":
 			m.ov.helpTop = max(m.ov.helpTop-10, 0)
 		case "pgdown":
-			m.ov.helpTop = min(m.ov.helpTop+10, m.helpMaxTop())
+			m.ov.helpTop = min(m.ov.helpTop+10, maxTop)
 		}
 		return m, nil
 	case ovPicker:
@@ -113,7 +160,11 @@ func (m Model) keysOverlay(k tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 		case "y":
 			return m, m.quitCmd()
 		case "esc", "n", "q":
-			m.ov = overlay{}
+			if m.ov.vw.id != 0 { // the quit box was raised over a viewer: back to it
+				m.ov.kind = ovViewer
+			} else {
+				m.ov = overlay{}
+			}
 		}
 		return m, nil
 	case ovDiag:
@@ -352,12 +403,9 @@ func (m Model) toggleScopeDigit(i int) Model {
 	name := c.snap.Services[i].Name
 	cc := c.clone()
 	sc := cloneSet(cc.scope)
-	switch {
-	case len(sc) == 0:
-		sc[name] = true
-	case sc[name]:
+	if sc[name] {
 		delete(sc, name)
-	default:
+	} else {
 		sc[name] = true
 	}
 	cc.scope, cc.skip, cc.follow = sc, 0, true
