@@ -40,3 +40,9 @@ func alive(pid int) bool {
 		return err == nil
 	}
 }
+
+// openFile creates or truncates the file at path. It fails when path is a
+// symbolic link.
+func openFile(path string) (*os.File, error) {
+	return os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|unix.O_NOFOLLOW, 0o644)
+}

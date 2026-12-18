@@ -29,7 +29,7 @@ import (
 // Copyright (c) 2014 Adrian-George Bostan <adrg@epistack.com>
 
 func osDependentRunDir() (string, error) {
-	run := filepath.Join("run", "user", strconv.Itoa(os.Getuid()))
+	run := "/run/user/" + strconv.Itoa(os.Getuid())
 	if _, err := os.Stat(run); err == nil {
 		return run, nil
 	}

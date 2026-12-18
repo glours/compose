@@ -63,5 +63,13 @@ func Write(path string, pid int) error {
 	if oldPID != 0 {
 		return fmt.Errorf("process with PID %d is still running", oldPID)
 	}
-	return os.WriteFile(path, []byte(strconv.Itoa(pid)), 0o644)
+	f, err := openFile(path)
+	if err != nil {
+		return err
+	}
+	_, err = f.WriteString(strconv.Itoa(pid))
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	return err
 }
