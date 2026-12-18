@@ -170,26 +170,51 @@ func validateGitSubDir(base, subDir string) error {
 }
 
 func (g gitRemoteLoader) resolveGitRef(ctx context.Context, path string, ref *gitutil.GitRef) error {
-	if !commitSHA.MatchString(ref.Ref) {
-		cmd := exec.CommandContext(ctx, "git", "ls-remote", "--exit-code", ref.Remote, ref.Ref)
-		cmd.Env = g.gitCommandEnv()
-		out, err := cmd.CombinedOutput()
-		if err != nil {
-			if cmd.ProcessState.ExitCode() == 2 {
-				return fmt.Errorf("repository does not contain ref %s, output: %q: %w", path, string(out), err)
-			}
-			return fmt.Errorf("failed to access repository at %s:\n %s", ref.Remote, out)
-		}
-		if len(out) < 40 {
-			return fmt.Errorf("unexpected git command output: %q", string(out))
-		}
-		sha := string(out[:40])
-		if !commitSHA.MatchString(sha) {
-			return fmt.Errorf("invalid commit sha %q", sha)
-		}
-		ref.Ref = sha
+	if commitSHA.MatchString(ref.Ref) {
+		return nil
 	}
+	cmd := exec.CommandContext(ctx, "git", "ls-remote", "--exit-code", "--", ref.Remote, ref.Ref)
+	cmd.Env = g.gitCommandEnv()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		if cmd.ProcessState.ExitCode() == 2 {
+			return fmt.Errorf("repository does not contain ref %s, output: %q: %w", path, string(out), err)
+		}
+		return fmt.Errorf("failed to access repository at %s:\n %s", ref.Remote, out)
+	}
+	refs := lsRemoteRefs(out)
+	name, ok := selectRef(refs, ref.Ref)
+	if !ok {
+		return fmt.Errorf("repository does not contain ref %s, output: %q", path, string(out))
+	}
+	sha := refs[name]
+	if !commitSHA.MatchString(sha) {
+		return fmt.Errorf("invalid commit sha %q", sha)
+	}
+	ref.Ref = sha
 	return nil
+}
+
+// lsRemoteRefs maps the names listed by git ls-remote to their objects.
+func lsRemoteRefs(out []byte) map[string]string {
+	refs := map[string]string{}
+	for line := range strings.Lines(string(out)) {
+		if sha, name, ok := strings.Cut(strings.TrimSpace(line), "\t"); ok {
+			refs[name] = sha
+		}
+	}
+	return refs
+}
+
+// selectRef returns the name listed by git ls-remote that ref stands for: the name
+// itself (HEAD, refs/...), then refs/<ref>, a branch and a tag.
+func selectRef(refs map[string]string, ref string) (string, bool) {
+	for _, name := range []string{ref, "refs/" + ref, "refs/heads/" + ref, "refs/tags/" + ref} {
+		if _, ok := refs[name]; ok {
+			return name, true
+		}
+	}
+	return "", false
 }
 
 // cacheGitDir is the directory of the cache which holds the checkouts of the Git
@@ -223,14 +248,14 @@ func (g gitRemoteLoader) checkout(ctx context.Context, cache string, ref *gituti
 		return err
 	}
 
-	cmd := exec.CommandContext(ctx, "git", "remote", "add", "origin", ref.Remote)
+	cmd := exec.CommandContext(ctx, "git", "remote", "add", "--", "origin", ref.Remote)
 	cmd.Dir = path
 	err = cmd.Run()
 	if err != nil {
 		return err
 	}
 
-	cmd = exec.CommandContext(ctx, "git", "fetch", "--depth=1", "origin", ref.Ref)
+	cmd = exec.CommandContext(ctx, "git", "fetch", "--depth=1", "--", "origin", ref.Ref)
 	cmd.Env = g.gitCommandEnv()
 	cmd.Dir = path
 
