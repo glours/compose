@@ -94,3 +94,53 @@ func TestResolveGitRefSelectsTheNamedRef(t *testing.T) {
 		})
 	}
 }
+
+func TestResolveGitRefVerifiesChecksum(t *testing.T) {
+	r := newRefsRepository(t)
+	tests := []struct {
+		name     string
+		ref      string
+		checksum string
+		wantErr  string
+	}{
+		{name: "full commit", ref: "main", checksum: r.c2},
+		{name: "abbreviated commit", ref: "main", checksum: r.c2[:7]},
+		{name: "upper case", ref: "main", checksum: strings.ToUpper(r.c2)},
+		{name: "other commit", ref: "main", checksum: r.c1, wantErr: "does not match"},
+		{name: "commit of an annotated tag", ref: "v1", checksum: r.c2},
+		{name: "object of an annotated tag", ref: "v1", checksum: r.tag},
+		{name: "other commit than the tag", ref: "v1", checksum: r.c1, wantErr: "does not match"},
+		{name: "full commit as ref", ref: r.c1, checksum: r.c1},
+		{name: "other commit than the ref", ref: r.c1, checksum: r.c2, wantErr: "does not match"},
+		{name: "not hexadecimal", ref: "main", checksum: "xyz", wantErr: "invalid checksum"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ref := &gitutil.GitRef{Remote: r.path, Ref: tt.ref, Checksum: tt.checksum}
+
+			err := gitRemoteLoader{}.resolveGitRef(t.Context(), "repo", ref)
+
+			if tt.wantErr != "" {
+				assert.ErrorContains(t, err, tt.wantErr)
+				return
+			}
+			assert.NilError(t, err)
+		})
+	}
+}
+
+func TestGitLoaderRejectsUnsupportedQuery(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	loader := NewGitRemoteLoader(nil, true)
+	for query, name := range map[string]string{
+		"keep-git-dir=1":    "keep-git-dir",
+		"submodules=false":  "submodules",
+		"mtime=commit":      "mtime",
+		"fetch-by-commit=1": "fetch-by-commit",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := loader.Load(t.Context(), "https://example.invalid/repo.git?"+query+"#main")
+			assert.ErrorContains(t, err, `"`+name+`" query parameter`)
+		})
+	}
+}

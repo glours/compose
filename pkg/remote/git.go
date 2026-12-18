@@ -85,6 +85,9 @@ func (g gitRemoteLoader) Load(ctx context.Context, path string) (string, error) 
 	if err != nil {
 		return "", err
 	}
+	if err := checkGitQuery(ref); err != nil {
+		return "", err
+	}
 
 	local, ok := g.known[path]
 	if !ok {
@@ -171,9 +174,9 @@ func validateGitSubDir(base, subDir string) error {
 
 func (g gitRemoteLoader) resolveGitRef(ctx context.Context, path string, ref *gitutil.GitRef) error {
 	if commitSHA.MatchString(ref.Ref) {
-		return nil
+		return verifyChecksum(ref.Checksum, ref.Ref)
 	}
-	cmd := exec.CommandContext(ctx, "git", "ls-remote", "--exit-code", "--", ref.Remote, ref.Ref)
+	cmd := exec.CommandContext(ctx, "git", "ls-remote", "--exit-code", "--", ref.Remote, ref.Ref, ref.Ref+"^{}")
 	cmd.Env = g.gitCommandEnv()
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -191,8 +194,50 @@ func (g gitRemoteLoader) resolveGitRef(ctx context.Context, path string, ref *gi
 	if !commitSHA.MatchString(sha) {
 		return fmt.Errorf("invalid commit sha %q", sha)
 	}
+	// the tag object of an annotated tag is what gets fetched, its commit is what the checksum names
+	if err := verifyChecksum(ref.Checksum, sha, refs[name+"^{}"]); err != nil {
+		return err
+	}
 	ref.Ref = sha
 	return nil
+}
+
+// checkGitQuery fails on a query parameter of the Git URL which the loader does not apply.
+func checkGitQuery(ref *gitutil.GitRef) error {
+	var name string
+	switch {
+	case ref.KeepGitDir != nil:
+		name = "keep-git-dir"
+	case ref.Submodules != nil:
+		name = "submodules"
+	case ref.MTime != "":
+		name = "mtime"
+	case ref.FetchByCommit:
+		name = "fetch-by-commit"
+	default:
+		return nil
+	}
+	return fmt.Errorf("git remote resource does not support the %q query parameter", name)
+}
+
+var hexPrefix = regexp.MustCompile(`^[0-9a-f]{1,40}$`)
+
+// verifyChecksum checks that the checksum (or commit) query parameter, if any, is
+// a hexadecimal prefix of one of the objects.
+func verifyChecksum(checksum string, objects ...string) error {
+	if checksum == "" {
+		return nil
+	}
+	checksum = strings.ToLower(checksum)
+	if !hexPrefix.MatchString(checksum) {
+		return fmt.Errorf("invalid checksum %q: expected a hexadecimal commit hash", checksum)
+	}
+	for _, o := range objects {
+		if o != "" && strings.HasPrefix(o, checksum) {
+			return nil
+		}
+	}
+	return fmt.Errorf("checksum %q does not match commit %s", checksum, objects[0])
 }
 
 // lsRemoteRefs maps the names listed by git ls-remote to their objects.
