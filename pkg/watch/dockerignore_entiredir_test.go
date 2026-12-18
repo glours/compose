@@ -18,6 +18,7 @@ package watch
 
 import (
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -33,6 +34,7 @@ func TestDockerPathMatcherMatchesEntireDir(t *testing.T) {
 		patterns []string
 		dir      string
 		want     bool
+		unix     bool // the backslash is an escape only where it is not a separator
 	}{
 		{name: "plain directory", patterns: []string{"node_modules"}, dir: "node_modules", want: true},
 		{name: "trailing slash", patterns: []string{"node_modules/"}, dir: "node_modules", want: true},
@@ -49,11 +51,18 @@ func TestDockerPathMatcherMatchesEntireDir(t *testing.T) {
 		{name: "exclusion deeper than the directory", patterns: []string{"node_modules", "!node_modules/pkg/keep"}, dir: "node_modules/other", want: true},
 		{name: "exclusion of the directory itself", patterns: []string{"node_modules", "!node_modules"}, dir: "node_modules", want: false},
 		{name: "allow-list pattern", patterns: []string{"*", "!src"}, dir: "src", want: false},
+		{name: "escaped directory name", patterns: []string{`node\_modules`}, dir: "node_modules", want: true, unix: true},
+		{name: "escaped directory with unrelated exclusion", patterns: []string{`node\_modules`, "!src/keep"}, dir: "node_modules", want: true, unix: true},
+		{name: "escaped directory with exclusion below", patterns: []string{`app/\(group\)`, `!app/\(group\)/keep.txt`}, dir: "app/(group)", want: false, unix: true},
+		{name: "escaped directory with wildcard exclusion below", patterns: []string{`node\_modules`, `!node\_modules/*e*`}, dir: "node_modules", want: false, unix: true},
 		// A known limit, on the safe side: the directory itself is not matched.
 		{name: "contents only pattern", patterns: []string{"node_modules/**"}, dir: "node_modules", want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
+			if tt.unix && runtime.GOOS == "windows" {
+				t.Skip("backslash is a path separator")
+			}
 			m, err := NewDockerPatternMatcher(root, tt.patterns)
 			assert.NilError(t, err)
 			dir := filepath.Join(root, tt.dir)
@@ -82,4 +91,41 @@ func TestDockerPathMatcherMatchesEntireDirOutsideRoot(t *testing.T) {
 		assert.NilError(t, err)
 		assert.Equal(t, got, want, dir)
 	}
+}
+
+func TestMayMatchUnder(t *testing.T) {
+	tests := []struct {
+		name    string
+		root    string
+		dir     string
+		pattern string
+		want    bool
+	}{
+		{name: "literal below", root: "/repo", dir: "/repo/a", pattern: "/repo/a/keep", want: true},
+		{name: "literal sibling", root: "/repo", dir: "/repo/a", pattern: "/repo/b/keep", want: false},
+		{name: "wildcard below", root: "/repo", dir: "/repo/a", pattern: "/repo/a/*.go", want: true},
+		{name: "wildcard at the root", root: "/repo", dir: "/repo/a", pattern: "/repo/*.go", want: true},
+		{name: "root holding other characters", root: "/my repo+1", dir: "/my repo+1/a", pattern: "/my repo+1/b/keep", want: false},
+		{name: "pattern outside the root", root: "/repo", dir: "/repo/a", pattern: "/other dir/keep", want: true},
+		{name: "character that is compared as is", root: "/repo", dir: "/repo/a", pattern: "/repo/b_1.x-y/keep", want: false},
+		{name: "bracket", root: "/repo", dir: "/repo/a", pattern: "/repo/b/[kK]eep", want: false},
+		{name: "space below the root", root: "/repo", dir: "/repo/a", pattern: "/repo/b c/keep", want: true},
+		{name: "parenthesis below the root", root: "/repo", dir: "/repo/a", pattern: "/repo/b(c)/keep", want: true},
+		{name: "non-ASCII below the root", root: "/repo", dir: "/repo/a", pattern: "/repo/é/keep", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if runtime.GOOS == "windows" {
+				t.Skip("patterns are written with forward slashes")
+			}
+			assert.Equal(t, mayMatchUnder(tt.root, tt.dir, tt.pattern), tt.want)
+		})
+	}
+
+	t.Run("escape", func(t *testing.T) {
+		if runtime.GOOS == "windows" {
+			t.Skip("backslash is a path separator")
+		}
+		assert.Assert(t, mayMatchUnder("/repo", "/repo/a", `/repo/b\_c/keep`))
+	})
 }

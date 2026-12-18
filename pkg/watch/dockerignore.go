@@ -55,7 +55,7 @@ func (i dockerPathMatcher) MatchesEntireDir(f string) (bool, error) {
 			if !pattern.Exclusion() {
 				continue
 			}
-			if mayMatchUnder(f, pattern.String()) {
+			if mayMatchUnder(i.repoRoot, f, pattern.String()) {
 				// Found an exclusion match -- we don't match this whole dir
 				return false, nil
 			}
@@ -67,13 +67,23 @@ func (i dockerPathMatcher) MatchesEntireDir(f string) (bool, error) {
 
 // mayMatchUnder tells whether pattern may match a path below dir. A wildcard
 // may match at any depth below the literal directory it follows, so the check
-// is lexical and errs on the side of yes.
-func mayMatchUnder(dir, pattern string) bool {
-	if paths.IsChild(dir, pattern) {
+// is lexical and errs on the side of yes. A pattern holding, below root, a
+// character that is not compared as is, such as an escape, may match anything.
+func mayMatchUnder(root, dir, pattern string) bool {
+	if !isLexical(strings.TrimPrefix(pattern, root)) || paths.IsChild(dir, pattern) {
 		return true
 	}
 	wildcard := strings.IndexAny(pattern, "*?[")
 	return wildcard >= 0 && paths.IsChild(filepath.Dir(pattern[:wildcard]), dir)
+}
+
+// isLexical tells whether s only holds characters mayMatchUnder compares as
+// they are: any other one may stand for something else in a pattern.
+func isLexical(s string) bool {
+	return !strings.ContainsFunc(s, func(r rune) bool {
+		letter := 'a' <= r && r <= 'z' || 'A' <= r && r <= 'Z' || '0' <= r && r <= '9'
+		return !letter && r != filepath.Separator && !strings.ContainsRune("_./-*?[]", r)
+	})
 }
 
 func LoadDockerIgnore(build *types.BuildConfig) (PathMatcher, error) {
