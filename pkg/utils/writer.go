@@ -34,29 +34,42 @@ type splitWriter struct {
 	consumer func(string)
 }
 
-// Write implements io.Writer. joins all input, splits on the separator and yields each chunk
+// maxLineSize bounds the bytes held for a line without a newline, such as a
+// progress bar redrawn with '\r'. A longer line is passed on in chunks of this
+// size. It is the default line limit of bufio.Scanner (bufio.MaxScanTokenSize).
+const maxLineSize = 64 * 1024
+
+// Write implements io.Writer. joins all input, splits on the separator and yields each chunk.
+// The buffer only ever holds a partial line, so each byte is searched once.
 func (s *splitWriter) Write(b []byte) (int, error) {
-	n, err := s.buffer.Write(b)
-	if err != nil {
-		return n, err
-	}
-	for {
-		b = s.buffer.Bytes()
-		index := bytes.Index(b, []byte{'\n'})
-		if index < 0 {
-			break
+	n := len(b)
+	for len(b) > 0 {
+		room := maxLineSize - s.buffer.Len()
+		i := bytes.IndexByte(b, '\n')
+		switch {
+		case i >= 0 && i <= room: // the line ends within the limit
+			s.buffer.Write(b[:i])
+			b = b[i+1:]
+		case i < 0 && len(b) <= room: // no line end yet
+			s.buffer.Write(b)
+			return n, nil
+		default: // the line reaches the limit
+			s.buffer.Write(b[:room])
+			b = b[room:]
 		}
-		line := s.buffer.Next(index + 1)
-		s.consumer(string(line[:len(line)-1]))
+		s.flush()
 	}
 	return n, nil
 }
 
+func (s *splitWriter) flush() {
+	s.consumer(s.buffer.String())
+	s.buffer.Reset()
+}
+
 func (s *splitWriter) Close() error {
-	b := s.buffer.Bytes()
-	if len(b) == 0 {
-		return nil
+	if s.buffer.Len() > 0 {
+		s.flush()
 	}
-	s.consumer(string(b))
 	return nil
 }
