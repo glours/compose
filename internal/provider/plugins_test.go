@@ -18,6 +18,7 @@ package provider
 
 import (
 	"encoding/json"
+	"runtime"
 	"testing"
 
 	"gotest.tools/v3/assert"
@@ -134,5 +135,37 @@ func TestParseEndpointMessage(t *testing.T) {
 	for _, invalid := range []string{"80", "abc=host:1", "0=host:1", "80=nohostport"} {
 		_, _, err := parseEndpointMessage(invalid)
 		assert.Assert(t, err != nil, "expected error for %q", invalid)
+	}
+}
+
+func TestValidateProviderType(t *testing.T) {
+	tests := []struct {
+		name    string
+		wantErr bool
+	}{
+		{name: "example-provider"},
+		{name: "model"},
+		{name: "my.provider"},
+		{name: "provider_1"},
+		{name: "", wantErr: true},
+		{name: "compose", wantErr: true},
+		{name: ".", wantErr: true},
+		{name: "..", wantErr: true},
+		{name: "./prov", wantErr: true},
+		{name: "../prov", wantErr: true},
+		{name: "/usr/bin/prov", wantErr: true},
+		{name: "dir/prov", wantErr: true},
+		{name: `dir\prov`, wantErr: true},
+		{name: "C:prov", wantErr: runtime.GOOS == "windows"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := validateProviderType(tt.name)
+			if tt.wantErr {
+				assert.Assert(t, err != nil)
+			} else {
+				assert.NilError(t, err)
+			}
+		})
 	}
 }

@@ -415,3 +415,54 @@ echo "$*" >> "` + calls + `"
 		})
 	}
 }
+
+// A provider type holding a path separator is not run as a path.
+func TestRunPlugin_RejectsProviderTypeWithPath(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake provider is a shell script")
+	}
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls.log")
+	script := "#!/bin/sh\necho \"$*\" >> \"" + calls + "\"\n"
+	assert.NilError(t, os.WriteFile(filepath.Join(dir, "prov"), []byte(script), 0o700))
+	t.Chdir(dir)
+
+	mockCtrl := gomock.NewController(t)
+	s := New(&testBackend{cli: mocks.NewMockCli(mockCtrl)})
+	service := types.ServiceConfig{Name: "db", Provider: &types.ServiceProviderConfig{Type: "./prov"}}
+	project := &types.Project{Name: "proj", Services: types.Services{"db": service}}
+
+	err := s.Run(t.Context(), project, service, "up")
+
+	assert.ErrorContains(t, err, "invalid provider type")
+	_, statErr := os.Stat(calls)
+	assert.Assert(t, os.IsNotExist(statErr), "the provider must not be executed")
+}
+
+// The metadata of a provider is saved in the providers directory, under the name of its type.
+func TestGetPluginMetadata_SavedInMetadataDirectory(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake provider is a shell script")
+	}
+	config := t.TempDir()
+	old := dockerconfig.Dir()
+	dockerconfig.SetDir(config)
+	t.Cleanup(func() { dockerconfig.SetDir(old) })
+
+	script := filepath.Join(t.TempDir(), "prov")
+	assert.NilError(t, os.WriteFile(script, []byte("#!/bin/sh\necho '{\"description\":\"fake\"}'\n"), 0o700))
+	s := New(&testBackend{})
+	project := &types.Project{Name: "proj"}
+
+	for _, name := range []string{"../outside", "a/b", "prov"} {
+		metadata := s.getPluginMetadata(script, name, project)
+		assert.Equal(t, metadata.Description, "fake")
+	}
+
+	_, err := os.Stat(filepath.Join(config, "compose", "providers", "prov.json"))
+	assert.NilError(t, err)
+	for _, unexpected := range []string{"outside.json", filepath.Join("compose", "outside.json"), filepath.Join("compose", "providers", "a", "b.json")} {
+		_, err := os.Stat(filepath.Join(config, unexpected))
+		assert.Assert(t, os.IsNotExist(err), unexpected)
+	}
+}

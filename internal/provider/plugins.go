@@ -545,9 +545,21 @@ func answerProvider(stdin io.WriteCloser, stdinMu *sync.Mutex, answers *sync.Wai
 	}()
 }
 
+// validateProviderType checks that the provider type is the name of a Docker CLI
+// plugin or of an executable in PATH, not a path.
+func validateProviderType(name string) error {
+	switch {
+	case name == "compose":
+		return errors.New("'compose' is not a valid provider type")
+	case name == "", name == ".", name == "..", strings.ContainsAny(name, `/\`), filepath.VolumeName(name) != "":
+		return fmt.Errorf("invalid provider type %q: expected the name of a Docker CLI plugin or of an executable in PATH", name)
+	}
+	return nil
+}
+
 func (s *Service) getPluginBinaryPath(provider string) (path string, err error) {
-	if provider == "compose" {
-		return "", errors.New("'compose' is not a valid provider type")
+	if err := validateProviderType(provider); err != nil {
+		return "", err
 	}
 	plugin, err := manager.GetPlugin(provider, s.backend.CLI(), &cobra.Command{})
 	if err == nil {
@@ -635,6 +647,10 @@ func (s *Service) getPluginMetadata(path, command string, project *types.Project
 	}
 	// Save metadata into docker home directory to be used by Docker LSP tool
 	// Just log the error as it's not a critical error for the main flow
+	if err := validateProviderType(command); err != nil {
+		logrus.Debugf("not saving plugin metadata: %v", err)
+		return metadata
+	}
 	metadataDir := filepath.Join(config.Dir(), providerMetadataDirectory)
 	if err := os.MkdirAll(metadataDir, 0o700); err == nil {
 		metadataFilePath := filepath.Join(metadataDir, command+".json")
